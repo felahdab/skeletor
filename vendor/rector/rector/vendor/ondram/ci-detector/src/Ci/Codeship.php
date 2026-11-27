@@ -1,11 +1,11 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\OndraM\CiDetector\Ci;
+namespace RectorPrefix202611\OndraM\CiDetector\Ci;
 
-use RectorPrefix202608\OndraM\CiDetector\CiDetector;
-use RectorPrefix202608\OndraM\CiDetector\Env;
-use RectorPrefix202608\OndraM\CiDetector\TrinaryLogic;
+use RectorPrefix202611\OndraM\CiDetector\CiDetector;
+use RectorPrefix202611\OndraM\CiDetector\Env;
+use RectorPrefix202611\OndraM\CiDetector\TrinaryLogic;
 class Codeship extends AbstractCi
 {
     public static function isDetected(Env $env): bool

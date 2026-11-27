@@ -45,8 +45,22 @@
         @apply bg-transparent;
     }
 
+    & .filepond--file-info-sub {
+        @apply opacity-100;
+    }
+
     & .filepond--drop-label {
         @apply h-auto! p-3!;
+    }
+
+    &
+        .filepond--root[data-disabled]:has(.filepond--item)
+        .filepond--drop-label:has(> label:empty) {
+        @apply hidden;
+    }
+
+    & .filepond--drop-label[style*='visibility: hidden'] {
+        @apply min-h-0!;
     }
 
     & .filepond--drop-label label {
@@ -145,11 +159,11 @@
             }
 
             & .fi-fo-file-upload-editor-control-panel-footer {
-                @apply flex items-center gap-3 px-4 py-3;
+                @apply flex items-center justify-end gap-3 px-4 py-3;
             }
 
-            & .fi-fo-file-upload-editor-control-panel-reset-action {
-                @apply ml-auto;
+            & .fi-fo-file-upload-editor-control-panel-reset-action-ctn {
+                @apply flex justify-end;
             }
         }
 

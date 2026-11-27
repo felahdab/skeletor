@@ -7,15 +7,18 @@ use Dedoc\Scramble\Infer\Extensions\MethodReturnTypeExtension;
 use Dedoc\Scramble\Support\Type\ArrayType;
 use Dedoc\Scramble\Support\Type\Generic;
 use Dedoc\Scramble\Support\Type\KeyedArrayType;
+use Dedoc\Scramble\Support\Type\NeverType;
 use Dedoc\Scramble\Support\Type\NullType;
 use Dedoc\Scramble\Support\Type\ObjectType;
 use Dedoc\Scramble\Support\Type\Type;
 use Dedoc\Scramble\Support\Type\Union;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use ReflectionMethod;
 
 class EloquentBuilderExtension implements MethodReturnTypeExtension
 {
@@ -37,6 +40,10 @@ class EloquentBuilderExtension implements MethodReturnTypeExtension
 
         if ($this->shouldForwardCallToModel($event)) {
             return $this->forwardCallToModel($event);
+        }
+
+        if ($this->isDynamicWhere($event->getName())) {
+            return $event->getInstance();
         }
 
         if (! $modelType = $this->getModelType($event->getInstance())) {
@@ -72,15 +79,19 @@ class EloquentBuilderExtension implements MethodReturnTypeExtension
             [$relatedModelType],
         );
 
-        if (! $event->scope->index->getClass($builderType->name)?->hasMethodDefinition($event->getName())) {
-            return null;
-        }
-
         $returnType = $builderType->getMethodReturnType(
             $event->getName(),
             $event->arguments,
             $event->scope,
         );
+
+        // A missing builder method resolves to never. Let the relation call continue
+        // through normal inference.
+        // @todo Distinguish missing builder methods from methods that return never.
+        // A missing builder class resolves to unknown and passes through this guard.
+        if ($returnType instanceof NeverType) {
+            return null;
+        }
 
         return $this->replaceBuilderReturnWithRelation($returnType, $event->getInstance());
     }
@@ -152,9 +163,19 @@ class EloquentBuilderExtension implements MethodReturnTypeExtension
             return false;
         }
 
-        return $event->scope->index->getClass($modelType->name)?->hasMethodDefinition(
+        if ($event->scope->index->getClass($modelType->name)?->hasMethodDefinition(
             $this->getScopeMethodName($event->name),
-        ) ?? false;
+        )) {
+            return true;
+        }
+
+        if (! method_exists($modelType->name, $event->name)) {
+            return false;
+        }
+
+        $method = new ReflectionMethod($modelType->name, $event->name);
+
+        return ! $method->isPrivate() && $method->getAttributes(Scope::class) !== [];
     }
 
     private function forwardCallToModel(MethodCallEvent $event): ?Type
@@ -212,5 +233,10 @@ class EloquentBuilderExtension implements MethodReturnTypeExtension
     private function getScopeMethodName(string $scope): string
     {
         return 'scope'.ucfirst($scope);
+    }
+
+    private function isDynamicWhere(string $name): bool
+    {
+        return str_starts_with($name, 'where') && strlen($name) > 5;
     }
 }

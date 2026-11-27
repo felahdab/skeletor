@@ -6,7 +6,7 @@ namespace Rector\Caching;
 use Rector\Caching\ValueObject\Storage\FileCacheStorage;
 use Rector\Configuration\Option;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
-use RectorPrefix202608\Symfony\Component\Filesystem\Filesystem;
+use RectorPrefix202611\Symfony\Component\Filesystem\Filesystem;
 final class CacheFactory
 {
     /**
@@ -17,9 +17,6 @@ final class CacheFactory
     {
         $this->fileSystem = $fileSystem;
     }
-    /**
-     * @api config factory
-     */
     public function create(): \Rector\Caching\Cache
     {
         $cacheDirectory = SimpleParameterProvider::provideStringParameter(Option::CACHE_DIR);

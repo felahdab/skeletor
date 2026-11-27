@@ -15,21 +15,62 @@ use OpenApi\Undefined;
  *
  * Extends the 3.1 compiler and overrides version-specific methods:
  * - JSON Schema draft-04 subset: type is always a string (not array)
- * - nullable is a separate boolean keyword
+ * - nullable is a separate boolean keyword, which needs a type beside it (3.0.3); a nullable
+ *   $ref, oneOf or anyOf gets a branch that matches only null instead, as 3.1 adds {type: 'null'}
  * - exclusiveMinimum/Maximum are booleans (used alongside minimum/maximum)
- * - No $ref siblings (summary/description stripped from $ref objects)
+ * - No $ref siblings (summary/description stripped from $ref objects, with a warning)
  * - No webhooks
+ * - No mutualTLS security scheme (added in 3.1)
  * - No const, no examples array on Schema (only singular example)
  * - No prefixItems, unevaluatedItems, unevaluatedProperties
  * - No if/then/else
- * - No contentMediaType/contentEncoding on Schema
+ * - No contentMediaType/contentEncoding on Schema: base64 becomes format byte, raw binary format binary
  * - No dependentRequired/dependentSchemas
  * - No propertyNames, contains, minContains, maxContains
  * - License: no identifier field (only url)
  */
 class OpenApi30Compiler extends OpenApi31Compiler
 {
-    protected const VERSIONS = ['3.0.0', '3.0.1', '3.0.2', '3.0.3', '3.0.4'];
+    protected const VERSION_PREFIX = '3.0.';
+
+    /**
+     * A schema that matches only `null`: 3.0 has no `null` type, and `nullable` only takes effect beside a `type`.
+     */
+    protected const NULL_SCHEMA = ['type' => 'object', 'nullable' => true, 'enum' => [null]];
+
+    /** `examples` has a 3.0 warning of its own, beside a `$ref` or not */
+    protected const NOT_REF_KEYWORDS = [...parent::NOT_REF_KEYWORDS, 'examples'];
+
+    protected const UNSUPPORTED_PROPERTIES = [
+        Specification::class => ['mediaTypes'],
+        OA\OpenApi::class => ['self'],
+        OA\Server::class => ['name'],
+        OA\Info::class => ['summary'],
+        OA\License::class => ['identifier' => 'use url instead'],
+        OA\Tag::class => ['summary', 'parent', 'kind'],
+        OA\Flow::class => ['deviceAuthorizationUrl'],
+        OA\MediaType::class => ['itemSchema', 'prefixEncoding', 'itemEncoding'],
+        OA\Encoding::class => ['encodings', 'prefixEncoding', 'itemEncoding'],
+        OA\Schema::class => [
+            'contains',
+            'minContains',
+            'maxContains',
+            'patternProperties',
+            'propertyNames',
+            'dependentRequired',
+            'dependentSchemas',
+            'contentSchema',
+            'prefixItems',
+            'unevaluatedItems',
+            'unevaluatedProperties',
+            'if',
+            'then',
+            'else',
+        ],
+        OA\Discriminator::class => ['defaultMapping'],
+        OA\Security\Scheme::class => ['deprecated', 'oauth2MetadataUrl'],
+        OA\Example::class => ['serializedValue'],
+    ];
 
     #[\Override]
     public function getVersion(): string
@@ -38,30 +79,70 @@ class OpenApi30Compiler extends OpenApi31Compiler
     }
 
     #[\Override]
-    public function validate(Specification $specification): array
+    protected function validateSpecification(Specification $specification): void
     {
-        parent::validate($specification);
+        parent::validateSpecification($specification);
 
-        $hasPaths = (bool) array_filter($specification->operations, fn (OA\Operation $op): bool => $op->path !== null);
+        $hasPaths = (bool) array_filter($specification->operations, static fn (OA\Operation $operation): bool => $operation->path !== null);
         if (!$hasPaths) {
-            $this->logger->warning('paths is required in OpenAPI 3.0');
+            $this->logger->error('Document is missing paths, required in OpenAPI 3.0');
         }
 
-        $hasWebhooks = (bool) array_filter($specification->operations, fn (OA\Operation $op): bool => $op->webhook !== null);
+        $hasWebhooks = (bool) array_filter($specification->operations, static fn (OA\Operation $operation): bool => $operation->webhook !== null);
         if ($hasWebhooks) {
-            $this->logger->warning('webhooks are not supported in OpenAPI 3.0 and will be omitted');
+            $this->logger->warning('Webhooks are not supported in OpenAPI 3.0, omitted');
         }
 
-        if ($specification->info?->license instanceof OA\License) {
-            $license = $specification->info->license;
-            if ($license->identifier !== null) {
-                $this->logger->warning('License identifier is not supported in OpenAPI 3.0, use url instead');
+        $hasMutualTls = (bool) array_filter(
+            $specification->securitySchemes,
+            fn (OA\Security\Scheme $scheme): bool => $scheme->type === OA\SchemeType::MutualTLS->value
+        );
+        if ($hasMutualTls) {
+            $this->logger->warning('Security schemes of type mutualTLS are not supported in OpenAPI 3.0, omitted');
+        }
+
+        $hasPathItemComponents = (bool) array_filter($specification->pathItems, fn (OA\PathItem $pathItem): bool => $pathItem->component !== null);
+        if ($hasPathItemComponents) {
+            $this->logger->warning('Path item components are not supported in OpenAPI 3.0, omitted');
+        }
+
+        $this->validateReferenceSiblings($specification);
+    }
+
+    /**
+     * 3.0's Reference Object is the `$ref` alone.
+     */
+    #[\Override]
+    protected function compileReference(OA\Parameter|OA\RequestBody|OA\Response|OA\Header|OA\Link|OA\Example|OA\Security\Scheme $attribute): array
+    {
+        return ['$ref' => $attribute->ref];
+    }
+
+    protected function validateReferenceSiblings(Specification $specification): void
+    {
+        // `eachRef()` adds refs of its own, from discriminator mappings and security requirements;
+        // they carry the `$ref` alone, so they never have siblings to report
+        $referable = [OA\Parameter::class, OA\RequestBody::class, OA\Response::class, OA\Header::class, OA\Link::class, OA\Example::class, OA\Security\Scheme::class];
+        $this->visit($specification, $referable, function (OA\Parameter|OA\RequestBody|OA\Response|OA\Header|OA\Link|OA\Example|OA\Security\Scheme $attribute): void {
+            if ($attribute->getRefValue() === null) {
+                return;
             }
-        }
 
-        $this->validateSchemas($specification);
+            $siblings = array_keys($this->filter([
+                'summary' => $attribute->summary,
+                'description' => $attribute->description,
+            ]));
 
-        return $this->logger->entries();
+            if ($siblings !== []) {
+                $this->logger->warning(sprintf(
+                    '%s %s beside $ref "%s" is not supported in OpenAPI 3.0, omitted in %s',
+                    (new \ReflectionClass($attribute))->getShortName(),
+                    implode(' and ', $siblings),
+                    $attribute->getRefValue(),
+                    $attribute->getSourceLocation(),
+                ));
+            }
+        });
     }
 
     #[\Override]
@@ -70,33 +151,34 @@ class OpenApi30Compiler extends OpenApi31Compiler
         return [];
     }
 
+    /**
+     * @return array<string,mixed>
+     */
     #[\Override]
-    protected function compileInfo(OA\Info $info): array
+    protected function compileComponents(Specification $specification): array
     {
-        return $this->filter([
-            'title' => $info->title,
-            'description' => $info->description,
-            'termsOfService' => $info->termsOfService,
-            'contact' => $info->contact instanceof OA\Contact ? $this->compileContact($info->contact) : null,
-            'license' => $info->license instanceof OA\License ? $this->compileLicense($info->license) : null,
-            'version' => $info->version,
-        ], $info);
+        $components = parent::compileComponents($specification);
+        unset($components['pathItems']);
+
+        return $components;
     }
 
     #[\Override]
-    protected function compileLicense(OA\License $license): array
+    protected function compileSecuritySchemes(array $schemes): array
     {
-        return $this->filter([
-            'name' => $license->name,
-            'url' => $license->url,
-        ], $license);
+        return parent::compileSecuritySchemes(array_values(array_filter(
+            $schemes,
+            fn (OA\Security\Scheme $scheme): bool => $scheme->type !== OA\SchemeType::MutualTLS->value
+        )));
     }
 
     /**
      * Compile schema using OAS 3.0 / JSON Schema draft-04 semantics.
+     *
+     * @return array<string,mixed>|\stdClass
      */
     #[\Override]
-    protected function compileSchema(OA\Schema|string $schema): array
+    protected function compileSchema(OA\Schema|string $schema): array|\stdClass
     {
         if (is_string($schema)) {
             return ['$ref' => $schema];
@@ -105,10 +187,8 @@ class OpenApi30Compiler extends OpenApi31Compiler
         if ($schema->ref !== null) {
             if ($schema->nullable === true) {
                 return $this->filter([
-                    'oneOf' => [['$ref' => $schema->ref]],
-                    'nullable' => true,
-                    'description' => Undefined::isDefault($schema->description) ? null : $schema->description,
-                ], $schema);
+                    'oneOf' => [['$ref' => $schema->ref], self::NULL_SCHEMA],
+                ], $schema) + $this->compileRefAnnotations($schema);
             }
 
             return ['$ref' => $schema->ref];
@@ -116,16 +196,18 @@ class OpenApi30Compiler extends OpenApi31Compiler
 
         $type = $schema->type;
         if (is_array($type)) {
-            $type = array_values(array_filter($type, fn (string $t): bool => $t !== 'null'));
+            $type = array_values(array_filter($type, static fn (string $member): bool => $member !== 'null'));
             $type = count($type) === 1 ? $type[0] : null;
         }
 
+        $format = $schema->format ?? $this->contentFormat($schema);
+        if ($type === null && $schema->format === null && $format !== null) {
+            $type = 'string';
+        }
+
         $nullable = $schema->nullable;
-        if ($nullable === null && $schema->type !== null) {
-            $typeArray = (array) $schema->type;
-            if (in_array('null', $typeArray, true)) {
-                $nullable = true;
-            }
+        if ($nullable === null && in_array('null', (array) $schema->type, true)) {
+            $nullable = true;
         }
 
         $exclusiveMinimum = null;
@@ -153,7 +235,7 @@ class OpenApi30Compiler extends OpenApi31Compiler
 
         $result = $this->filter([
             'type' => $type,
-            'format' => $schema->format,
+            'format' => $format,
             'title' => $schema->title,
             'description' => $schema->description,
             'nullable' => $nullable,
@@ -198,63 +280,114 @@ class OpenApi30Compiler extends OpenApi31Compiler
             // OpenAPI extensions on schema
             'discriminator' => $schema->discriminator instanceof OA\Discriminator ? $this->compileDiscriminator($schema->discriminator) : null,
             'externalDocs' => $schema->externalDocs instanceof OA\ExternalDocumentation ? $this->compileExternalDocs($schema->externalDocs) : null,
-            'xml' => $schema->xml instanceof OA\Xml ? $this->compileXml($schema->xml) : null,
+            'xml' => $schema->xml instanceof OA\Xml ? $this->compileXml($schema->xml, $schema) : null,
         ], $schema);
+
+        // without a type beside it, nullable has no effect; null gets a branch of its own where there is a choice
+        if (($result['nullable'] ?? false) === true && !isset($result['type'])) {
+            if (isset($result['oneOf'])) {
+                $result['oneOf'][] = self::NULL_SCHEMA;
+                unset($result['nullable']);
+            } elseif (isset($result['anyOf'])) {
+                $result['anyOf'][] = self::NULL_SCHEMA;
+                unset($result['nullable']);
+            } elseif (!isset($result['allOf'])) {
+                unset($result['nullable']);
+            }
+        }
 
         if ($schema->default !== Undefined::UNDEFINED) {
             $result['default'] = $schema->default;
         }
-        if ($schema->example !== Undefined::UNDEFINED) {
-            $result['example'] = $schema->example;
-        } elseif ($schema->examples !== null && $schema->examples !== []) {
-            $result['example'] = $schema->examples[0];
-        }
+        $result += $this->schemaExample($schema);
         // const is not supported in 3.0 — fall back to enum
         if ($schema->const !== Undefined::UNDEFINED && !isset($result['enum'])) {
             $result['enum'] = [$schema->const];
         }
 
-        return $result;
+        return $result ?: new \stdClass();
+    }
+
+    /**
+     * 3.0 has the singular `example` only, so `examples` contributes its first value.
+     *
+     * @return array<string,mixed>
+     */
+    #[\Override]
+    protected function compileRefAnnotations(OA\Schema $schema): array
+    {
+        $result = parent::compileRefAnnotations($schema);
+        unset($result['example'], $result['examples']);
+
+        return $result + $this->schemaExample($schema);
+    }
+
+    /**
+     * The 3.0 format for what 3.1 says with `contentEncoding` and `contentMediaType`.
+     *
+     * `base64` is 3.0's `byte`, and a `contentMediaType` on a schema with no `type` is raw
+     * binary, 3.0's `binary`. A string holding other content has no 3.0 form.
+     */
+    protected function contentFormat(OA\Schema $schema): ?string
+    {
+        if ($schema->contentEncoding !== null) {
+            return $schema->contentEncoding === 'base64' ? 'byte' : null;
+        }
+
+        return $schema->contentMediaType !== null && $schema->type === null ? 'binary' : null;
+    }
+
+    /**
+     * The singular `example`, falling back to the first of `examples`.
+     *
+     * @return array<string,mixed>
+     */
+    protected function schemaExample(OA\Schema $schema): array
+    {
+        if ($schema->example !== Undefined::UNDEFINED) {
+            return ['example' => $schema->example];
+        }
+
+        return $schema->examples !== null && $schema->examples !== [] ? ['example' => $schema->examples[0]] : [];
     }
 
     #[\Override]
     protected function validateSchemas(Specification $specification): void
     {
-        $allSchemas = $this->collectSchemas($specification);
+        $owners = $this->collectSchemaOwners($specification);
 
-        foreach ($allSchemas as $schema) {
+        foreach ($this->collectSchemas($specification) as $schema) {
             $type = $schema->type;
             if (is_array($type)) {
-                $type = array_filter($type, fn (string $t): bool => $t !== 'null');
+                $type = array_filter($type, static fn (string $member): bool => $member !== 'null');
                 $type = reset($type) ?: null;
             }
 
+            $subject = 'Schema' . $this->schemaLabel($schema);
             if ($type === 'array' && $schema->items === null) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ' has type "array" but no items');
+                $this->logger->error($subject . ' has type "array" but no items' . $this->schemaLocation($schema, $owners));
             }
 
-            if ($schema->prefixItems !== null) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': prefixItems is not supported in OpenAPI 3.0');
-            }
+            $this->validateSchemaType($schema, $owners);
+            $this->validateRefSiblings($schema, $owners);
 
-            if ($schema->unevaluatedProperties !== null) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': unevaluatedProperties is not supported in OpenAPI 3.0');
-            }
-
-            if ($schema->unevaluatedItems !== null) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': unevaluatedItems is not supported in OpenAPI 3.0');
-            }
-
-            if ($schema->if instanceof OA\Schema || $schema->then instanceof OA\Schema || $schema->else instanceof OA\Schema) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': if/then/else is not supported in OpenAPI 3.0');
+            if ($schema->contentEncoding !== null || $schema->contentMediaType !== null) {
+                $format = $this->contentFormat($schema);
+                if ($format === null || ($schema->format !== null && $schema->format !== $format)) {
+                    $this->logger->warning($subject . ' uses contentEncoding/contentMediaType, not supported in OpenAPI 3.0, omitted' . $this->schemaLocation($schema, $owners));
+                }
             }
 
             if ($schema->const !== Undefined::UNDEFINED) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': const is not supported in OpenAPI 3.0, using enum fallback');
+                $this->logger->warning($subject . ' uses const, not supported in OpenAPI 3.0, using enum fallback' . $this->schemaLocation($schema, $owners));
             }
 
             if ($schema->examples !== null) {
-                $this->logger->warning('Schema' . ($schema->schema ? " \"$schema->schema\"" : '') . ': examples array is not supported in OpenAPI 3.0, using first value as example');
+                // a plain 3.0 `$ref` is a Reference Object, which drops everything beside it
+                $this->logger->warning(($schema->ref !== null && $schema->nullable !== true
+                    ? $subject . ' sets examples beside $ref "' . $schema->getRefValue() . '", not supported in OpenAPI 3.0, omitted'
+                    : $subject . ' uses an examples array, not supported in OpenAPI 3.0, using the first value as example')
+                    . $this->schemaLocation($schema, $owners));
             }
         }
     }

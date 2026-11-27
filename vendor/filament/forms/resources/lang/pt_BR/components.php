@@ -4,6 +4,12 @@ return [
 
     'builder' => [
 
+        'reordering' => [
+            'item' => 'Bloco',
+            'position' => ':label, posição :position de :count',
+            'moved' => ':label agora está na posição :position de :count',
+        ],
+
         'actions' => [
 
             'clone' => [
@@ -104,9 +110,19 @@ return [
 
         ],
 
+        'block_picker' => [
+
+            'no_search_results_message' => 'Nenhum bloco corresponde à sua pesquisa.',
+
+            'search_prompt' => 'Pesquisar blocos',
+
+        ],
+
     ],
 
     'checkbox_list' => [
+
+        'required_description' => 'Selecione pelo menos uma opção.',
 
         'actions' => [
 
@@ -153,6 +169,8 @@ return [
     ],
 
     'file_upload' => [
+
+        'placeholder' => 'Nenhum arquivo enviado',
 
         'actions' => [
 
@@ -306,6 +324,14 @@ return [
                 'label' => 'Excluir linha',
             ],
 
+            'move_down' => [
+                'label' => 'Mover para baixo',
+            ],
+
+            'move_up' => [
+                'label' => 'Mover para cima',
+            ],
+
             'reorder' => [
                 'label' => 'Reordenar linha',
             ],
@@ -334,6 +360,12 @@ return [
                 'label' => 'Valor',
             ],
 
+        ],
+
+        'reordering' => [
+            'row' => 'Linha',
+            'position' => ':label, posição :position de :count',
+            'moved' => ':label agora está na posição :position de :count',
         ],
 
     ],
@@ -394,6 +426,12 @@ return [
     ],
 
     'repeater' => [
+
+        'reordering' => [
+            'item' => 'Item',
+            'position' => ':label, posição :position de :count',
+            'moved' => ':label agora está na posição :position de :count',
+        ],
 
         'columns' => [
 
@@ -493,6 +531,10 @@ return [
 
                 ],
 
+            ],
+
+            'close_panel' => [
+                'label' => 'Fechar painel',
             ],
 
             'custom_block' => [
@@ -659,6 +701,28 @@ return [
 
         ],
 
+        'custom_blocks' => [
+
+            'actions' => [
+
+                'delete' => [
+                    'label' => 'Excluir bloco',
+                ],
+
+                'edit' => [
+                    'label' => 'Editar bloco',
+                ],
+
+            ],
+
+            'no_search_results_message' => 'Nenhum bloco corresponde à sua pesquisa.',
+
+            'search_label' => 'Pesquisar blocos',
+
+            'search_prompt' => 'Pesquisar blocos',
+
+        ],
+
         'file_attachments_accepted_file_types_message' => 'Os arquivos enviados devem ser do tipo: :values.',
 
         'file_attachments_max_size_message' => 'Os arquivos enviados não devem ser maiores que :max kilobytes.',
@@ -736,6 +800,10 @@ return [
 
         'actions' => [
 
+            'clear' => [
+                'label' => 'Limpar seleção',
+            ],
+
             'create_option' => [
 
                 'label' => 'Criar',
@@ -780,12 +848,18 @@ return [
 
             ],
 
+            'remove_option' => [
+                'label' => 'Remover :label',
+            ],
+
         ],
 
         'boolean' => [
             'true' => 'Sim',
             'false' => 'Não',
         ],
+
+        'error_message' => 'Não foi possível carregar as opções. Tente novamente.',
 
         'loading_message' => 'Carregando...',
 
@@ -797,7 +871,11 @@ return [
 
         'placeholder' => 'Selecione uma opção',
 
+        'required_description' => 'Selecione uma opção.',
+
         'searching_message' => 'Pesquisando...',
+
+        'search_label' => 'Pesquisar',
 
         'search_prompt' => 'Comece a digitar para pesquisar...',
 
@@ -843,6 +921,8 @@ return [
     ],
 
     'toggle_buttons' => [
+
+        'required_description' => 'Selecione pelo menos uma opção.',
 
         'boolean' => [
             'true' => 'Sim',

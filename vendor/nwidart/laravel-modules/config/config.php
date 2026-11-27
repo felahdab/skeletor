@@ -67,7 +67,8 @@ return [
              * ],
              *
              * The command class must extend ReplacementKeyCommand and implement handle(): string
-             * to return the replacement text.
+             * to return the replacement text. The text is inserted as returned: in JSON stubs
+             * (json, composer, ...) escape it yourself, for example `\` as `\\` and `"` as `\"`.
              *
              * Note: Keys should be in UPPERCASE.
              */
@@ -129,8 +130,16 @@ return [
         | The app path
         |--------------------------------------------------------------------------
         |
-        | app folder name
-        | for example can change it to 'src' or 'App'
+        | The folder inside each module that holds its classes. The module
+        | composer.json maps the module namespace to this folder.
+        | For example, you can change it to 'src/' or 'domain/'.
+        |
+        | When you change it, move the class generator paths below (the
+        | 'app/...' entries) under the same folder. Otherwise module:make
+        | stops with an error.
+        |
+        | Set it to '' to map the module namespace to the module root. Then
+        | drop the 'app/' prefix from those paths (for example 'Providers').
         */
         'app_folder' => 'app/',
 
@@ -138,8 +147,12 @@ return [
         |--------------------------------------------------------------------------
         | Generator path
         |--------------------------------------------------------------------------
+        |
         | Customise the paths where the folders will be generated.
-        | Setting the generate key to false will not generate that folder
+        | Setting the generate key to false will not generate that folder.
+        | It also skips the stubs.files that the key owns: routes (routes/web,
+        | routes/api), views (index, master layout), config (config/config.php)
+        | and assets (the asset files, vite.config.js and package.json).
         */
         'generator' => [
             // app/
@@ -155,6 +168,7 @@ return [
             'enums' => ['path' => 'app/Enums', 'generate' => false],
             'exceptions' => ['path' => 'app/Exceptions', 'generate' => false],
             'jobs' => ['path' => 'app/Jobs', 'generate' => false],
+            'job-middleware' => ['path' => 'app/Jobs/Middleware', 'generate' => false],
             'helpers' => ['path' => 'app/Helpers', 'generate' => false],
             'interfaces' => ['path' => 'app/Interfaces', 'generate' => false],
             'listener' => ['path' => 'app/Listeners', 'generate' => false],
@@ -287,6 +301,11 @@ return [
     | Choose what laravel-modules will register as custom namespaces.
     | Setting one to false will require you to register that part
     | in your own Service Provider class.
+    |
+    | Deprecated: these keys are read only by Module::boot() and Module::register(),
+    | which the package no longer calls. Module translations are loaded by each
+    | module's service provider (and 'auto-discover.translations'); module files
+    | are loaded by the package on register. Will be removed in v14.
     |--------------------------------------------------------------------------
     */
     'register' => [
@@ -304,7 +323,8 @@ return [
     |
     | You can define new types of activators here, file, database, etc. The only
     | required parameter is 'class'.
-    | The file activator will store the activation status in storage/installed_modules
+    | The file activator stores the activation status in the JSON file set by
+    | 'statuses-file' (default: modules_statuses.json in the application root).
     */
     'activators' => [
         'file' => [
@@ -329,4 +349,33 @@ return [
     'inertia' => [
         'frontend' => 'vue',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Actuator
+    |--------------------------------------------------------------------------
+    |
+    | When nwidart/laravel-actuator is installed, the package registers the
+    | "modules" health indicator, and the indicators each module lists in the
+    | $healthIndicators property of its service provider, as
+    | "module:{module}:{name}". Set "enabled" to false to register none.
+    |
+    */
+    'actuator' => [
+        'enabled' => true,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Skip broken modules
+    |--------------------------------------------------------------------------
+    |
+    | By default a module whose module.json is not valid JSON, or that lists a
+    | provider class that does not exist, stops the application while it
+    | boots. Set this to true to boot without that module instead: its
+    | providers, aliases and files are not loaded, an error is logged, and the
+    | module is reported by "module:list" and the "modules" health indicator.
+    |
+    */
+    'skip_broken_modules' => false,
 ];

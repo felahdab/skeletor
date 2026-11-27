@@ -9,16 +9,14 @@ use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\BinaryOp\Identical;
 use PhpParser\Node\Expr\BinaryOp\NotIdentical;
 use PhpParser\Node\Expr\BooleanNot;
-use PhpParser\Node\Expr\Cast\Bool_;
 use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Stmt\ElseIf_;
 use PhpParser\Node\Stmt\If_;
-use PHPStan\Type\MixedType;
 use Rector\NodeTypeResolver\TypeAnalyzer\ArrayTypeAnalyzer;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\If_\ArrayExplicitBoolCompareRector\ArrayExplicitBoolCompareRectorTest
  */
@@ -81,36 +79,17 @@ CODE_SAMPLE
             $conditionNode = $node->cond;
             $isNegated = \false;
         }
-        if ($conditionNode instanceof Bool_) {
+        // cheap bail - rule only ever rewrites a bare variable, skip costly type resolution otherwise
+        if (!$conditionNode instanceof Variable) {
             return null;
         }
-        $conditionStaticType = $this->nodeTypeResolver->getNativeType($conditionNode);
-        if ($conditionStaticType instanceof MixedType || $conditionStaticType->isBoolean()->yes()) {
-            return null;
-        }
+        // array type already excludes mixed and bool, so a single native type check is enough
         if (!$this->arrayTypeAnalyzer->isArrayType($conditionNode)) {
-            return null;
-        }
-        $binaryOp = $this->resolveArray($isNegated, $conditionNode);
-        if (!$binaryOp instanceof Expr) {
-            return null;
-        }
-        $node->cond = $binaryOp;
-        return $node;
-    }
-    /**
-     * @return \PhpParser\Node\Expr\BinaryOp\Identical|\PhpParser\Node\Expr\BinaryOp\NotIdentical|null
-     */
-    private function resolveArray(bool $isNegated, Expr $expr)
-    {
-        if (!$expr instanceof Variable) {
             return null;
         }
         $array = new Array_([]);
         // compare === []
-        if ($isNegated) {
-            return new Identical($expr, $array);
-        }
-        return new NotIdentical($expr, $array);
+        $node->cond = $isNegated ? new Identical($conditionNode, $array) : new NotIdentical($conditionNode, $array);
+        return $node;
     }
 }

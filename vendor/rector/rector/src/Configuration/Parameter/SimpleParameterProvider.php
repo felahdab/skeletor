@@ -5,12 +5,32 @@ namespace Rector\Configuration\Parameter;
 
 use Rector\Configuration\Option;
 use Rector\Exception\ShouldNotHappenException;
-use RectorPrefix202608\Webmozart\Assert\Assert;
-/**
- * @api
- */
+use Rector\Skipper\FileSystem\PathNormalizer;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 final class SimpleParameterProvider
 {
+    /**
+     * Parameters that never change the refactored output - runtime tuning and reporting only.
+     * They are excluded from the cache invalidation hash, so toggling e.g. parallel or memory
+     * limit does not drop the whole cache.
+     *
+     * @var array<Option::*>
+     */
+    private const CACHE_IGNORED_PARAMETER_NAMES = [Option::SOURCE, Option::PARALLEL, Option::PARALLEL_JOB_SIZE, Option::PARALLEL_MAX_NUMBER_OF_PROCESSES, Option::PARALLEL_JOB_TIMEOUT_IN_SECONDS, Option::MEMORY_LIMIT, Option::NO_DIFFS, Option::CACHE_DIR, Option::CONTAINER_CACHE_DIRECTORY, Option::EDITOR_URL, Option::ABSOLUTE_FILE_PATH, Option::REPORT_UNUSED_SKIPS, Option::IS_RECTORCONFIG_BUILDER_RECREATED, Option::IS_RUN_NARROWED, Option::IS_CACHED_RUN, Option::SKIPPED_RECTOR_RULES, Option::SKIPPED_NON_RECTOR_CLASSES, Option::SKIPPED_START_WITH_SHORT_OPEN_TAG_FILES, Option::DEPRECATED_ATTRIBUTES_SETS_ARGS, Option::DEPRECATED_COMPOSER_BASED_ARGS, Option::DEPRECATED_PREPARED_SETS_ARGS, Option::LEVEL_OVERFLOWS, Option::COMPOSER_BOUND_RULE_CONFIGURATIONS, Option::ROOT_STANDALONE_REGISTERED_RULES, Option::SET_REGISTERED_RULES];
+    /**
+     * Parameters compared by direction instead of the strict hash: adding a rule/set or removing a
+     * skip means more work and must drop the cache, while removing a rule/set or adding a skip is
+     * safe and keeps it. Handled in ChangedFilesDetector, so they are excluded from the strict hash.
+     *
+     * @var array<Option::*>
+     */
+    private const CACHE_DIRECTIONAL_PARAMETER_NAMES = [Option::REGISTERED_RECTOR_RULES, Option::REGISTERED_RECTOR_SETS, Option::SKIP];
+    /**
+     * Absolute-path options anchored to the project before hashing, so a checkout at a different
+     * path is not read as a changed configuration.
+     * @var array<Option::*>
+     */
+    private const CACHE_PROJECT_PATH_PARAMETER_NAMES = [Option::PATHS, Option::AUTOLOAD_PATHS, Option::BOOTSTRAP_FILES];
     /**
      * @var array<string, mixed>
      */
@@ -99,13 +119,98 @@ final class SimpleParameterProvider
         return self::$parameters[$name] ?? $default;
     }
     /**
-     * @api
-     * For cache invalidation
+     * Strict hash for cache invalidation. Ignored and directionally compared parameters are left
+     * out, so only a real change to an output-affecting parameter drops the cache.
      */
-    public static function hash(): string
+    public static function hashForCacheInvalidation(): string
     {
-        $parameterKeys = self::$parameters;
-        return sha1(serialize($parameterKeys));
+        $strictParameters = self::$parameters;
+        foreach (array_merge(self::CACHE_IGNORED_PARAMETER_NAMES, self::CACHE_DIRECTIONAL_PARAMETER_NAMES) as $ignoredName) {
+            unset($strictParameters[$ignoredName]);
+        }
+        $projectPathPrefix = self::projectPathPrefix();
+        foreach (self::CACHE_PROJECT_PATH_PARAMETER_NAMES as $pathParameterName) {
+            if (!isset($strictParameters[$pathParameterName]) || !is_array($strictParameters[$pathParameterName])) {
+                continue;
+            }
+            $strictParameters[$pathParameterName] = self::relativizeProjectPaths($strictParameters[$pathParameterName], $projectPathPrefix);
+        }
+        ksort($strictParameters);
+        return sha1(serialize(self::canonicalizeObjects($strictParameters, [])));
+    }
+    /**
+     * @return array{rules: mixed[], sets: mixed[], skip: mixed[]}
+     */
+    public static function provideCacheDirectionalParameters(): array
+    {
+        $projectPathPrefix = self::projectPathPrefix();
+        return ['rules' => self::relativizeProjectPaths((array) (self::$parameters[Option::REGISTERED_RECTOR_RULES] ?? []), $projectPathPrefix), 'sets' => self::relativizeProjectPaths((array) (self::$parameters[Option::REGISTERED_RECTOR_SETS] ?? []), $projectPathPrefix), 'skip' => self::relativizeProjectPaths((array) (self::$parameters[Option::SKIP] ?? []), $projectPathPrefix)];
+    }
+    /**
+     * Strips the project prefix off absolute config paths, so the same configuration hashes alike
+     * across checkouts instead of tying the cache to one directory.
+     *
+     * @param mixed[] $parameters
+     * @return mixed[]
+     */
+    private static function relativizeProjectPaths(array $parameters, string $projectPathPrefix): array
+    {
+        foreach ($parameters as $key => $value) {
+            if (is_array($value)) {
+                $parameters[$key] = self::relativizeProjectPaths($value, $projectPathPrefix);
+                continue;
+            }
+            if (!is_string($value)) {
+                continue;
+            }
+            // compared with normalized separators: on Windows getcwd() reports backslashes,
+            // while a config path built with "/" keeps them, although both name the same directory
+            $normalizedValue = PathNormalizer::normalize($value);
+            if (strncmp($normalizedValue, $projectPathPrefix, strlen($projectPathPrefix)) === 0) {
+                $parameters[$key] = (string) substr($normalizedValue, strlen($projectPathPrefix));
+            }
+        }
+        return $parameters;
+    }
+    /**
+     * serialize() writes object properties in declaration order, which differs for the same class
+     * between runtimes: PHPStan Turbo replaces e.g. PHPStan\Type\MixedType with a native class
+     * declaring its properties in another order. The main process and the Turbo workers would then
+     * hash the same configuration differently and keep clearing each other's cache.
+     *
+     * @param array<int, true> $visitedObjectIds
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function canonicalizeObjects($value, array $visitedObjectIds)
+    {
+        if (is_array($value)) {
+            return array_map(static fn($item) => self::canonicalizeObjects($item, $visitedObjectIds), $value);
+        }
+        if (!is_object($value)) {
+            return $value;
+        }
+        $objectId = spl_object_id($value);
+        if (isset($visitedObjectIds[$objectId])) {
+            return get_class($value);
+        }
+        $visitedObjectIds[$objectId] = \true;
+        $properties = (array) $value;
+        ksort($properties);
+        return [get_class($value) => self::canonicalizeObjects($properties, $visitedObjectIds)];
+    }
+    /**
+     * Normalized to "/" separators, so the prefix compares alike with config paths on every platform.
+     * Empty when the working directory cannot be resolved, which makes the relativizing above a
+     * no-op rather than a wrong answer.
+     */
+    private static function projectPathPrefix(): string
+    {
+        $currentDirectory = getcwd();
+        if ($currentDirectory === \false) {
+            return '';
+        }
+        return rtrim(PathNormalizer::normalize($currentDirectory), '/') . '/';
     }
     /**
      * @param Option::* $name

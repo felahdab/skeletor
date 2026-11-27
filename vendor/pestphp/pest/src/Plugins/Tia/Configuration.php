@@ -61,7 +61,7 @@ final class Configuration
     /**
      * @return $this
      */
-    public function baselined(?string $workflow = null): self
+    public function baselined(?string $workflow = null, ?string $job = null): self
     {
         /** @var WatchPatterns $watchPatterns */
         $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
@@ -69,6 +69,10 @@ final class Configuration
 
         if ($workflow !== null) {
             $watchPatterns->setBaselineWorkflow($workflow);
+        }
+
+        if ($job !== null) {
+            $watchPatterns->setBaselineJob($job);
         }
 
         return $this;
@@ -95,6 +99,19 @@ final class Configuration
         /** @var WatchPatterns $watchPatterns */
         $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
         $watchPatterns->add($patterns);
+
+        return $this;
+    }
+
+    /**
+     * @param  list<string>|null  $patterns  changed-file globs; null disables all default watches
+     * @return $this
+     */
+    public function withoutDefaultWatchPatterns(?array $patterns = null): self
+    {
+        /** @var WatchPatterns $watchPatterns */
+        $watchPatterns = Container::getInstance()->get(WatchPatterns::class);
+        $watchPatterns->excludeDefaults($patterns);
 
         return $this;
     }

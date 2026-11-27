@@ -16,6 +16,18 @@ final class SymfonyClass
     /**
      * @var string
      */
+    public const COOKIE = 'Symfony\Component\HttpFoundation\Cookie';
+    /**
+     * @var string
+     */
+    public const URL_GENERATOR_INTERFACE = 'Symfony\Component\Routing\Generator\UrlGeneratorInterface';
+    /**
+     * @var string
+     */
+    public const YAML = 'Symfony\Component\Yaml\Yaml';
+    /**
+     * @var string
+     */
     public const COMMAND = 'Symfony\Component\Console\Command\Command';
     /**
      * @var string
@@ -104,22 +116,6 @@ final class SymfonyClass
     /**
      * @var string
      */
-    public const ABSTRACT_BROWSER = 'Symfony\Component\BrowserKit\AbstractBrowser';
-    /**
-     * @var string
-     */
-    public const HTTP_CLIENT = 'Symfony\Component\HttpKernel\Client';
-    /**
-     * @var string
-     */
-    public const KERNEL_BROWSER = 'Symfony\Bundle\FrameworkBundle\KernelBrowser';
-    /**
-     * @var string
-     */
-    public const FORM_BUILDER = 'Symfony\Component\Form\FormBuilderInterface';
-    /**
-     * @var string
-     */
     public const CONTAINER_CONFIGURATOR = 'Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator';
     /**
      * @var string
@@ -201,6 +197,10 @@ final class SymfonyClass
      * @var string
      */
     public const ABSTRACT_TYPE = 'Symfony\Component\Form\AbstractType';
+    /**
+     * @var string
+     */
+    public const FORM_EVENTS = 'Symfony\Component\Form\FormEvents';
     /**
      * @var string
      */

@@ -13,16 +13,15 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Stmt\Expression;
-use Rector\Exception\ShouldNotHappenException;
 use Rector\NodeManipulator\StmtsManipulator;
 use Rector\PhpParser\Enum\NodeGroup;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\PHPUnit\NodeAnalyzer\TestsNodeAnalyzer;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\PHPUnit\Tests\PHPUnit90\Rector\MethodCall\AssertRegExpRector\AssertRegExpRectorTest
  */
@@ -96,14 +95,19 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
             if (!$stmt->expr instanceof MethodCall && !$stmt->expr instanceof StaticCall) {
                 continue;
             }
-            if (!$this->testsNodeAnalyzer->isPHPUnitMethodCallNames($stmt->expr, [self::ASSERT_SAME, self::ASSERT_EQUALS, self::ASSERT_NOT_SAME, self::ASSERT_NOT_EQUALS])) {
+            // cheap name gate before the costly TestCase type resolution below
+            if (!$this->isNames($stmt->expr->name, [self::ASSERT_SAME, self::ASSERT_EQUALS, self::ASSERT_NOT_SAME, self::ASSERT_NOT_EQUALS])) {
                 continue;
             }
             if ($stmt->expr->isFirstClassCallable()) {
                 continue;
             }
-            /** @var FuncCall|Node $secondArgumentValue */
-            $secondArgumentValue = $stmt->expr->getArgs()[1]->value;
+            $callArgs = $stmt->expr->getArgs();
+            if (!isset($callArgs[1])) {
+                continue;
+            }
+            // cheap preg_match arg gate before the costly TestCase type resolution below
+            $secondArgumentValue = $callArgs[1]->value;
             if (!$secondArgumentValue instanceof FuncCall) {
                 continue;
             }
@@ -111,6 +115,12 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
                 continue;
             }
             if ($secondArgumentValue->isFirstClassCallable()) {
+                continue;
+            }
+            if (!$this->hasMovablePregMatchArgs($secondArgumentValue)) {
+                continue;
+            }
+            if (!$this->testsNodeAnalyzer->isPHPUnitMethodCallNames($stmt->expr, [self::ASSERT_SAME, self::ASSERT_EQUALS, self::ASSERT_NOT_SAME, self::ASSERT_NOT_EQUALS])) {
                 continue;
             }
             $oldMethodName = $this->getName($stmt->expr->name);
@@ -121,8 +131,10 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
             if (isset($args[2]) && $args[2]->value instanceof Variable && $this->stmtsManipulator->isVariableUsedInNextStmt($node, $key + 1, (string) $this->getName($args[2]->value))) {
                 continue;
             }
-            $oldFirstArgument = $stmt->expr->getArgs()[0]->value;
-            $oldCondition = $this->resolveOldCondition($oldFirstArgument);
+            $oldCondition = $this->resolveOldCondition($callArgs[0]->value);
+            if ($oldCondition === null) {
+                continue;
+            }
             $this->renameMethod($stmt->expr, $oldMethodName, $oldCondition);
             $this->moveFunctionArgumentsUp($stmt->expr);
             $hasChanged = \true;
@@ -132,15 +144,15 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
         }
         return null;
     }
-    private function resolveOldCondition(Expr $expr): int
+    private function resolveOldCondition(Expr $expr): ?int
     {
         if ($expr instanceof Int_) {
-            return $expr->value;
+            return in_array($expr->value, [0, 1], \true) ? $expr->value : null;
         }
         if ($expr instanceof ConstFetch) {
             return $this->valueResolver->isTrue($expr) ? 1 : 0;
         }
-        throw new ShouldNotHappenException();
+        return null;
     }
     /**
      * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
@@ -154,6 +166,21 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
             $node->name = new Identifier('assertDoesNotMatchRegularExpression');
         }
     }
+    private function hasMovablePregMatchArgs(FuncCall $funcCall): bool
+    {
+        $args = $funcCall->getArgs();
+        if (!isset($args[0], $args[1])) {
+            return \false;
+        }
+        $found = \true;
+        foreach ($args as $arg) {
+            if (!!$arg->unpack) {
+                $found = \false;
+                break;
+            }
+        }
+        return $found;
+    }
     /**
      * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
      */
@@ -164,6 +191,12 @@ final class AssertRegExpRector extends AbstractRector implements ComposerPackage
         $pregMatchFunction = $oldArguments[1]->value;
         $regex = $pregMatchFunction->getArgs()[0];
         $variable = $pregMatchFunction->getArgs()[1];
+        // preg_match() names it $subject, PHPUnit names it $string
+        foreach ([$regex, $variable] as $arg) {
+            if ($arg->name instanceof Identifier && $this->isName($arg->name, 'subject')) {
+                $arg->name = new Identifier('string');
+            }
+        }
         unset($oldArguments[0], $oldArguments[1]);
         $node->args = array_merge([$regex, $variable], $oldArguments);
     }

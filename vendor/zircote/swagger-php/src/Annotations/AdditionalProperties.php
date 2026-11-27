@@ -8,6 +8,8 @@ namespace OpenApi\Annotations;
 
 /**
  * @Annotation
+ *
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\Schema\AdditionalProperties` instead
  */
 class AdditionalProperties extends Schema
 {
@@ -21,19 +23,5 @@ class AdditionalProperties extends Schema
         JsonContent::class,
         XmlContent::class,
         AdditionalProperties::class,
-    ];
-
-    /**
-     * @inheritdoc
-     */
-    public static $_nested = [
-        Discriminator::class => 'discriminator',
-        Items::class => 'items',
-        Property::class => ['properties', 'property'],
-        ExternalDocumentation::class => 'externalDocs',
-        Examples::class => ['examples', 'example'],
-        Xml::class => 'xml',
-        AdditionalProperties::class => 'additionalProperties',
-        Attachable::class => ['attachables'],
     ];
 }

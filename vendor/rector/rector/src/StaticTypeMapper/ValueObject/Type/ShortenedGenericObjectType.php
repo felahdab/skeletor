@@ -3,7 +3,9 @@
 declare (strict_types=1);
 namespace Rector\StaticTypeMapper\ValueObject\Type;
 
-use Override;
+use PHPStan\PhpDocParser\Ast\Type\GenericTypeNode;
+use PHPStan\PhpDocParser\Ast\Type\RelativeNameNode;
+use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use PHPStan\Type\Generic\GenericObjectType;
 use PHPStan\Type\IsSuperTypeOfResult;
 use PHPStan\Type\Type;
@@ -25,7 +27,6 @@ final class ShortenedGenericObjectType extends GenericObjectType
         $this->fullyQualifiedName = $fullyQualifiedName;
         parent::__construct($shortName, $types);
     }
-    #[Override]
     public function isSuperTypeOf(Type $type): IsSuperTypeOfResult
     {
         $genericObjectType = new GenericObjectType($this->fullyQualifiedName, $this->getTypes());
@@ -34,5 +35,13 @@ final class ShortenedGenericObjectType extends GenericObjectType
     public function getShortName(): string
     {
         return $this->getClassName();
+    }
+    public function toPhpDocNode(): TypeNode
+    {
+        $typeNode = parent::toPhpDocNode();
+        if ($typeNode instanceof GenericTypeNode) {
+            $typeNode->type = new RelativeNameNode($this->getShortName());
+        }
+        return $typeNode;
     }
 }

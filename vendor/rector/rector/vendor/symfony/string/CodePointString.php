@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\String;
+namespace RectorPrefix202611\Symfony\Component\String;
 
-use RectorPrefix202608\Symfony\Component\String\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\String\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\String\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\String\Exception\InvalidArgumentException;
 /**
  * Represents a string of Unicode code points encoded as UTF-8.
  *
@@ -49,6 +49,9 @@ class CodePointString extends AbstractUnicodeString
         if ('' === $this->string) {
             return [];
         }
+        if (\strlen($this->string) <= $length) {
+            return [clone $this];
+        }
         $rx = '/(';
         while (65535 < $length) {
             $rx .= '.{65535}';
@@ -69,7 +72,7 @@ class CodePointString extends AbstractUnicodeString
         return '' === $str->string ? [] : [mb_ord($str->string, 'UTF-8')];
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $suffix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $suffix
      */
     public function endsWith($suffix): bool
     {
@@ -87,7 +90,7 @@ class CodePointString extends AbstractUnicodeString
         return \strlen($this->string) >= \strlen($suffix) && 0 === substr_compare($this->string, $suffix, -\strlen($suffix));
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $string
+     * @param iterable|string|\Symfony\Component\String\AbstractString $string
      */
     public function equalsTo($string): bool
     {
@@ -102,7 +105,7 @@ class CodePointString extends AbstractUnicodeString
         return $string === $this->string;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOf($needle, int $offset = 0): ?int
     {
@@ -122,7 +125,7 @@ class CodePointString extends AbstractUnicodeString
         return \false === $i ? null : $i;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOfLast($needle, int $offset = 0): ?int
     {
@@ -182,7 +185,7 @@ class CodePointString extends AbstractUnicodeString
     public function slice(int $start = 0, ?int $length = null)
     {
         $str = clone $this;
-        $str->string = mb_substr($this->string, $start, $length, 'UTF-8');
+        $str->string = mb_substr($this->string, max(-\PHP_INT_MAX, $start), max(-\PHP_INT_MAX, $length ?? \PHP_INT_MAX), 'UTF-8');
         return $str;
     }
     /**
@@ -194,8 +197,8 @@ class CodePointString extends AbstractUnicodeString
             throw new InvalidArgumentException('Invalid UTF-8 string.');
         }
         $str = clone $this;
-        $start = $start ? \strlen(mb_substr($this->string, 0, $start, 'UTF-8')) : 0;
-        $length = $length ? \strlen(mb_substr((string) substr($this->string, $start), 0, $length, 'UTF-8')) : $length;
+        $start = $start ? \strlen(mb_substr($this->string, 0, max(-\PHP_INT_MAX, $start), 'UTF-8')) : 0;
+        $length = $length ? \strlen(mb_substr((string) substr($this->string, $start), 0, max(-\PHP_INT_MAX, $length), 'UTF-8')) : $length;
         $str->string = substr_replace($this->string, $replacement, $start, $length ?? \PHP_INT_MAX);
         return $str;
     }
@@ -222,7 +225,7 @@ class CodePointString extends AbstractUnicodeString
         return $chunks;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $prefix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $prefix
      */
     public function startsWith($prefix): bool
     {

@@ -8,10 +8,11 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp\Identical;
 use PhpParser\Node\Expr\BinaryOp\NotIdentical;
 use PhpParser\Node\Expr\BooleanNot;
+use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\Identical\SimplifyBoolIdenticalTrueRector\SimplifyBoolIdenticalTrueRectorTest
  */
@@ -63,23 +64,30 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?Node
     {
-        if ($this->isBooleanButNotTrueAndFalse($node->left)) {
-            return $this->processBoolTypeToNotBool($node, $node->left, $node->right);
+        // the rule only applies when one side is a true/false constant;
+        // check it first to avoid the expensive native type resolution below
+        if ($this->valueResolver->isTrueOrFalse($node->right)) {
+            if ($this->isBooleanButNotTrueAndFalse($node->left)) {
+                return $this->processBoolTypeToNotBool($node, $node->left, $node->right);
+            }
+            return null;
         }
-        if ($this->isBooleanButNotTrueAndFalse($node->right)) {
+        if ($this->valueResolver->isTrueOrFalse($node->left) && $this->isBooleanButNotTrueAndFalse($node->right)) {
             return $this->processBoolTypeToNotBool($node, $node->right, $node->left);
         }
         return null;
     }
-    private function processBoolTypeToNotBool(Node $node, Expr $leftExpr, Expr $rightExpr): ?Expr
+    /**
+     * @param \PhpParser\Node\Expr\BinaryOp\Identical|\PhpParser\Node\Expr\BinaryOp\NotIdentical $node
+     */
+    private function processBoolTypeToNotBool($node, Expr $leftExpr, Expr $rightExpr): ?Expr
     {
-        if ($node instanceof Identical) {
-            return $this->refactorIdentical($leftExpr, $rightExpr);
+        $expr = $node instanceof Identical ? $this->refactorIdentical($leftExpr, $rightExpr) : $this->refactorNotIdentical($leftExpr, $rightExpr);
+        // $value = $value !== false would become a self-assign
+        if ($expr instanceof Expr && $expr->getAttribute(AttributeKey::IS_ASSIGN_VAR_IN_COMPARISON) === \true) {
+            return null;
         }
-        if ($node instanceof NotIdentical) {
-            return $this->refactorNotIdentical($leftExpr, $rightExpr);
-        }
-        return null;
+        return $expr;
     }
     private function refactorIdentical(Expr $leftExpr, Expr $rightExpr): ?Expr
     {

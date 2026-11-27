@@ -9,21 +9,26 @@ namespace OpenApi\Attributes;
 use OpenApi\Annotations as OA;
 use OpenApi\Undefined;
 
+/**
+ * @phpstan-import-type EnumValue from \OpenApi\Spec\Schema
+ *
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\Property` instead
+ */
 #[\Attribute(\Attribute::TARGET_METHOD | \Attribute::TARGET_PROPERTY | \Attribute::TARGET_PARAMETER | \Attribute::TARGET_CLASS_CONSTANT | \Attribute::IS_REPEATABLE)]
 class Property extends OA\Property
 {
     /**
-     * @param string|class-string|object|null                              $ref
-     * @param list<string>                                                 $required
-     * @param list<Property>                                               $properties
-     * @param string|non-empty-array<string>|null                          $type
-     * @param array<Examples>                                              $examples
-     * @param array<Schema|OA\Schema>                                      $allOf
-     * @param array<Schema|OA\Schema>                                      $anyOf
-     * @param array<Schema|OA\Schema>                                      $oneOf
-     * @param list<string|int|float|bool|\UnitEnum|null>|class-string|null $enum
-     * @param array<string,mixed>|null                                     $x
-     * @param list<Attachable>|null                                        $attachables
+     * @param string|class-string|object|null        $ref
+     * @param list<string>                           $required
+     * @param list<Property>                         $properties
+     * @param string|non-empty-array<string>|null    $type
+     * @param array<mixed>                           $examples
+     * @param array<Schema|OA\Schema>                $allOf
+     * @param array<Schema|OA\Schema>                $anyOf
+     * @param array<Schema|OA\Schema>                $oneOf
+     * @param list<EnumValue|null>|class-string|null $enum
+     * @param array<string,mixed>|null               $x
+     * @param list<Attachable>|null                  $attachables
      */
     public function __construct(
         ?string $property = null,
@@ -74,11 +79,21 @@ class Property extends OA\Property
         bool|AdditionalProperties|null $additionalProperties = null,
         array|null $additionalItems = null,
         array|null $contains = null,
+        int|null $minContains = null,
+        int|null $maxContains = null,
+        array|null $prefixItems = null,
         array|null $patternProperties = null,
-        array|null $unevaluatedProperties = null,
+        bool|array|null $unevaluatedProperties = null,
+        mixed $unevaluatedItems = Undefined::UNDEFINED,
         mixed $dependencies = Undefined::UNDEFINED,
+        array|null $dependentRequired = null,
+        array|null $dependentSchemas = null,
         mixed $propertyNames = Undefined::UNDEFINED,
         mixed $const = Undefined::UNDEFINED,
+        mixed $if = Undefined::UNDEFINED,
+        mixed $then = Undefined::UNDEFINED,
+        mixed $else = Undefined::UNDEFINED,
+        mixed $contentSchema = Undefined::UNDEFINED,
 
         // abstract annotation
         ?array $x = null,
@@ -128,16 +143,27 @@ class Property extends OA\Property
             'additionalProperties' => $additionalProperties ?? Undefined::UNDEFINED,
             'additionalItems' => $additionalItems ?? Undefined::UNDEFINED,
             'contains' => $contains ?? Undefined::UNDEFINED,
+            'minContains' => $minContains ?? Undefined::UNDEFINED,
+            'maxContains' => $maxContains ?? Undefined::UNDEFINED,
+            'prefixItems' => $prefixItems ?? Undefined::UNDEFINED,
             'patternProperties' => $patternProperties ?? Undefined::UNDEFINED,
             'unevaluatedProperties' => $unevaluatedProperties ?? Undefined::UNDEFINED,
+            'unevaluatedItems' => $unevaluatedItems,
             'dependencies' => $dependencies,
+            'dependentRequired' => $dependentRequired ?? Undefined::UNDEFINED,
+            'dependentSchemas' => $dependentSchemas ?? Undefined::UNDEFINED,
             'propertyNames' => $propertyNames,
             'const' => $const,
+            'if' => $if,
+            'then' => $then,
+            'else' => $else,
+            'contentSchema' => $contentSchema,
 
             // abstract annotation
             'x' => $x ?? Undefined::UNDEFINED,
             'attachables' => $attachables ?? Undefined::UNDEFINED,
-            'value' => $this->combine($items, $discriminator, $externalDocs, $encoding, $examples),
+            'examples' => $examples ?: Undefined::UNDEFINED,
+            'value' => $this->combine($items, $discriminator, $externalDocs, $encoding),
         ]);
     }
 }

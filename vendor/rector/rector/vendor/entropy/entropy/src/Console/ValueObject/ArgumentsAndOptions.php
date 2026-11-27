@@ -1,19 +1,17 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\ValueObject;
+namespace RectorPrefix202611\Entropy\Console\ValueObject;
 
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorPrefix202611\Entropy\Validation\Assert;
 final class ArgumentsAndOptions
 {
     /**
      * @var Argument[]
-     * @readonly
      */
     private array $arguments;
     /**
      * @var Option[]
-     * @readonly
      */
     private array $options;
     /**

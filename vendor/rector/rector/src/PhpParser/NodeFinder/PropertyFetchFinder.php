@@ -75,7 +75,7 @@ final class PropertyFetchFinder
     }
     /**
      * @return array<PropertyFetch|StaticPropertyFetch>
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param $propertyOrPromotedParam
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property $propertyOrPromotedParam
      */
     public function findPrivatePropertyFetches(Class_ $class, $propertyOrPromotedParam, Scope $scope): array
     {
@@ -91,7 +91,6 @@ final class PropertyFetchFinder
         return $this->findPropertyFetchesInClassLike($class, $nodes, $propertyName, $hasTrait, $scope);
     }
     /**
-     * @api used by other Rector packages
      * @return PropertyFetch[]|StaticPropertyFetch[]|NullsafePropertyFetch[]
      * @param \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\ClassMethod $node
      */
@@ -185,6 +184,10 @@ final class PropertyFetchFinder
                 return \false;
             }
             if ($subNode instanceof PropertyFetch) {
+                // cheap name mismatch bail before the anonymous-class reflection lookup
+                if (!$this->nodeNameResolver->isName($subNode->name, $propertyName)) {
+                    return \false;
+                }
                 if ($this->isInAnonymous($subNode, $class, $hasTrait)) {
                     return \false;
                 }
@@ -216,7 +219,7 @@ final class PropertyFetchFinder
         }
     }
     /**
-     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\FuncCall $node
+     * @param \PhpParser\Node\Expr\FuncCall|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
      */
     private function isFoundByRefParam($node, int $key, Scope $scope): bool
     {
@@ -264,7 +267,7 @@ final class PropertyFetchFinder
         return $propertyFetchVarTypeClassName === $classLikeName;
     }
     /**
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param $propertyOrPromotedParam
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property $propertyOrPromotedParam
      */
     private function resolvePropertyName($propertyOrPromotedParam): ?string
     {

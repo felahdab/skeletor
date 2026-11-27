@@ -3,7 +3,7 @@
 declare (strict_types=1);
 namespace Rector\Php70;
 
-use RectorPrefix202608\Nette\Utils\Strings;
+use RectorPrefix202611\Nette\Utils\Strings;
 use Rector\Php70\Exception\InvalidEregException;
 /**
  * @changelog https://gist.github.com/lifthrasiir/704754/7e486f43e62fd1c9d3669330c251f8ca4a59a3f8
@@ -88,7 +88,7 @@ final class EregToPcreTransformer
     /**
      * Recursively converts ERE into PCRE, starting at the position $i.
      *
-     * @return float[]|int[]|string[]
+     * @return array{string, int}
      */
     private function _ere2pcre(string $content, int $i): array
     {
@@ -124,11 +124,8 @@ final class EregToPcreTransformer
             } elseif (in_array($char, ['*', '+', '?'], \true)) {
                 throw new InvalidEregException('unescaped metacharacter "' . $char . '"');
             } elseif ($char === '{') {
-                if ($i + 1 < $l && strpos('0123456789', $content[$i + 1]) !== \false) {
-                    $r[$rr] .= '\{';
-                } else {
-                    throw new InvalidEregException('unescaped metacharacter "' . $char . '"');
-                }
+                // a "{" in atom position is a literal, e.g. "{[0-9]*}"
+                $r[$rr] .= '\{';
             } elseif ($char === '.') {
                 $r[$rr] .= $char;
             } elseif ($char === '^' || $char === '$') {
@@ -201,7 +198,7 @@ final class EregToPcreTransformer
         return $i;
     }
     /**
-     * @return float[]|int[]|string[]
+     * @return array{string, int}
      */
     private function processSquareBracket(string $s, int $i, int $l, string $cls, bool $start): array
     {
@@ -274,7 +271,7 @@ final class EregToPcreTransformer
         return $ii + 1;
     }
     /**
-     * @return int[]|string[]
+     * @return array{string, int}
      */
     private function processCharacterClass(string $content, int $i, string $cls): array
     {

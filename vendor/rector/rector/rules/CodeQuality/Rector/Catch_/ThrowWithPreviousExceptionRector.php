@@ -20,10 +20,10 @@ use PHPStan\Type\ObjectType;
 use PHPStan\Type\TypeCombinator;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\StaticTypeMapper\Resolver\ClassNameFromObjectTypeResolver;
 use Rector\ValueObject\MethodName;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\Catch_\ThrowWithPreviousExceptionRector\ThrowWithPreviousExceptionRectorTest
  */
@@ -113,11 +113,11 @@ CODE_SAMPLE
         if (!$new->class instanceof Name) {
             return null;
         }
-        $exceptionArgumentPosition = $this->resolveExceptionArgumentPosition($new->class);
-        if ($exceptionArgumentPosition === null) {
+        if ($new->isFirstClassCallable()) {
             return null;
         }
-        if ($new->isFirstClassCallable()) {
+        $exceptionArgumentPosition = $this->resolveExceptionArgumentPosition($new->class);
+        if ($exceptionArgumentPosition === null) {
             return null;
         }
         // exception is bundled
@@ -155,11 +155,8 @@ CODE_SAMPLE
         /** @var Arg $arg1 */
         $arg1 = $new->args[1];
         if ($arg1->name instanceof Identifier && $arg1->name->toString() === 'previous') {
-            if ($hasCodeParameter && !$hasCodeArgument) {
-                $new->args[1] = new Arg(new MethodCall($caughtThrowableVariable, 'getCode'), \false, \false, [], $shouldUseNamedArguments ? new Identifier('code') : null);
-                $new->args[$exceptionArgumentPosition] = $arg1;
-                $hasChanged = \true;
-            } elseif (!$hasChanged) {
+            // previous is already passed, code is omitted on purpose
+            if (!$hasChanged) {
                 return null;
             }
         } elseif ($this->hasParameter($new, 'previous') && !$this->hasArgument($new, 'previous')) {

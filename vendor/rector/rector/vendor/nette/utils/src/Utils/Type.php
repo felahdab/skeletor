@@ -5,17 +5,19 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use function array_map, array_search, array_splice, array_values, count, explode, implode, is_a, is_resource, is_string, strcasecmp, strtolower, substr, trim;
+use RectorPrefix202611\Nette;
+use function count, is_resource, is_string;
 /**
  * PHP type reflection.
  */
 final class Type
 {
-    /** @var list<string|self>
-     * @readonly */
+    /**
+     * @var list<string|self>
+     * @readonly
+     */
     private array $types;
     /**
      * @readonly
@@ -36,8 +38,10 @@ final class Type
         $type = $reflection instanceof \ReflectionFunctionAbstract ? $reflection->getReturnType() ?? ($reflection instanceof \ReflectionMethod ? $reflection->getTentativeReturnType() : null) : $reflection->getType();
         return $type ? self::fromReflectionType($type, $reflection, \true) : null;
     }
-    /** @return ($asObject is true ? self : self|string)
-     * @param \ReflectionFunctionAbstract|\ReflectionParameter|\ReflectionProperty $of */
+    /**
+     * @return ($asObject is true ? self : self|string)
+     * @param \ReflectionFunctionAbstract|\ReflectionParameter|\ReflectionProperty $of
+     */
     private static function fromReflectionType(\ReflectionType $type, $of, bool $asObject)
     {
         if ($type instanceof \ReflectionNamedType) {
@@ -132,7 +136,7 @@ final class Type
     }
     /**
      * Returns a union type that accepts both the current type and the given type.
-     * @param string|$this $type
+     * @param mixed $type
      */
     public function with($type): self
     {
@@ -143,7 +147,7 @@ final class Type
             case $type->allows($this):
                 return $type;
             default:
-                return new self(array_unique(array_merge($this->isIntersection() ? [$this] : $this->types, $type->isIntersection() ? [$type] : $type->types), \SORT_REGULAR), '|');
+                return new self(array_unique(array_merge($this->isIntersection() ? [$this] : $this->types, is_array($type->isIntersection() ? [$type] : $type->types) ? $type->isIntersection() ? [$type] : $type->types : iterator_to_array($type->isIntersection() ? [$type] : $type->types)), \SORT_REGULAR));
         }
     }
     /**
@@ -190,6 +194,9 @@ final class Type
     {
         return $this->singleName !== null;
     }
+    /**
+     * @deprecated use isSimple()
+     */
     public function isSingle(): bool
     {
         return $this->singleName !== null;
@@ -217,7 +224,7 @@ final class Type
     }
     /**
      * Checks whether a value of the given type could be assigned to this type.
-     * @param string|$this $type
+     * @param mixed $type
      */
     public function allows($type): bool
     {

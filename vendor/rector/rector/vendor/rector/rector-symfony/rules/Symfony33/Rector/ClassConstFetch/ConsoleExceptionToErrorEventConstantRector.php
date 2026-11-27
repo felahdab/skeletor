@@ -8,11 +8,11 @@ use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\ObjectType;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use RectorPrefix202608\Symfony\Component\Console\ConsoleEvents;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use RectorPrefix202611\Symfony\Component\Console\ConsoleEvents;
 /**
  * Covers:
  * - https://github.com/symfony/symfony/pull/22441/files
@@ -32,7 +32,7 @@ final class ConsoleExceptionToErrorEventConstantRector extends AbstractRector im
     }
     public function provideComposerPackageConstraint(): ComposerPackageConstraint
     {
-        return new ComposerPackageConstraint('symfony/console', '>=3.3');
+        return new ComposerPackageConstraint('symfony/console', '>=3.3 <6.0');
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -50,15 +50,15 @@ final class ConsoleExceptionToErrorEventConstantRector extends AbstractRector im
      */
     public function refactor(Node $node): ?Node
     {
-        if ($node instanceof ClassConstFetch && ($this->isObjectType($node->class, $this->consoleEventsObjectType) && $this->isName($node->name, 'EXCEPTION'))) {
+        if ($node instanceof String_) {
+            if ($node->value !== 'console.exception') {
+                return null;
+            }
             return $this->nodeFactory->createClassConstFetch($this->consoleEventsObjectType->getClassName(), 'ERROR');
         }
-        if (!$node instanceof String_) {
-            return null;
+        if ($this->isObjectType($node->class, $this->consoleEventsObjectType) && $this->isName($node->name, 'EXCEPTION')) {
+            return $this->nodeFactory->createClassConstFetch($this->consoleEventsObjectType->getClassName(), 'ERROR');
         }
-        if ($node->value !== 'console.exception') {
-            return null;
-        }
-        return $this->nodeFactory->createClassConstFetch($this->consoleEventsObjectType->getClassName(), 'ERROR');
+        return null;
     }
 }

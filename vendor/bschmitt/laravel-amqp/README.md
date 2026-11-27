@@ -63,16 +63,124 @@ A detailed AMQP wrapper for Laravel and Lumen to publish and consume messages, e
 - **Service discovery** - `Rpc::service('payments')->call(...)` resolves a short name to a registered `RpcService` class; opt-in via `static alias()` on the service (see [Messaging Platform](#laravel-messaging-platform))
 - **Saga facade** - `Saga::make()->step(...)->compensate(...)` fluent syntax with reverse-order compensation on failure (see [Messaging Platform](#laravel-messaging-platform))
 - **Message contracts dispatch** - `OrderCreated::dispatch(['orderId' => 'o-1'])` auto-serializes and publishes typed messages via the Laravel container (see [Messaging Platform](#laravel-messaging-platform))
-- **Dead-letter management** - `Amqp::deadLetters()->for('orders.dlq')->count()/messages()/replayTo()/purge()` fluent inspection and recovery (see [Messaging Platform](#laravel-messaging-platform))
+- **Dead-letter management** - `Amqp::deadLetters()->for('orders.dlq')->count()/peek()/summarize()/messages()/replayTo()/purge()` + `php artisan amqp:dlq` (see [Messaging Platform](#laravel-messaging-platform))
 - **Declarative retry attribute** - `#[Retry(attempts: 5, strategy: RetryStrategy::EXPONENTIAL)]` on handlers, hydrated via `RetryPolicy::fromAttribute()` (see [Messaging Platform](#laravel-messaging-platform))
-- **Monitoring dashboard** - `Amqp::dashboard($queues)->snapshot()` aggregates in-process metrics + Management API stats; `php artisan amqp:monitor` prints them (see [Messaging Platform](#laravel-messaging-platform))
+- **Monitoring dashboard** - `Amqp::dashboard($queues)->snapshot()` with lag, DLQ summaries, and RPC histograms; `php artisan amqp:monitor` / `amqp:dlq` (see [Messaging Platform](#laravel-messaging-platform))
+- **RPC latency tracking** - `RpcLatencyRecorder`, per-call `durationMs` on `RpcCallResult`, `RpcCallStarted` / `RpcCallCompleted` / `RpcCallFailed` events (see [gRPC-lite RPC](#grpc-lite-rpc))
 - **Causation ID propagation** - `CorrelationContext` now propagates both `correlation_id` and `x-causation-id` so consumers can chain "this happened because of that" (see [Messaging Platform](#laravel-messaging-platform))
 - **MessageStore** - `MessageStoreInterface` + `InMemoryMessageStore`; opt-in audit log of every publish/consume via `Amqp::setMessageStore()` (see [Messaging Platform](#laravel-messaging-platform))
 - **Async Laravel events** - mark events with `ShouldPublishToAmqpInterface` and enable `amqp.broadcast_laravel_events` to auto-publish `event(new OrderCreated())` to RabbitMQ (see [Messaging Platform](#laravel-messaging-platform))
+- **Laravel Pulse integration** - `AmqpPulseRecorder` auto-records publish/handle/fail/RPC/DLQ events to Pulse when `laravel/pulse` is installed; opt out with `amqp.pulse_integration => false` (see [Messaging Platform](#laravel-messaging-platform))
+- **OpenTelemetry bridge** - `OpenTelemetryTracePropagator` injects the active OTel span context into AMQP headers (with W3C fallback) when `open-telemetry/api` is installed (see [Production Infrastructure](#production-infrastructure))
+- **Correlation ID visualisation** - `CorrelationChain::tree()` / `render()` reconstruct causation graphs from the `MessageStore`; `php artisan amqp:trace <correlation_id>` prints an ASCII tree or JSON (see [Messaging Platform](#laravel-messaging-platform))
+- **Kubernetes liveness / readiness probes** - `HealthState` + `HealthCheck` + `Http\Controllers\HealthController`; opt-in HTTP routes (`GET {prefix}/live|ready`) plus `php artisan amqp:health` for exec probes (see [Kubernetes & Cloud Native](#kubernetes--cloud-native))
+- **Consumer autoscaling recommendations** - `AutoscalingAdvisor` (depth + lag heuristics, KEDA trigger spec) and `php artisan amqp:scale` CLI (see [Kubernetes & Cloud Native](#kubernetes--cloud-native))
+- **Laravel Cloud compatibility** - `LaravelCloud` detector + `AMQP_URL` / `CLOUDAMQP_URL` / `RABBITMQ_URL` DSN auto-hydration on register (see [Kubernetes & Cloud Native](#kubernetes--cloud-native))
+- **Multi-region deployment support** - `MultiRegionConnection` resolver with locality preference, cool-down blacklist, and `withFailover()` retry loop across region-scoped connection keys (see [Kubernetes & Cloud Native](#kubernetes--cloud-native))
 
 
 ## Planned Features
-- RabbitMQ Dashboard 
+
+Status legend: **[x]** shipped · **[~]** partial / building blocks shipped (full feature still planned) · **[ ]** not started.
+
+> Many "partial" items already ship as a programmatic API or CLI; the
+> outstanding work is usually a UI, native integration, or codegen layer.
+> See the [Features](#features) section above for the full list of
+> already-shipped capabilities.
+
+### Observability
+
+* [x] Laravel Pulse integration for AMQP metrics — `AmqpPulseRecorder` auto-subscribes to publish/handle/fail/RPC/DLQ events when `laravel/pulse` is installed; disable via `amqp.pulse_integration => false`
+* [x] Native OpenTelemetry exporter support — `OpenTelemetryTracePropagator` bridges to `open-telemetry/api` when installed (active span context auto-injected); falls back to W3C generation otherwise. `CallbackTracePropagator` remains for custom APMs
+* [x] Correlation ID visualization — `CorrelationChain::tree()` / `render()` reconstruct causation graphs from the `MessageStore`; `php artisan amqp:trace <correlation_id>` prints an ASCII tree or JSON
+* [x] Queue throughput monitoring — `MetricsCollector`, `QueueMetrics`, `Amqp::metrics()` / `queueMetrics()`, `MonitoringDashboard`
+* [x] Consumer lag monitoring — `QueueMetrics::lag()`, `lagSeconds()`, `isLagging()`; `--lag-threshold` / `--lag-seconds` / `--lag-age` on `amqp:monitor`
+* [x] Dead-letter queue monitoring — `DeadLetterManager::peek()` / `summarize()`, `dead_letters` block in dashboard, `php artisan amqp:dlq`
+* [x] RPC latency tracking — `RpcLatencyRecorder`, `RpcCallResult::durationMs()`, `RpcCallCompleted` / `RpcCallFailed` events, `--rpc` on `amqp:monitor`
+* [x] Distributed trace propagation — `TraceContext`, `W3cTracePropagator`, `propagate_trace` on publish/consume
+
+---
+
+### Developer Experience
+
+* [x] AMQP Explorer (Telescope-like message inspector) — `php artisan amqp:explore` (with `--id`, filters, JSON mode)
+* [x] Message replay tooling — `php artisan amqp:replay` + `MessageStoreInterface` source + target/exchange overrides
+* [x] Failed message browser — `php artisan amqp:explore` + `amqp:dlq` (`messages`, `peek`, `summarize`) for CLI inspection
+* [x] Live queue inspector — `php artisan amqp:inspect` watch loop over `queueMetrics()` / Management API
+* [x] Message payload diff viewer — `php artisan amqp:diff {left} {right}` + structural JSON/text diffing
+* [x] Schema validation debugger — `php artisan amqp:schema:debug` (interactive/file/store payload sources)
+* [x] Interactive RPC testing console — `php artisan amqp:rpc:console` with JSON/raw payload modes
+
+---
+
+### Kubernetes & Cloud Native
+
+* [x] Kubernetes-ready consumer lifecycle management — `ConsumerLifecycle::withHealth()` stamps `HealthState` on every start/stop/message/error
+* [x] Graceful shutdown support — `ConsumerLifecycle` signal handlers (`SIGTERM` / `SIGINT` via `pcntl`) + cooperative `requestStop()`
+* [x] Readiness probe endpoint — `GET {prefix}/ready` HTTP route + `php artisan amqp:health --probe=ready` for exec probes
+* [x] Liveness probe endpoint — `GET {prefix}/live` HTTP route + `php artisan amqp:health --probe=live`
+* [x] Auto-recovery after broker failures — `ResilientConnectionManager` (reconnect + heartbeat staleness) and `ConnectionPool`
+* [x] Consumer autoscaling recommendations — `AutoscalingAdvisor` + `php artisan amqp:scale` (depth/lag heuristics, KEDA-ready trigger output)
+* [x] Laravel Cloud compatibility — `LaravelCloud` detector + `AMQP_URL` / `CLOUDAMQP_URL` / `RABBITMQ_URL` auto-hydration
+* [x] Multi-region deployment support — `MultiRegionConnection` resolver with locality preference, cool-down blacklist, and `withFailover()` retry loop
+
+---
+
+### Enterprise Messaging
+
+* [~] Dead-letter queue management UI — `DeadLetterManager` API + `amqp:dlq` / `amqp:monitor` CLI; web UI still planned
+* [ ] Scheduled message delivery (absolute time) — only **relative** delays today via `publishLater()` / `dispatchLater()`
+* [x] Delayed message support — `DelayedPublisher`, `Amqp::publishLater()` / `publishTypedLater()`, `TypedMessage::dispatchLater()`, `amqp:publish --delay-ms`
+* [x] Message priority queues — `QueueProfile::priority()` / `quorumWithPriority()`, `x-max-priority`, publish `priority`
+* [x] Bulk publish operations — `Amqp::batchBasicPublish()` / `batchPublish()` + `BatchManager`
+* [~] Consumer rate limiting — QoS / prefetch only (`basic_qos`, `--prefetch-count`, `WorkerOptions::throughput()` / `lowLatency()`); no app-level msgs/sec throttling
+* [ ] Circuit breaker support
+* [~] Retry policy dashboard — `RetryPolicy`, `#[Retry]`, `RetryHandler`, `consumeWithRetry()`; metrics via `amqp:monitor` (no dedicated retry UI)
+
+---
+
+### Polyglot Microservices
+
+* [ ] Contract generation for TypeScript
+* [ ] Contract generation for Go
+* [ ] Contract generation for Python
+* [~] JSON Schema export — contracts can declare `schema()` and validate in-process; no `export` CLI yet
+* [ ] AsyncAPI specification generation
+* [x] Service registry integration — `ServiceRegistry`, `Rpc::services()->register()` / `autodiscover()`, `Rpc::service('alias')->call(...)`
+* [~] Cross-language RPC contracts — `InteropEnvelope` standard headers (`x-message-type`, `x-schema-version`, `x-source-service`); no codegen for foreign languages
+
+---
+
+### Operations
+
+* [~] Horizon-style AMQP dashboard — `MonitoringDashboard` snapshot + `php artisan amqp:monitor [--json]`; full web UI still planned
+* [~] Queue health monitoring — Management API stats + `amqp:monitor` (no dedicated health view)
+* [~] Consumer health monitoring — consumer counts / rates via Management API; no consumer health UI
+* [ ] Queue topology visualizer (`ExchangeTopology` / `DeadLetterTopology` are **code** builders, not a visualizer)
+* [ ] Exchange / routing-key explorer
+* [~] Production diagnostics commands — `amqp:monitor`, `amqp:publish`, `amqp:consume`, `amqp:listen`, `amqp:purge`, `amqp:work`; no dedicated `amqp:diagnose`
+* [~] Broker connectivity diagnostics — `ResilientConnectionManager` handles reconnection; no standalone diagnostic command
+
+---
+
+### Security
+
+* [ ] Message encryption support
+* [ ] Message signing & verification
+* [ ] Sensitive payload masking
+* [~] Audit trail integration — `MessageStoreInterface` + `InMemoryMessageStore` (opt-in append log of every publish/consume)
+* [ ] Per-consumer access controls
+* [ ] Security scanning for message contracts
+
+---
+
+### AI & Modern Features
+
+* [ ] AI-powered message anomaly detection
+* [ ] AI-assisted queue optimization recommendations
+* [ ] Natural language queue diagnostics
+* [ ] Intelligent retry recommendations
+
 
 ## Requirements
 
@@ -1102,6 +1210,26 @@ Rpc::call(UserService::class, GetUserRequest::make(['id' => 1]), 5, [
 ]);
 ```
 
+### RPC latency & events
+
+Every `Rpc::call()` records timing in `Amqp::rpcMetrics()` and dispatches Laravel events you can wire to Pulse, logs, or APM:
+
+```php
+use Bschmitt\Amqp\Events\RpcCallCompleted;
+use Bschmitt\Amqp\Events\RpcCallFailed;
+
+Event::listen(RpcCallCompleted::class, fn ($e) => Log::info('rpc.ok', [
+    'service' => $e->service,
+    'request' => $e->request,
+    'ms'      => $e->durationMs,
+]));
+
+$stats = Amqp::rpcMetrics()->snapshot();
+// ['UserService::GetUserRequest' => ['count' => 42, 'p95_ms' => 12.5, 'error_rate' => 0.02, ...]]
+```
+
+Lower-level `RpcClient::call()` also returns `RpcCallResult::durationMs()`.
+
 See `docs/content/grpc-lite-rpc.md` for the full reference.
 
 ## Laravel Messaging Platform
@@ -1181,10 +1309,23 @@ OrderCreated::dispatchLater(['orderId' => 'o-1'], 2_000); // 2s delay
 use Bschmitt\Amqp\Facades\Amqp;
 
 Amqp::deadLetters()->for('orders.dlq')->count();           // 17
-Amqp::deadLetters()->for('orders.dlq')->messages(10);      // drain & inspect
+Amqp::deadLetters()->for('orders.dlq')->peek(20);         // non-destructive sample
+Amqp::deadLetters()->for('orders.dlq')->summarize(100);   // group by reason / error
+Amqp::deadLetters()->for('orders.dlq')->messages(10);      // drain & inspect (destructive)
 Amqp::deadLetters()->for('orders.dlq')->replayTo('orders', 50);
 Amqp::deadLetters()->for('orders.dlq')->purge();
 ```
+
+CLI:
+
+```bash
+php artisan amqp:dlq inspect orders.dlq
+php artisan amqp:dlq summary orders.dlq --limit=200 --json
+php artisan amqp:dlq replay  orders.dlq --target=orders --limit=50
+php artisan amqp:dlq purge   orders.dlq --force
+```
+
+Lifecycle events: `DeadLetterDetected`, `DeadLetterReplayed`, `DeadLetterPurged`.
 
 ### Declarative Retry (`#[Retry]`)
 
@@ -1208,17 +1349,20 @@ On PHP 7.x the attribute parses as a comment (the package still loads); call sit
 ### Monitoring Dashboard
 
 ```php
-$snapshot = Amqp::dashboard(['orders', 'orders.dlq'])->snapshot();
-// process: { published, consumed, handled, failed }
-// queues:  { 'orders' => { messages, consumers, publish_rate, ... } }
-// overview, generated
+$snapshot = Amqp::dashboard(['orders', 'orders.dlq'])
+    ->deadLetters(['orders.dlq'])
+    ->lagThresholds(1000, 60.0, 300)
+    ->snapshot();
+// process, queues (with lag / lag_seconds / lagging), dead_letters, rpc, lagging[], generated
 ```
 
 CLI:
 
 ```bash
-php artisan amqp:monitor --queue=orders --queue=orders.dlq
-php artisan amqp:monitor --queue=orders --json
+php artisan amqp:monitor --queue=orders --queue=orders.dlq --json
+php artisan amqp:monitor --queue=orders --dlq=orders.dlq --rpc
+php artisan amqp:monitor --queue=orders --lag-threshold=1000 --lag-seconds=60
+# exits 1 when any queue breaches a lag threshold (cron-friendly)
 ```
 
 Wire the snapshot into any HTTP route (Laravel, Symfony, Slim) to expose a JSON dashboard.
@@ -1236,6 +1380,85 @@ Amqp::publish('orders.created', $body, [
 ]);
 // outbound has `correlation_id`, `x-correlation-id`, and `x-causation-id` set
 ```
+
+### Correlation Chain Visualisation
+
+`CorrelationChain` walks the `MessageStore`, groups entries by `correlation_id`, and rebuilds the causation tree using the `x-causation-id` header — no UI server required.
+
+```php
+use Bschmitt\Amqp\Support\CorrelationChain;
+
+$chain = new CorrelationChain($amqp->messageStore());
+
+$summary = $chain->summarize('corr_abc123');
+// total, published, consumed, routings, first_at, last_at, duration_ms
+
+$tree = $chain->tree('corr_abc123');         // nested ['entry' => ..., 'children' => [...]]
+echo $chain->render($tree);                  // ASCII tree, perfect for logs
+```
+
+CLI:
+
+```bash
+php artisan amqp:trace corr_abc123
+php artisan amqp:trace corr_abc123 --summary
+php artisan amqp:trace corr_abc123 --json --limit=50
+```
+
+Sample output:
+
+```
+correlation_id: corr_abc123
+messages: 4 (published=3, consumed=1)
+span: 18.42 ms
+routings: orders.created(1), orders.shipped(2), orders.invoiced(1)
+
+[published] >> orders.created (msg=msg_root)
+├── [published] >> orders.shipped (msg=msg_a)
+│   └── [published] >> orders.invoiced (msg=msg_grand)
+└── [consumed]  << orders.shipped (msg=msg_b)
+```
+
+### Laravel Pulse Integration
+
+When `laravel/pulse` is installed the package auto-registers `AmqpPulseRecorder` and records the following metric types so they show up under `Pulse::values($type)` and in custom cards:
+
+| Type             | Key                              | Value             |
+|------------------|----------------------------------|-------------------|
+| `amqp_publish`   | routing key                      | 1 (count)         |
+| `amqp_handle`    | queue                            | duration (ms)     |
+| `amqp_fail`      | queue                            | 1 (count)         |
+| `amqp_rpc`       | `Service::Request` (short name)  | duration (ms)     |
+| `amqp_rpc_fail`  | `Service::Request`               | 1 (count)         |
+| `amqp_dlq`       | dead-letter queue                | sampled msg count |
+
+Disable the auto-subscription in `config/amqp.php`:
+
+```php
+return [
+    // ...
+    'pulse_integration' => false,
+];
+```
+
+The recorder is a silent no-op when Pulse is not installed — no exceptions, no log spam.
+
+### OpenTelemetry Bridge
+
+`OpenTelemetryTracePropagator` plugs the `open-telemetry/api` SDK into the package's `TracePropagatorInterface` so that the active OTel span context is auto-injected into every AMQP `traceparent` / `tracestate` header.
+
+```php
+use Bschmitt\Amqp\Contracts\TracePropagatorInterface;
+use Bschmitt\Amqp\Support\OpenTelemetryTracePropagator;
+
+// In a service provider:
+$this->app->singleton(TracePropagatorInterface::class, function () {
+    return new OpenTelemetryTracePropagator();
+    // Or pass an explicit \OpenTelemetry\Context\Propagation\TextMapPropagatorInterface
+});
+```
+
+When the SDK is absent the propagator falls back to W3C generation (`W3cTracePropagator`), so the same wiring works on stripped-down environments and in CI.
 
 ### MessageStore (audit log / event-sourcing seed)
 
@@ -1326,6 +1549,156 @@ See [Testing Guide](docs/laravel-amqp.wiki/Testing.md) for more information.
 - `$amqp->getConnectionConfig($connectionName)` - Get connection config (use `$amqp = app('Amqp')`)
 
 **Note:** For `consume()`, `listen()`, `rpc()`, and all management methods, you must resolve the Amqp instance from the container using `$amqp = app('Amqp')` or `$amqp = resolve('Amqp')`. The static facade `Amqp::` works for `publish()` but not for `consume()` and other instance methods.
+
+## Kubernetes & Cloud Native
+
+### Liveness / readiness probes
+
+Two complementary surfaces — HTTP routes for sidecars and a CLI for exec probes — both backed by the same `HealthState` + `HealthCheck` pair.
+
+#### 1. HTTP routes
+
+Enable in `config/amqp.php` (or via `AMQP_PROBES_ENABLED=true`):
+
+```php
+'probes' => [
+    'enabled' => true,
+    'prefix' => 'amqp/health',     // GET /amqp/health/live, /ready, /
+    'middleware' => [],             // optional middleware (e.g. ['api'])
+    'state_file' => storage_path('framework/amqp-health.json'),
+    'heartbeat_age' => 60,          // seconds before liveness flips to 503
+    'queues' => ['orders', 'orders.dlq'],
+    'max_backlog' => 5000,
+],
+```
+
+The service provider registers:
+
+| Method | Path                  | Response                                 |
+|--------|-----------------------|------------------------------------------|
+| GET    | `/amqp/health/live`   | 200 alive / 503 dead                     |
+| GET    | `/amqp/health/ready`  | 200 ready / 503 not ready                |
+| GET    | `/amqp/health/`       | combined snapshot                         |
+
+Wire it from your consumer:
+
+```php
+use Bschmitt\Amqp\Support\ConsumerLifecycle;
+use Bschmitt\Amqp\Support\HealthState;
+
+$lifecycle = (new ConsumerLifecycle())
+    ->withHealth(HealthState::instance(storage_path('framework/amqp-health.json')))
+    ->registerSignalHandlers();
+
+Amqp::consumeWithLifecycle('orders', $handler, $lifecycle);
+```
+
+#### 2. CLI exec probe (sidecar / `livenessProbe.exec.command`)
+
+```bash
+# Readiness (default)
+php artisan amqp:health
+php artisan amqp:health --queue=orders --backlog=1000
+
+# Liveness
+php artisan amqp:health --probe=live --heartbeat-age=30
+
+# Combined snapshot
+php artisan amqp:health --all --state-file=/var/run/amqp-health.json
+```
+
+Exit codes: `0` = healthy, `1` = unhealthy — exactly what `livenessProbe.exec` / `readinessProbe.exec` expect.
+
+### Consumer autoscaling recommendations
+
+`AutoscalingAdvisor` is a pure function that turns a `QueueMetrics` snapshot into a recommended replica count and a ready-to-paste KEDA trigger:
+
+```php
+use Bschmitt\Amqp\Support\AutoscalingAdvisor;
+
+$metrics = Amqp::queueMetrics('orders');
+
+$advice = (new AutoscalingAdvisor())
+    ->messagesPerConsumer(100)
+    ->maxLagSeconds(15.0)
+    ->minReplicas(1)
+    ->maxReplicas(20)
+    ->advise($metrics);
+
+// $advice['desired_consumers'] => 4
+// $advice['action']            => 'scale_up'
+// $advice['reasons']           => ['depth 350 / 100 ...', 'lag 20s > 15s -> +1 ...']
+// $advice['keda']              => KEDA RabbitMQ trigger spec
+```
+
+CLI form:
+
+```bash
+php artisan amqp:scale orders orders.priority \
+    --per-consumer=100 --max=20 --lag-seconds=15
+
+php artisan amqp:scale orders --keda     # emit only the KEDA trigger
+php artisan amqp:scale orders --json --fail-on-scale-up  # CI-friendly
+```
+
+The `--keda` output drops straight into a `ScaledObject` manifest under `spec.triggers`.
+
+### Laravel Cloud / managed hosting compatibility
+
+`LaravelCloud` detects managed environments (Laravel Cloud, Forge, Vapor, Render, Fly.io) and, when `amqp.cloud.auto_hydrate` is true (default), parses an `AMQP_URL` / `CLOUDAMQP_URL` / `RABBITMQ_URL` DSN into the active connection block on `register()` — without overwriting explicit config:
+
+```env
+AMQP_URL=amqps://app:secret@rabbit.cloudamqp.com/%2Fprod
+```
+
+Explicit `AMQP_HOST` / `AMQP_USER` / etc. still win. You can also call the detector directly:
+
+```php
+use Bschmitt\Amqp\Support\LaravelCloud;
+
+if (LaravelCloud::isHosted()) {
+    logger()->info('amqp hosted env', LaravelCloud::summary());
+}
+
+$props = LaravelCloud::parseDsn(env('AMQP_URL'));
+```
+
+### Multi-region deployment support
+
+Configure region-scoped connection keys, then resolve / fail over with locality preference:
+
+```php
+// config/amqp.php
+'regions' => [
+    'enabled' => true,
+    'connections' => ['production-us', 'production-eu', 'production-apac'],
+    'primary' => null,           // null = match LARAVEL_CLOUD_REGION/AWS_REGION
+    'cooldown_seconds' => 30,
+],
+```
+
+```php
+use Bschmitt\Amqp\Support\MultiRegionConnection;
+
+$resolver = app(MultiRegionConnection::class);
+
+// Single attempt with locality preference
+$connectionKey = $resolver->pick();              // 'production-us'
+
+// Run a publish across regions until one succeeds
+$resolver->withFailover(function ($region) {
+    Amqp::publish('orders.created', $payload, ['use' => $region]);
+});
+
+// Fan-out to every region (e.g. announcements)
+foreach ($resolver->each() as $region) {
+    Amqp::publish('events.maintenance', $payload, ['use' => $region]);
+}
+```
+
+Failed regions cool down for the configured window before re-entering rotation.
+
+---
 
 ## Backward Compatibility
 

@@ -9,6 +9,7 @@
  */
 namespace PHPUnit\Runner;
 
+use const PHP_OS_FAMILY;
 use function assert;
 use function class_exists;
 use function implode;
@@ -16,6 +17,7 @@ use function is_subclass_of;
 use function sprintf;
 use function sys_get_temp_dir;
 use DateTimeImmutable;
+use PHPUnit\Event\Emitter;
 use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\TextUI\Configuration\CodeCoverageFilterRegistry;
@@ -68,14 +70,20 @@ final class CodeCoverage
     private bool $lastTestContributedToCoverage = false;
     private bool $collectsBranchCoverage        = false;
     private bool $collectsPathCoverage          = false;
+    private readonly Emitter $emitter;
 
     public static function instance(): self
     {
         if (self::$instance === null) {
-            self::$instance = new self;
+            self::$instance = new self(EventFacade::emitter());
         }
 
         return self::$instance;
+    }
+
+    public function __construct(Emitter $emitter)
+    {
+        $this->emitter = $emitter;
     }
 
     public function init(Configuration $configuration, CodeCoverageFilterRegistry $codeCoverageFilterRegistry, bool $extensionRequiresCodeCoverageCollection): CodeCoverageInitializationStatus
@@ -106,9 +114,9 @@ final class CodeCoverage
         if ($configuration->hasCoverageCacheDirectory()) {
             $coverageCacheDirectory = $configuration->coverageCacheDirectory();
         } else {
-            $candidate = sys_get_temp_dir() . '/phpunit-code-coverage-cache';
+            $candidate = $this->temporaryCoverageCacheDirectory();
 
-            if (Filesystem::createDirectory($candidate)) {
+            if ($candidate !== false) {
                 $coverageCacheDirectory = $candidate;
             }
         }
@@ -146,7 +154,7 @@ final class CodeCoverage
         $this->warnIfFilterIsNotConfigured($codeCoverageFilterRegistry, $configuration);
 
         if (isset($coverageCacheDirectory) && $configuration->includeUncoveredFiles()) {
-            EventFacade::emitter()->testRunnerStartedStaticAnalysisForCodeCoverage();
+            $this->emitter->testRunnerStartedStaticAnalysisForCodeCoverage();
 
             /** @phpstan-ignore new.internalClass,method.internalClass */
             $statistics = (new CacheWarmer)->warmCache(
@@ -156,7 +164,7 @@ final class CodeCoverage
                 $codeCoverageFilterRegistry->get(),
             );
 
-            EventFacade::emitter()->testRunnerFinishedStaticAnalysisForCodeCoverage(
+            $this->emitter->testRunnerFinishedStaticAnalysisForCodeCoverage(
                 $statistics['cacheHits'],
                 $statistics['cacheMisses'],
             );
@@ -237,7 +245,6 @@ final class CodeCoverage
         assert($this->test !== null);
 
         $time             = $this->timer()->stop()->asSeconds();
-        $status           = TestStatus::Unknown;
         $this->collecting = false;
 
         if ($this->test->status()->isSuccess()) {
@@ -252,7 +259,7 @@ final class CodeCoverage
             if ($result->isFailure()) {
                 assert($result instanceof ValidationFailure);
 
-                EventFacade::emitter()->testTriggeredPhpunitWarning(
+                $this->emitter->testTriggeredPhpunitWarning(
                     $this->test->valueObjectForEvents(),
                     $result->message(),
                 );
@@ -267,7 +274,7 @@ final class CodeCoverage
             if ($result->isFailure()) {
                 assert($result instanceof ValidationFailure);
 
-                EventFacade::emitter()->testTriggeredPhpunitWarning(
+                $this->emitter->testTriggeredPhpunitWarning(
                     $this->test->valueObjectForEvents(),
                     $result->message(),
                 );
@@ -285,7 +292,7 @@ final class CodeCoverage
             foreach ($rawData->lineCoverage() as $lines) {
                 foreach ($lines as $lineStatus) {
                     /** @phpstan-ignore classConstant.internalClass */
-                    if ($lineStatus === Driver::LINE_EXECUTED) {
+                    if ($lineStatus >= Driver::LINE_EXECUTED) {
                         $this->lastTestContributedToCoverage = true;
 
                         break 2;
@@ -346,6 +353,18 @@ final class CodeCoverage
 
             try {
                 $facade->renderClover($configuration->coverageClover(), 'Clover Coverage');
+
+                $this->codeCoverageGenerationSucceeded($printer);
+            } catch (CodeCoverageException $e) {
+                $this->codeCoverageGenerationFailed($printer, $e);
+            }
+        }
+
+        if ($configuration->hasCoverageJsonl()) {
+            $this->codeCoverageGenerationStart($printer, 'JSONL');
+
+            try {
+                $facade->renderJsonl($configuration->coverageJsonl());
 
                 $this->codeCoverageGenerationSucceeded($printer);
             } catch (CodeCoverageException $e) {
@@ -503,7 +522,7 @@ final class CodeCoverage
         }
 
         foreach ($this->codeCoverage->parseErrors() as $file => $message) {
-            EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+            $this->emitter->testRunnerTriggeredPhpunitWarning(
                 sprintf(
                     'Cannot parse %s (%s), code coverage for this file is based on raw data reported by the code coverage driver',
                     $file,
@@ -520,7 +539,7 @@ final class CodeCoverage
         }
 
         if (!$codeCoverageFilterRegistry->configured()) {
-            EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+            $this->emitter->testRunnerTriggeredPhpunitWarning(
                 'No filter is configured, code coverage will not be processed',
             );
 
@@ -539,7 +558,7 @@ final class CodeCoverage
             $paths[] = $file->path();
         }
 
-        EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+        $this->emitter->testRunnerTriggeredPhpunitWarning(
             sprintf(
                 'Configured source filter (include-path: %s) does not match any files, code coverage will not be processed',
                 implode(', ', $paths),
@@ -583,7 +602,7 @@ final class CodeCoverage
                 $message = 'Code coverage cannot be initialized';
             }
 
-            EventFacade::emitter()->testRunnerTriggeredPhpunitWarning($message);
+            $this->emitter->testRunnerTriggeredPhpunitWarning($message);
         }
     }
 
@@ -639,6 +658,47 @@ final class CodeCoverage
         $driver->setGranularity($granularity);
 
         return $driver;
+    }
+
+    /**
+     * The directory below the operating system's path used for temporary
+     * files that is used for caching information from static analysis when
+     * no cache directory is configured.
+     *
+     * The path used for temporary files can be shared between users, for
+     * instance /tmp on Linux. Another user must not be able to control the
+     * cached information, so the directory is specific to the current user
+     * and is only used when no other user can write to it.
+     *
+     * @return false|non-empty-string
+     */
+    private function temporaryCoverageCacheDirectory(): false|string
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            // By default, the path used for temporary files is specific to
+            // the current user on Windows
+            $directory = sys_get_temp_dir() . '/phpunit-code-coverage-cache';
+
+            if (Filesystem::createDirectory($directory)) {
+                return $directory;
+            }
+
+            return false;
+        }
+
+        $userId = Filesystem::currentUserId();
+
+        if ($userId === false) {
+            return false;
+        }
+
+        $directory = sys_get_temp_dir() . '/phpunit-code-coverage-cache-' . $userId;
+
+        if (Filesystem::createPrivateDirectory($directory, $userId)) {
+            return $directory;
+        }
+
+        return false;
     }
 
     private function codeCoverageGenerationStart(Printer $printer, string $format): void

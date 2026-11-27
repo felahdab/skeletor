@@ -17,7 +17,8 @@ class KeyedArrayType extends AbstractType
      */
     public function __construct(
         public array $items = [],
-        ?bool $isList = null
+        ?bool $isList = null,
+        public ArrayType|NeverType|null $unsealed = null,
     ) {
         if ($isList === null) {
             $this->isList = static::checkIsList($items);
@@ -34,7 +35,60 @@ class KeyedArrayType extends AbstractType
 
     public function nodes(): array
     {
-        return ['items'];
+        return ['items', 'unsealed'];
+    }
+
+    protected function acceptsAtomic(Type $otherType): bool
+    {
+        if (! $otherType instanceof static) {
+            return false;
+        }
+
+        if ($this->items === []) {
+            return true;
+        }
+
+        $otherItems = $otherType->itemsByKey();
+
+        foreach ($this->itemsByKey() as $key => $item) {
+            $otherItem = $otherItems[$key] ?? null;
+
+            if ($otherItem === null) {
+                if ($item->isOptional) {
+                    continue;
+                }
+
+                return false;
+            }
+
+            if (
+                (! $item->isOptional && $otherItem->isOptional)
+                || $item->shouldUnpack !== $otherItem->shouldUnpack
+                || ! $item->value->accepts($otherItem->value)
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array<string|int, ArrayItemType_>
+     */
+    private function itemsByKey(): array
+    {
+        $items = [];
+
+        foreach ($this->items as $item) {
+            if ($item->key === null) {
+                $items[] = $item;
+            } else {
+                $items[$item->key] = $item;
+            }
+        }
+
+        return $items;
     }
 
     public function isSame(Type $type)
@@ -103,6 +157,19 @@ class KeyedArrayType extends AbstractType
 
     public function getOffsetValueType(Type $offset): Type
     {
+        if ($offset instanceof Union) {
+            $types = array_map(fn (Type $type) => $this->getOffsetValueType($type), $offset->types);
+            $result = TypeHelper::mergeTypes(...$types);
+
+            foreach ($types as $type) {
+                if (TypeHelper::mayBeUndefinedInCoalesce($type)) {
+                    return TypeHelper::markMayBeUndefinedInCoalesce($result);
+                }
+            }
+
+            return $result;
+        }
+
         $default = TypeHelper::markMayBeUndefinedInCoalesce(parent::getOffsetValueType($offset));
 
         if (! $offset instanceof LiteralType) {
@@ -147,7 +214,7 @@ class KeyedArrayType extends AbstractType
         $name = $this->isList ? 'list' : 'array';
 
         return sprintf(
-            '%s{%s}',
+            '%s{%s%s}',
             $name,
             implode(', ', array_map(function (ArrayItemType_ $item) {
                 if ($this->isList) {
@@ -160,7 +227,8 @@ class KeyedArrayType extends AbstractType
                     $item->isOptional ? '?' : '',
                     $item->value->toString()
                 );
-            }, $this->items))
+            }, $this->items)),
+            $this->unsealed instanceof ArrayType ? ', ...<'.($this->unsealed->key->toString().', '.$this->unsealed->value->toString()).'>' : '',
         );
     }
 

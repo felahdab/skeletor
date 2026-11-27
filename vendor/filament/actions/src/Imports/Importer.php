@@ -5,9 +5,13 @@ namespace Filament\Actions\Imports;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\Imports\Downloaders\Contracts\Downloader;
+use Filament\Actions\Imports\Downloaders\CsvDownloader;
 use Filament\Actions\Imports\Models\Import;
+use Filament\Actions\Testing\TestableImport;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
+use Filament\Support\Concerns\CanCallHooks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Validator;
@@ -15,6 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 abstract class Importer
 {
+    use CanCallHooks;
+
     // Security: Imports do not perform per-record authorization checks.
     // Each CSV row is processed by `resolveRecord()`, `fillRecord()`,
     // and `saveRecord()` without consulting Laravel policies. Add
@@ -56,12 +62,25 @@ abstract class Importer
     ) {}
 
     /**
+     * @param  array<string, string> | null  $columnMap
+     * @param  array<string, mixed>  $options
+     */
+    public static function test(?array $columnMap = null, array $options = [], ?Import $import = null): TestableImport
+    {
+        return TestableImport::make(static::class, $columnMap, $options, $import);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      */
     public function __invoke(array $data): void
     {
         $this->originalData = $this->data = $data;
         $this->record = null;
+
+        foreach ($this->getCachedColumns() as $column) {
+            $column->clearResolvedRelatedRecords();
+        }
 
         $this->remapData();
         $this->castData();
@@ -328,6 +347,11 @@ abstract class Importer
         return static::$shouldPreventFormulaInjection;
     }
 
+    public static function getFailedRowsDownloader(): Downloader
+    {
+        return app(CsvDownloader::class);
+    }
+
     abstract public static function getCompletedNotificationBody(Import $import): string;
 
     public static function getCompletedNotificationTitle(Import $import): string
@@ -346,7 +370,8 @@ abstract class Importer
     public function getJobMiddleware(): array
     {
         return [
-            (new WithoutOverlapping("import{$this->import->getKey()}"))->expireAfter(600),
+            (new WithoutOverlapping("import{$this->import->getKey()}"))->releaseAfter(5)->expireAfter(600), // Legacy
+            (new WithoutOverlapping("filament:imports:{$this->import->getKey()}"))->releaseAfter(5)->expireAfter(600),
         ];
     }
 
@@ -424,15 +449,6 @@ abstract class Importer
     public function getOptions(): array
     {
         return $this->options;
-    }
-
-    protected function callHook(string $hook): void
-    {
-        if (! method_exists($this, $hook)) {
-            return;
-        }
-
-        $this->{$hook}();
     }
 
     public function getImport(): Import

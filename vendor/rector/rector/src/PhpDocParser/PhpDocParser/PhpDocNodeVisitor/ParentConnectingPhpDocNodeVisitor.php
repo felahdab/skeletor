@@ -3,24 +3,24 @@
 declare (strict_types=1);
 namespace Rector\PhpDocParser\PhpDocParser\PhpDocNodeVisitor;
 
+use PHPStan\PhpDocParser\Ast\AbstractNodeVisitor;
 use PHPStan\PhpDocParser\Ast\Node;
 use Rector\PhpDocParser\PhpDocParser\ValueObject\PhpDocAttributeKey;
 /**
- * @api
- *
  * Mimics https://github.com/nikic/PHP-Parser/blob/master/lib/PhpParser/NodeVisitor/ParentConnectingVisitor.php
  *
  * @see \Rector\Tests\PhpDocParser\PhpDocParser\PhpDocNodeVisitor\ParentConnectingPhpDocNodeVisitorTest
  */
-final class ParentConnectingPhpDocNodeVisitor extends \Rector\PhpDocParser\PhpDocParser\PhpDocNodeVisitor\AbstractPhpDocNodeVisitor
+final class ParentConnectingPhpDocNodeVisitor extends AbstractNodeVisitor
 {
     /**
      * @var Node[]
      */
     private array $stack = [];
-    public function beforeTraverse(Node $node): void
+    public function beforeTraverse(array $nodes): ?array
     {
-        $this->stack = [$node];
+        $this->stack = [];
+        return null;
     }
     public function enterNode(Node $node): Node
     {
@@ -32,7 +32,7 @@ final class ParentConnectingPhpDocNodeVisitor extends \Rector\PhpDocParser\PhpDo
         return $node;
     }
     /**
-     * @return null|int|\PhpParser\Node|Node[] Replacement node (or special return
+     * @return null
      */
     public function leaveNode(Node $node)
     {

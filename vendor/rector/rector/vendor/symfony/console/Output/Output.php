@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Output;
+namespace RectorPrefix202611\Symfony\Component\Console\Output;
 
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatter;
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatterInterface;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatterInterface;
 /**
  * Base class for output classes.
  *
@@ -91,7 +91,7 @@ abstract class Output implements OutputInterface
     }
     /**
      * @return void
-     * @param string|iterable $messages
+     * @param iterable|string $messages
      */
     public function writeln($messages, int $options = self::OUTPUT_NORMAL)
     {
@@ -99,7 +99,7 @@ abstract class Output implements OutputInterface
     }
     /**
      * @return void
-     * @param string|iterable $messages
+     * @param iterable|string $messages
      */
     public function write($messages, bool $newline = \false, int $options = self::OUTPUT_NORMAL)
     {

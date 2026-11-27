@@ -65,11 +65,6 @@ final class AttributeKey
      */
     public const IS_REGULAR_PATTERN = 'is_regular_pattern';
     /**
-     * Helps with infinite loop detection
-     * @var string
-     */
-    public const CREATED_BY_RULE = 'created_by_rule';
-    /**
      * @var string
      */
     public const WRAPPED_IN_PARENTHESES = 'wrapped_in_parentheses';
@@ -78,10 +73,6 @@ final class AttributeKey
      * @var string
      */
     public const PHP_ATTRIBUTE_NAME = 'php_attribute_name';
-    /**
-     * @var string
-     */
-    public const EXTRA_USE_IMPORT = 'extra_use_import';
     /**
      * Used internally by php-parser
      * @var string
@@ -111,10 +102,6 @@ final class AttributeKey
     /**
      * @var string
      */
-    public const IS_BYREF_RETURN = 'is_byref_return';
-    /**
-     * @var string
-     */
     public const IS_BEING_ASSIGNED = 'is_being_assigned';
     /**
      * @var string
@@ -128,6 +115,11 @@ final class AttributeKey
      * @var string
      */
     public const IS_MULTI_ASSIGN = 'is_multi_assign';
+    /**
+     * The assigned variable used in its own compared value, e.g. the 2nd $value in $value = $value !== false
+     * @var string
+     */
+    public const IS_ASSIGN_VAR_IN_COMPARISON = 'is_assign_var_in_comparison';
     /**
      * @var string
      */
@@ -249,10 +241,6 @@ final class AttributeKey
     /**
      * @var string
      */
-    public const IS_CLOSURE_USES_THIS = 'has_this_closure';
-    /**
-     * @var string
-     */
     public const HAS_CLOSURE_WITH_VARIADIC_ARGS = 'has_closure_with_variadic_args';
     /**
      * @var string
@@ -268,4 +256,15 @@ final class AttributeKey
      * @var string
      */
     public const IS_ARG_NOT_ACCEPTING_CLOSURE = 'is_arg_not_accepting_closure';
+    /**
+     * The array is returned from a function-like whose native return type does not accept a Closure,
+     * e.g. a "return [$this, 'method'];" in a method returning "array"
+     * @var string
+     */
+    public const IS_RETURN_NOT_ACCEPTING_CLOSURE = 'is_return_not_accepting_closure';
+    /**
+     * Closure or arrow function with rebound $this, e.g. (fn () => ...)->call($object)
+     * @var string
+     */
+    public const IS_REBOUND_CLOSURE = 'is_rebound_closure';
 }

@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Input;
+namespace RectorPrefix202611\Symfony\Component\Console\Input;
 
-use RectorPrefix202608\Symfony\Component\Console\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\LogicException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\LogicException;
 /**
  * A InputDefinition represents a set of valid command line arguments and options.
  *
@@ -119,7 +119,7 @@ class InputDefinition
      * Returns an InputArgument by name or by position.
      *
      * @throws InvalidArgumentException When argument given doesn't exist
-     * @param string|int $name
+     * @param int|string $name
      */
     public function getArgument($name): InputArgument
     {
@@ -131,7 +131,7 @@ class InputDefinition
     }
     /**
      * Returns true if an InputArgument object exists by name or position.
-     * @param string|int $name
+     * @param int|string $name
      */
     public function hasArgument($name): bool
     {
@@ -343,7 +343,7 @@ class InputDefinition
                 $elements[] = \sprintf('[%s--%s%s%s]', $shortcut, $option->getName(), $value, $negation);
             }
         }
-        if (\count($elements) && $this->getArguments()) {
+        if ($elements && $this->getArguments()) {
             $elements[] = '[--]';
         }
         $tail = '';

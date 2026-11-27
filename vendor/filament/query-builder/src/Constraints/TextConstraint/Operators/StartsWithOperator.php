@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Str;
 
+use function Filament\Support\apply_search_constraint;
+use function Filament\Support\generate_search_pattern;
+
 class StartsWithOperator extends Operator
 {
     public function getName(): string
@@ -66,32 +69,18 @@ class StartsWithOperator extends Operator
         /** @var Connection $databaseConnection */
         $databaseConnection = $query->getConnection();
 
-        $isPostgres = $databaseConnection->getDriverName() === 'pgsql';
-
-        if ($isPostgres) {
-            $parts = explode('.', $qualifiedColumn);
-
-            if (count($parts) === 3) {
-                [$schema, $table, $column] = $parts;
-                $table = "{$schema}.{$table}";
-            } else {
-                [$table, $column] = $parts;
-            }
-
-            if (Str::lower($table) !== $table) {
-                $table = collect(explode('.', $table))
-                    ->map(fn (string $segment): string => "\"{$segment}\"")
-                    ->implode('.');
-            }
-
-            if (Str::lower($column) !== $column) {
-                $column = "\"{$column}\"";
-            }
-
-            $qualifiedColumn = new Expression("lower({$table}.{$column}::text)");
+        if ($databaseConnection->getDriverName() === 'pgsql') {
+            $jsonPath = str_contains($qualifiedColumn, '->') ? '->' . str($qualifiedColumn)->after('->') : '';
+            $qualifiedColumn = $query->getQuery()->getGrammar()->wrap((string) str($qualifiedColumn)->before('->'));
+            $qualifiedColumn = new Expression("lower({$qualifiedColumn}{$jsonPath}::text)");
             $text = Str::lower($text);
         }
 
-        return $query->{$this->isInverse() ? 'whereNot' : 'where'}($qualifiedColumn, 'like', "{$text}%");
+        return apply_search_constraint(
+            $query,
+            $qualifiedColumn,
+            generate_search_pattern($text, hasLeadingWildcard: false, hasTrailingWildcard: true),
+            isInverse: $this->isInverse(),
+        );
     }
 }

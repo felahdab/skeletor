@@ -16,10 +16,13 @@ use PHPUnit\Runner\Baseline\Reader;
 use PHPUnit\Runner\CodeCoverage;
 use PHPUnit\Runner\DeprecationCollector\Facade as DeprecationCollector;
 use PHPUnit\Runner\ErrorHandler;
+use PHPUnit\Runner\ExecutionOrder\ReorderPipeline;
+use PHPUnit\Runner\ExecutionOrder\Stage\ResolveDependencies;
 use PHPUnit\Runner\Extension\ExtensionBootstrapper;
 use PHPUnit\Runner\Extension\ExtensionFacade;
 use PHPUnit\Runner\Extension\PharLoader;
 use PHPUnit\Runner\Filter\Factory;
+use PHPUnit\Runner\GarbageCollection\GarbageCollectionHandler;
 use PHPUnit\Runner\TestRunHistory\DefaultTestRunHistory;
 use PHPUnit\Runner\TestRunHistory\TestRunHistoryHandler;
 use PHPUnit\Runner\TestSuiteLoader;
@@ -88,36 +91,47 @@ final class ApplicationForWrapperWorker
         }
 
         $this->bootstrap();
+        $emitter = EventFacade::emitter();
+
+        $numberOfRuns = $this->configuration->repeat();
+        // the --repeat CLI option takes precedence over the --retry CLI option
+        $maxAttempts = $numberOfRuns > 1 ? 1 : $this->configuration->retry();
 
         if (is_file($testPath) && str_ends_with($testPath, '.phpt')) {
-            $testSuite = TestSuite::empty($testPath);
-            $testSuite->addTestFile($testPath);
+            $testSuite = TestSuite::empty($testPath, $emitter);
+            $testSuite->addTestFile($testPath, [], $numberOfRuns, $maxAttempts);
         } else {
             $testSuiteRefl = (new TestSuiteLoader())->load($testPath);
-            $testSuite     = TestSuite::fromClassReflector($testSuiteRefl);
+            $testSuite     = TestSuite::fromClassReflector($testSuiteRefl, $emitter, [], $numberOfRuns, $maxAttempts);
         }
 
-        EventFacade::emitter()->testSuiteLoaded(
+        $emitter->testSuiteLoaded(
             TestSuiteBuilder::from($testSuite),
         );
 
-        EventFacade::emitter()->testRunnerStarted();
+        $emitter->testRunnerStarted();
 
         if ($this->configuration->executionOrder() === TestSuiteSorter::ORDER_RANDOMIZED) {
             mt_srand($this->configuration->randomOrderSeed());
         }
 
-        (new TestSuiteFilterProcessor())->process($this->configuration, $testSuite);
+        // The tests of a class must run after the ones they depend on, as PHPUnit does:
+        // the order across classes is already decided by the SuiteLoader
+        if ($this->configuration->resolveDependencies()) {
+            (new TestSuiteSorter())->apply($testSuite, new ReorderPipeline([new ResolveDependencies()]));
+        }
+
+        (new TestSuiteFilterProcessor($emitter))->process($this->configuration, $testSuite);
 
         if ($filter !== null) {
             $testSuite->injectFilter($filter);
 
-            EventFacade::emitter()->testSuiteFiltered(
+            $emitter->testSuiteFiltered(
                 TestSuiteBuilder::from($testSuite),
             );
         }
 
-        EventFacade::emitter()->testRunnerExecutionStarted(
+        $emitter->testRunnerExecutionStarted(
             TestSuiteBuilder::from($testSuite),
         );
 
@@ -135,22 +149,23 @@ final class ApplicationForWrapperWorker
         }
 
         ExcludeList::addDirectory(__DIR__);
-        EventFacade::emitter()->applicationStarted();
+        $emitter = EventFacade::emitter();
+        $emitter->applicationStarted();
 
         $this->configuration = (new Builder())->build($this->argv);
 
-        (new PhpHandler())->handle($this->configuration->php());
+        (new PhpHandler($emitter))->handle($this->configuration->php());
 
         if ($this->configuration->hasBootstrap()) {
             $bootstrapFilename = $this->configuration->bootstrap();
             include_once $bootstrapFilename;
-            EventFacade::emitter()->testRunnerBootstrapFinished($bootstrapFilename);
+            $emitter->testRunnerBootstrapFinished($bootstrapFilename);
         }
 
         $extensionRequiresCodeCoverageCollection = false;
         if (! $this->configuration->noExtensions()) {
             if ($this->configuration->hasPharExtensionDirectory()) {
-                (new PharLoader())->loadPharExtensionsInDirectory(
+                (new PharLoader($emitter))->loadPharExtensionsInDirectory(
                     $this->configuration->pharExtensionDirectory(),
                 );
             }
@@ -159,6 +174,7 @@ final class ApplicationForWrapperWorker
             $extensionBootstrapper = new ExtensionBootstrapper(
                 $this->configuration,
                 $extensionFacade,
+                $emitter,
             );
 
             foreach ($this->configuration->extensionBootstrappers() as $bootstrapper) {
@@ -217,6 +233,13 @@ final class ApplicationForWrapperWorker
             );
         }
 
+        if ($this->configuration->controlGarbageCollector()) {
+            new GarbageCollectionHandler(
+                EventFacade::instance(),
+                $this->configuration->numberOfTestsBeforeGarbageCollection(),
+            );
+        }
+
         if ($this->configuration->source()->useBaseline()) {
             $baselineFile = $this->configuration->source()->baseline();
             $baseline     = null;
@@ -224,7 +247,7 @@ final class ApplicationForWrapperWorker
             try {
                 $baseline = (new Reader())->read($baselineFile);
             } catch (CannotLoadBaselineException $e) {
-                EventFacade::emitter()->testRunnerTriggeredPhpunitWarning($e->getMessage());
+                $emitter->testRunnerTriggeredPhpunitWarning($e->getMessage());
             }
 
             if ($baseline !== null) {

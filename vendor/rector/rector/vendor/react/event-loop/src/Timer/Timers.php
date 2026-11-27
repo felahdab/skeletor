@@ -1,8 +1,8 @@
 <?php
 
-namespace RectorPrefix202608\React\EventLoop\Timer;
+namespace RectorPrefix202611\React\EventLoop\Timer;
 
-use RectorPrefix202608\React\EventLoop\TimerInterface;
+use RectorPrefix202611\React\EventLoop\TimerInterface;
 /**
  * A scheduler implementation that can hold multiple timer instances
  *

@@ -58,7 +58,7 @@ use Rector\PhpDocParser\NodeTraverser\SimpleCallableNodeTraverser;
 use Rector\PHPStanStaticTypeMapper\Enum\TypeKind;
 use Rector\PostRector\ValueObject\PropertyMetadata;
 use Rector\StaticTypeMapper\StaticTypeMapper;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\ValueObject\PhpVersion;
 /**
  * @see \Rector\Tests\PhpParser\Node\NodeFactoryTest
  */
@@ -162,9 +162,6 @@ final class NodeFactory
         $variable = new Variable($propertyName);
         return $this->createPropertyAssignmentWithExpr($propertyName, $variable);
     }
-    /**
-     * @api
-     */
     public function createPropertyAssignmentWithExpr(string $propertyName, Expr $expr): Assign
     {
         $propertyFetch = $this->createPropertyFetch(self::THIS, $propertyName);
@@ -203,16 +200,8 @@ final class NodeFactory
         return $property;
     }
     /**
-     * @api symfony
-     * @param mixed[] $arguments
-     */
-    public function createLocalMethodCall(string $method, array $arguments = []): MethodCall
-    {
-        $variable = new Variable('this');
-        return $this->createMethodCall($variable, $method, $arguments);
-    }
-    /**
-     * @api symfony, doctrine, phpunit
+     * @api
+     *
      * @param mixed[] $arguments
      * @param \PhpParser\Node\Expr|string $exprOrVariableName
      */
@@ -222,7 +211,7 @@ final class NodeFactory
         return $this->builderFactory->methodCall($callerExpr, $method, $arguments);
     }
     /**
-     * @param string|\PhpParser\Node\Expr $variableNameOrExpr
+     * @param \PhpParser\Node\Expr|string $variableNameOrExpr
      */
     public function createPropertyFetch($variableNameOrExpr, string $property): PropertyFetch
     {
@@ -230,7 +219,7 @@ final class NodeFactory
         return $this->builderFactory->propertyFetch($fetcherExpr, $property);
     }
     /**
-     * @api doctrine
+     * @api
      */
     public function createPrivateProperty(string $name): Property
     {
@@ -298,7 +287,7 @@ final class NodeFactory
         $propertyFlags = $propertyMetadata->getFlags();
         $param->flags = $propertyFlags !== 0 ? $propertyFlags : Modifiers::PRIVATE;
         // make readonly by default
-        if ($this->phpVersionProvider->isAtLeastPhpVersion(PhpVersionFeature::READONLY_PROPERTY)) {
+        if ($this->phpVersionProvider->isAtLeastPhpVersion(PhpVersion::PHP_81)) {
             $param->flags |= Modifiers::READONLY;
         }
         return $param;
@@ -312,7 +301,6 @@ final class NodeFactory
         return new ConstFetch(new Name('true'));
     }
     /**
-     * @api phpunit
      * @param string|ObjectReference::* $constantName
      */
     public function createClassConstFetchFromName(Name $className, string $constantName): ClassConstFetch
@@ -345,14 +333,25 @@ final class NodeFactory
     {
         // reset original node, to allow the printer to re-use the node
         $node->setAttribute(AttributeKey::ORIGINAL_NODE, null);
-        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($node, static function (Node $subNode): Node {
+        $this->removeFilePositions($node);
+        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($node, function (Node $subNode): Node {
             $subNode->setAttribute(AttributeKey::ORIGINAL_NODE, null);
+            $this->removeFilePositions($subNode);
             return $subNode;
         });
         return $node;
     }
     /**
-     * @param string|int|null $key
+     * Positions may come from another file, e.g. a parent class constructor
+     */
+    private function removeFilePositions(Node $node): void
+    {
+        $attributes = $node->getAttributes();
+        unset($attributes['startFilePos'], $attributes['endFilePos'], $attributes['startTokenPos'], $attributes['endTokenPos']);
+        $node->setAttributes($attributes);
+    }
+    /**
+     * @param int|string|null $key
      * @param mixed $item
      */
     private function createArrayItem($item, $key = null): ArrayItem
@@ -435,7 +434,7 @@ final class NodeFactory
     }
     /**
      * @param \PhpParser\Node\Expr|string $exprOrVariableName
-     * @return \PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\Variable|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticPropertyFetch|\PhpParser\Node\Expr
+     * @return \PhpParser\Node\Expr|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticPropertyFetch|\PhpParser\Node\Expr\Variable
      */
     private function createMethodCaller($exprOrVariableName)
     {

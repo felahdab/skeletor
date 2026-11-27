@@ -8,6 +8,8 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\Node\Stmt\Use_;
+use PHPStan\PhpDocParser\Ast\NodeTraverser;
 use PHPStan\PhpDocParser\Ast\PhpDoc\PhpDocTagNode;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfo;
@@ -16,7 +18,7 @@ use Rector\CodingStyle\NodeAnalyzer\UseImportNameMatcher;
 use Rector\NodeNameResolver\NodeNameResolver;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpDocParser\NodeTraverser\SimpleCallableNodeTraverser;
-use Rector\PhpDocParser\PhpDocParser\PhpDocNodeTraverser;
+use Rector\PhpDocParser\PhpDocParser\PhpDocNodeVisitor\CallablePhpDocNodeVisitor;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\ValueObject\Application\File;
 /**
@@ -44,10 +46,18 @@ final class ShortNameResolver
      * @readonly
      */
     private PhpDocInfoFactory $phpDocInfoFactory;
+    private ?File $shortNamesFile = null;
+    private int $shortNamesVersion = 0;
     /**
-     * @var array<string, string[]>
+     * @var array<string, string>
      */
-    private array $shortNamesByFilePath = [];
+    private array $shortNamesToFullyQualifiedNames = [];
+    private ?File $shortClassLikeNamesFile = null;
+    private int $shortClassLikeNamesVersion = 0;
+    /**
+     * @var string[]
+     */
+    private array $shortClassLikeNames = [];
     public function __construct(SimpleCallableNodeTraverser $simpleCallableNodeTraverser, NodeNameResolver $nodeNameResolver, BetterNodeFinder $betterNodeFinder, UseImportNameMatcher $useImportNameMatcher, PhpDocInfoFactory $phpDocInfoFactory)
     {
         $this->simpleCallableNodeTraverser = $simpleCallableNodeTraverser;
@@ -61,19 +71,34 @@ final class ShortNameResolver
      */
     public function resolveFromFile(File $file): array
     {
-        $filePath = $file->getFilePath();
-        if (isset($this->shortNamesByFilePath[$filePath])) {
-            return $this->shortNamesByFilePath[$filePath];
+        // re-resolve when the file stmts change, so later iterations don't read a stale map
+        if ($file === $this->shortNamesFile && $file->getNewStmtsVersion() === $this->shortNamesVersion) {
+            return $this->shortNamesToFullyQualifiedNames;
         }
-        $shortNamesToFullyQualifiedNames = $this->resolveForStmts($file->getNewStmts());
-        $this->shortNamesByFilePath[$filePath] = $shortNamesToFullyQualifiedNames;
-        return $shortNamesToFullyQualifiedNames;
+        $this->shortNamesFile = $file;
+        $this->shortNamesVersion = $file->getNewStmtsVersion();
+        $this->shortNamesToFullyQualifiedNames = $this->resolveForStmts($file->getNewStmts());
+        return $this->shortNamesToFullyQualifiedNames;
     }
     /**
      * Collects all "class <SomeClass>", "trait <SomeTrait>" and "interface <SomeInterface>"
      * @return string[]
      */
     public function resolveShortClassLikeNames(File $file): array
+    {
+        // asked for every imported name, while the class-likes only change with a new version of the file stmts
+        if ($file === $this->shortClassLikeNamesFile && $file->getNewStmtsVersion() === $this->shortClassLikeNamesVersion) {
+            return $this->shortClassLikeNames;
+        }
+        $this->shortClassLikeNamesFile = $file;
+        $this->shortClassLikeNamesVersion = $file->getNewStmtsVersion();
+        $this->shortClassLikeNames = $this->findShortClassLikeNames($file);
+        return $this->shortClassLikeNames;
+    }
+    /**
+     * @return string[]
+     */
+    private function findShortClassLikeNames(File $file): array
     {
         $rootNode = $file->getUseImportsRootNode();
         // nothing to resolve
@@ -95,7 +120,17 @@ final class ShortNameResolver
     private function resolveForStmts(array $stmts): array
     {
         $shortNamesToFullyQualifiedNames = [];
-        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($stmts, function (Node $node) use (&$shortNamesToFullyQualifiedNames) {
+        $docBlockShortNames = [];
+        $uses = [];
+        // single traversal collects both PHP names and docblock short names, so the file stmts are walked once
+        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($stmts, function (Node $node) use (&$shortNamesToFullyQualifiedNames, &$docBlockShortNames, &$uses) {
+            foreach ($this->resolveDocBlockShortNames($node) as $docBlockShortName) {
+                $docBlockShortNames[] = $docBlockShortName;
+            }
+            if ($node instanceof Use_) {
+                $uses[] = $node;
+                return null;
+            }
             // class name is used!
             if ($node instanceof ClassLike && $node->name instanceof Identifier) {
                 $fullyQualifiedName = $this->nodeNameResolver->getName($node);
@@ -119,52 +154,47 @@ final class ShortNameResolver
             $shortNamesToFullyQualifiedNames[$originalName->toString()] = $this->nodeNameResolver->getName($node);
             return null;
         });
-        $docBlockShortNamesToFullyQualifiedNames = $this->resolveFromStmtsDocBlocks($stmts);
+        $docBlockShortNamesToFullyQualifiedNames = $this->fqnizeShortNames($docBlockShortNames, $uses);
         /** @var array<string, string> $result */
         $result = array_merge($shortNamesToFullyQualifiedNames, $docBlockShortNamesToFullyQualifiedNames);
         return $result;
     }
     /**
-     * @param Stmt[] $stmts
-     * @return array<string, string>
+     * @return string[]
      */
-    private function resolveFromStmtsDocBlocks(array $stmts): array
+    private function resolveDocBlockShortNames(Node $node): array
     {
+        $phpDocInfo = $this->phpDocInfoFactory->createFromNode($node);
+        if (!$phpDocInfo instanceof PhpDocInfo) {
+            return [];
+        }
         $shortNames = [];
-        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($stmts, function (Node $node) use (&$shortNames) {
-            // speed up for nodes that are
-            $phpDocInfo = $this->phpDocInfoFactory->createFromNode($node);
-            if (!$phpDocInfo instanceof PhpDocInfo) {
+        $phpDocNodeTraverser = new NodeTraverser([new CallablePhpDocNodeVisitor(static function ($node) use (&$shortNames) {
+            if ($node instanceof PhpDocTagNode) {
+                $shortName = trim($node->name, '@');
+                if (ucfirst($shortName) === $shortName) {
+                    $shortNames[] = $shortName;
+                }
                 return null;
             }
-            $phpDocNodeTraverser = new PhpDocNodeTraverser();
-            $phpDocNodeTraverser->traverseWithCallable($phpDocInfo->getPhpDocNode(), '', static function ($node) use (&$shortNames) {
-                if ($node instanceof PhpDocTagNode) {
-                    $shortName = trim($node->name, '@');
-                    if (ucfirst($shortName) === $shortName) {
-                        $shortNames[] = $shortName;
-                    }
-                    return null;
-                }
-                if ($node instanceof IdentifierTypeNode) {
-                    $shortNames[] = $node->name;
-                }
-                return null;
-            });
+            if ($node instanceof IdentifierTypeNode) {
+                $shortNames[] = $node->name;
+            }
             return null;
-        });
-        return $this->fqnizeShortNames($shortNames, $stmts);
+        })]);
+        $phpDocNodeTraverser->traverse([$phpDocInfo->getPhpDocNode()]);
+        return $shortNames;
     }
     /**
      * @param string[] $shortNames
-     * @param Stmt[] $stmts
+     * @param Use_[] $uses
      * @return array<string, string>
      */
-    private function fqnizeShortNames(array $shortNames, array $stmts): array
+    private function fqnizeShortNames(array $shortNames, array $uses): array
     {
         $shortNamesToFullyQualifiedNames = [];
         foreach ($shortNames as $shortName) {
-            $stmtsMatchedName = $this->useImportNameMatcher->matchNameWithStmts($shortName, $stmts);
+            $stmtsMatchedName = $this->useImportNameMatcher->matchNameWithUses($shortName, $uses);
             if ($stmtsMatchedName == null) {
                 continue;
             }

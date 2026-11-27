@@ -15,6 +15,8 @@ use PhpParser\Node\Stmt\ClassMethod;
 use Rector\Exception\ShouldNotHappenException;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\Symfony\Bridge\NodeAnalyzer\ControllerMethodAnalyzer;
 use Rector\Symfony\Enum\SensioAnnotation;
 use Rector\Symfony\Enum\SymfonyAnnotation;
@@ -22,8 +24,6 @@ use Rector\Symfony\Enum\SymfonyClass;
 use Rector\Symfony\TypeAnalyzer\ControllerAnalyzer;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Symfony\Tests\Symfony30\Rector\ClassMethod\GetRequestRector\GetRequestRectorTest
  */
@@ -50,7 +50,7 @@ final class GetRequestRector extends AbstractRector implements ComposerPackageCo
     }
     public function provideComposerPackageConstraint(): ComposerPackageConstraint
     {
-        return new ComposerPackageConstraint('symfony/framework-bundle', '>=2.5');
+        return new ComposerPackageConstraint('symfony/framework-bundle', '>=2.5 <5.0');
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -100,6 +100,21 @@ CODE_SAMPLE
         }
         if ($hasChanged) {
             return $node;
+        }
+        return null;
+    }
+    private function resolveExistingUntypedRequestParam(ClassMethod $classMethod): ?Param
+    {
+        foreach ($classMethod->params as $param) {
+            if ($param->type !== null) {
+                continue;
+            }
+            if (!$param->var instanceof Variable) {
+                continue;
+            }
+            if ($this->isName($param->var, 'request')) {
+                return $param;
+            }
         }
         return null;
     }
@@ -202,12 +217,19 @@ CODE_SAMPLE
     }
     private function refactorClassMethod(ClassMethod $classMethod): ?\PhpParser\Node\Stmt\ClassMethod
     {
-        $this->requestVariableAndParamName = $this->resolveUniqueName($classMethod, 'request');
         if (!$this->isActionWithGetRequestInBody($classMethod)) {
             return null;
         }
-        $fullyQualified = new FullyQualified(SymfonyClass::REQUEST);
-        $classMethod->params[] = new Param(new Variable($this->getRequestVariableAndParamName()), null, $fullyQualified);
+        $existingUntypedRequestParam = $this->resolveExistingUntypedRequestParam($classMethod);
+        if ($existingUntypedRequestParam instanceof Param) {
+            // reuse an already present, untyped $request param instead of adding a duplicate
+            $existingUntypedRequestParam->type = new FullyQualified(SymfonyClass::REQUEST);
+            $this->requestVariableAndParamName = $this->getName($existingUntypedRequestParam);
+        } else {
+            $this->requestVariableAndParamName = $this->resolveUniqueName($classMethod, 'request');
+            $fullyQualified = new FullyQualified(SymfonyClass::REQUEST);
+            $classMethod->params[] = new Param(new Variable($this->getRequestVariableAndParamName()), null, $fullyQualified);
+        }
         $this->traverseNodesWithCallable((array) $classMethod->stmts, function (Node $node) use ($classMethod): ?Variable {
             if (!$node instanceof MethodCall) {
                 return null;

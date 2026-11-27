@@ -9,7 +9,11 @@ import FilePondPluginImageExifOrientation from 'filepond-plugin-image-exif-orien
 import FilePondPluginImagePreview from 'filepond-plugin-image-preview'
 import FilePondPluginImageResize from 'filepond-plugin-image-resize'
 import FilePondPluginImageTransform from 'filepond-plugin-image-transform'
-import FilePondPluginMediaPreview from './file-upload/filepond-plugin-media-preview'
+import FilePondPluginMediaPreview from './file-upload/filepond-plugin-media-preview.js'
+import {
+    observeFieldAccessibility,
+    setFieldAccessibilityAttributes,
+} from '../utilities/field-accessibility.js'
 
 FilePond.registerPlugin(FilePondPluginFileValidateSize)
 FilePond.registerPlugin(FilePondPluginFileValidateType)
@@ -30,13 +34,10 @@ export default function fileUploadFormComponent({
     automaticallyResizeImagesHeight,
     automaticallyResizeImagesMode,
     automaticallyResizeImagesWidth,
-    cancelUploadUsing,
     canEditSvgs,
     confirmSvgEditingMessage,
-    deleteUploadedFileUsing,
     disabledSvgEditingMessage,
     downloadActionLabel,
-    getUploadedFilesUsing,
     hasCircleCropper,
     hasImageEditor,
     imageEditorEmptyFillColor,
@@ -69,20 +70,22 @@ export default function fileUploadFormComponent({
     panelLayout,
     placeholder,
     removeUploadedFileButtonPosition,
-    removeUploadedFileUsing,
-    reorderUploadedFilesUsing,
     shouldAppendFiles,
     shouldAutomaticallyUpscaleImagesWhenResizing,
     shouldOrientImageFromExif,
     shouldTransformImage,
     state,
+    statePath,
     uploadButtonPosition,
     uploadingMessage,
     uploadProgressIndicatorPosition,
-    uploadUsing,
 }) {
+    let isDestroyed = false
+
     return {
         fileKeyIndex: {},
+
+        form: null,
 
         pond: null,
 
@@ -102,7 +105,11 @@ export default function fileUploadFormComponent({
 
         isEditorOpenedForAspectRatio: false,
 
+        isProcessingFiles: false,
+
         editingFile: {},
+
+        editingFileId: null,
 
         currentRatio: '',
 
@@ -111,15 +118,17 @@ export default function fileUploadFormComponent({
         visibilityObserver: null,
 
         intersectionObserver: null,
+        accessibilityObserver: null,
 
         isInitializing: false,
 
         async init() {
-            if (this.pond || this.isInitializing) {
+            if (isDestroyed || this.pond || this.isInitializing) {
                 return
             }
 
             this.isInitializing = true
+            this.form = this.$el.closest('form')
 
             // https://github.com/filamentphp/filament/issues/15394
             // https://github.com/filamentphp/filament/issues/16253
@@ -137,7 +146,11 @@ export default function fileUploadFormComponent({
                     if (!this.pond) {
                         this.init()
                     } else {
-                        document.dispatchEvent(new Event('visibilitychange'))
+                        requestAnimationFrame(() =>
+                            document.dispatchEvent(
+                                new Event('visibilitychange'),
+                            ),
+                        )
                     }
                 }
 
@@ -165,14 +178,24 @@ export default function fileUploadFormComponent({
                 return
             }
 
-            FilePond.setOptions(locales[locale] ?? locales['en'])
+            const files = await this.getFiles()
 
-            this.pond = FilePond.create(this.$refs.input, {
+            if (isDestroyed) {
+                this.isInitializing = false
+
+                return
+            }
+
+            const input = this.$refs.input
+            const inputLabelledBy = input.getAttribute('aria-labelledby')
+
+            this.pond = FilePond.create(input, {
+                ...(locales[locale] ?? locales['en']),
                 acceptedFileTypes,
                 allowImageExifOrientation: shouldOrientImageFromExif,
-                allowPaste: isPasteable,
-                allowRemove: isDeletable,
-                allowReorder: isReorderable,
+                allowPaste: isPasteable && !isDisabled,
+                allowRemove: isDeletable && !isDisabled,
+                allowReorder: isReorderable && !isDisabled,
                 allowImagePreview: isPreviewable,
                 allowVideoPreview: isPreviewable,
                 allowAudioPreview: isPreviewable,
@@ -201,7 +224,7 @@ export default function fileUploadFormComponent({
                     return false
                 },
                 credits: false,
-                files: await this.getFiles(),
+                files,
                 imageCropAspectRatio: automaticallyCropImagesAspectRatio,
                 imagePreviewHeight,
                 imageResizeTargetHeight: automaticallyResizeImagesHeight,
@@ -211,12 +234,57 @@ export default function fileUploadFormComponent({
                     shouldAutomaticallyUpscaleImagesWhenResizing,
                 imageTransformOutputStripImageHead: false,
                 itemInsertLocation: shouldAppendFiles ? 'after' : 'before',
-                ...(placeholder && { labelIdle: placeholder }),
+                ...(placeholder !== null && { labelIdle: placeholder }),
                 maxFiles,
                 maxFileSize: maxSize,
                 mediaPreviewHeight: imagePreviewHeight,
                 minFileSize: minSize,
                 ...(maxParallelUploads && { maxParallelUploads }),
+                oninit: () => {
+                    if (isDestroyed) {
+                        return
+                    }
+
+                    const browser =
+                        this.pond.element.querySelector('.filepond--browser')
+
+                    if (inputLabelledBy) {
+                        browser?.setAttribute(
+                            'aria-labelledby',
+                            inputLabelledBy,
+                        )
+                    }
+
+                    const description =
+                        browser?.getAttribute('aria-describedby')
+                    const sync = (attributes, source) => {
+                        const browseDescription = attributes['aria-describedby']
+
+                        if (
+                            source.hasAttribute(
+                                'data-preserve-filepond-description',
+                            )
+                        ) {
+                            attributes['aria-describedby'] =
+                                [description, attributes['aria-describedby']]
+                                    .filter(Boolean)
+                                    .join(' ') || null
+                        }
+
+                        setFieldAccessibilityAttributes(browser, attributes)
+                        setFieldAccessibilityAttributes(
+                            this.pond.element.querySelector(
+                                '.filepond--label-action',
+                            ),
+                            { 'aria-describedby': browseDescription },
+                        )
+                    }
+
+                    this.accessibilityObserver = observeFieldAccessibility(
+                        this.$el,
+                        sync,
+                    )
+                },
                 styleButtonProcessItemPosition: uploadButtonPosition,
                 styleButtonRemoveItemPosition: removeUploadedFileButtonPosition,
                 styleItemPanelAspectRatio: itemPanelAspectRatio,
@@ -226,10 +294,14 @@ export default function fileUploadFormComponent({
                 styleProgressIndicatorPosition: uploadProgressIndicatorPosition,
                 server: {
                     load: async (source, load) => {
+                        const uploadedFile =
+                            this.fileKeyIndex[this.uploadedFileIndex[source]]
                         let response = await fetch(source, {
                             cache: 'no-store',
                         })
                         let blob = await response.blob()
+
+                        blob.name = uploadedFile?.name
 
                         load(blob)
                     },
@@ -244,6 +316,8 @@ export default function fileUploadFormComponent({
                     ) => {
                         this.activeUploads++
                         this.shouldUpdateState = false
+
+                        const cancelUpload = this.$wire.cancelUpload
 
                         let fileKey = (
                             [1e7] +
@@ -267,10 +341,10 @@ export default function fileUploadFormComponent({
                             }
                         }
 
-                        uploadUsing(
-                            fileKey,
+                        this.$wire.upload(
+                            `${statePath}.${fileKey}`,
                             file,
-                            (fileKey) => {
+                            () => {
                                 finishUpload()
 
                                 load(fileKey)
@@ -280,14 +354,20 @@ export default function fileUploadFormComponent({
 
                                 error(...args)
                             },
-                            progress,
+                            (progressEvent) =>
+                                progress(
+                                    true,
+                                    progressEvent.detail.progress,
+                                    100,
+                                ),
                         )
 
                         return {
                             abort: () => {
                                 finishUpload()
 
-                                cancelUploadUsing(fileKey)
+                                cancelUpload(`${statePath}.${fileKey}`)
+
                                 abort()
                             },
                         }
@@ -299,17 +379,19 @@ export default function fileUploadFormComponent({
                             return
                         }
 
-                        await deleteUploadedFileUsing(fileKey)
+                        await this.$deleteUploadedFile({ fileKey })
 
                         load()
                     },
                     revert: async (uniqueFileId, load) => {
-                        await removeUploadedFileUsing(uniqueFileId)
+                        await this.$removeUploadedFile({
+                            fileKey: uniqueFileId,
+                        })
 
                         load()
                     },
                 },
-                allowImageEdit: isImageEditorExplicitlyEnabled,
+                allowImageEdit: isImageEditorExplicitlyEnabled && !isDisabled,
                 imageEditEditor: {
                     open: (file) => this.loadEditor(file),
                     onconfirm: () => {},
@@ -331,6 +413,8 @@ export default function fileUploadFormComponent({
                     })
                 },
             })
+
+            this.lastState = JSON.stringify(this.state)
 
             this.$watch('state', async () => {
                 if (!this.pond) {
@@ -357,14 +441,52 @@ export default function fileUploadFormComponent({
                     return
                 }
 
+                const newState = JSON.stringify(this.state)
+
                 // Don't do anything if the state hasn't changed
-                if (JSON.stringify(this.state) === this.lastState) {
+                if (newState === this.lastState) {
                     return
                 }
 
-                this.lastState = JSON.stringify(this.state)
+                const previousState = JSON.parse(this.lastState ?? '{}') ?? {}
 
-                this.pond.files = await this.getFiles()
+                this.lastState = newState
+
+                // Skip refetching on a pure reorder: re-requesting file URLs here would
+                // regenerate a fresh signed URL per file on private disks, breaking browser caching.
+                const previousFileKeys = Object.keys(previousState)
+                const newFileKeys = Object.keys(this.state ?? {})
+
+                const isPureReorder =
+                    newFileKeys.length === previousFileKeys.length &&
+                    newFileKeys.length ===
+                        Object.keys(this.fileKeyIndex).length &&
+                    newFileKeys.every(
+                        (fileKey) =>
+                            previousState[fileKey] === this.state[fileKey] &&
+                            this.fileKeyIndex[fileKey],
+                    )
+
+                if (isPureReorder) {
+                    this.fileKeyIndex = Object.fromEntries(
+                        newFileKeys.map((fileKey) => [
+                            fileKey,
+                            this.fileKeyIndex[fileKey],
+                        ]),
+                    )
+
+                    this.pond.files = this.buildPondFiles()
+
+                    return
+                }
+
+                const files = await this.getFiles()
+
+                if (isDestroyed || !this.pond) {
+                    return
+                }
+
+                this.pond.files = files
             })
 
             this.pond.on('reorderfiles', async (files) => {
@@ -376,14 +498,18 @@ export default function fileUploadFormComponent({
                     ) // file.serverId is null for a file that is not yet uploaded
                     .filter((fileKey) => fileKey)
 
-                await reorderUploadedFilesUsing(
-                    shouldAppendFiles
-                        ? orderedFileKeys
-                        : orderedFileKeys.reverse(),
-                )
+                const fileKeys = shouldAppendFiles
+                    ? orderedFileKeys
+                    : orderedFileKeys.reverse()
+
+                await this.$reorderUploadedFiles({ fileKeys })
             })
 
-            this.pond.on('initfile', async (fileItem) => {
+            this.pond.on('addfile', async (error, fileItem) => {
+                if (isDestroyed || error) {
+                    return
+                }
+
                 if (!isDownloadable) {
                     return
                 }
@@ -395,7 +521,11 @@ export default function fileUploadFormComponent({
                 this.insertDownloadLink(fileItem)
             })
 
-            this.pond.on('initfile', async (fileItem) => {
+            this.pond.on('addfile', async (error, fileItem) => {
+                if (isDestroyed || error) {
+                    return
+                }
+
                 if (!isOpenable) {
                     return
                 }
@@ -407,27 +537,46 @@ export default function fileUploadFormComponent({
                 this.insertOpenLink(fileItem)
             })
 
-            let isProcessingFiles = false
-
             this.pond.on('addfilestart', async (file) => {
+                if (isDestroyed) {
+                    return
+                }
+
                 this.error = null
 
-                if (file.status !== FilePond.FileStatus.PROCESSING_QUEUED) {
+                handleFileProcessingStart(file)
+            })
+
+            const handleFileProcessingStart = (file) => {
+                if (isDestroyed) {
                     return
                 }
 
-                if (isProcessingFiles) {
+                if (
+                    file.status !== FilePond.FileStatus.PROCESSING_QUEUED &&
+                    file.status !== FilePond.FileStatus.PROCESSING
+                ) {
                     return
                 }
 
-                isProcessingFiles = true
+                if (this.isProcessingFiles) {
+                    return
+                }
+
+                this.isProcessingFiles = true
 
                 this.dispatchFormEvent('form-processing-started', {
                     message: uploadingMessage,
                 })
-            })
+            }
+
+            this.pond.on('processfilestart', handleFileProcessingStart)
 
             const handleFileProcessing = async () => {
+                if (isDestroyed || !this.pond) {
+                    return
+                }
+
                 if (
                     this.pond
                         .getFiles()
@@ -442,11 +591,11 @@ export default function fileUploadFormComponent({
                     return
                 }
 
-                if (!isProcessingFiles) {
+                if (!this.isProcessingFiles) {
                     return
                 }
 
-                isProcessingFiles = false
+                this.isProcessingFiles = false
 
                 this.dispatchFormEvent('form-processing-finished')
             }
@@ -484,22 +633,12 @@ export default function fileUploadFormComponent({
             this.pond.on('removefile', () => (this.error = null))
 
             this.isInitializing = false
-        },
 
-        destroy() {
-            this.visibilityObserver?.disconnect()
-            this.intersectionObserver?.disconnect()
-
-            this.destroyEditor()
-
-            if (this.pond) {
-                FilePond.destroy(this.$refs.input)
-                this.pond = null
-            }
+            this.$dispatch('async-component-ready')
         },
 
         dispatchFormEvent(name, detail = {}) {
-            this.$el.closest('form')?.dispatchEvent(
+            this.form?.dispatchEvent(
                 new CustomEvent(name, {
                     composed: true,
                     cancelable: true,
@@ -509,7 +648,11 @@ export default function fileUploadFormComponent({
         },
 
         async getUploadedFiles() {
-            const uploadedFiles = await getUploadedFilesUsing()
+            const uploadedFiles = await this.$callSchemaComponentMethod(
+                'getUploadedFiles',
+                {},
+                { async: true },
+            )
 
             this.fileKeyIndex = uploadedFiles ?? {}
 
@@ -525,6 +668,10 @@ export default function fileUploadFormComponent({
         async getFiles() {
             await this.getUploadedFiles()
 
+            return this.buildPondFiles()
+        },
+
+        buildPondFiles() {
             let files = []
 
             for (const uploadedFile of Object.values(this.fileKeyIndex)) {
@@ -680,21 +827,15 @@ export default function fileUploadFormComponent({
 
         closeEditor() {
             if (this.isEditorOpenedForAspectRatio) {
-                const fileItem = this.pond
-                    .getFiles()
-                    .find(
-                        (uploadedFile) =>
-                            uploadedFile.filename === this.editingFile.name,
-                    )
-
-                if (fileItem) {
-                    this.pond.removeFile(fileItem.id, { revert: true })
+                if (this.editingFileId) {
+                    this.pond.removeFile(this.editingFileId, { revert: true })
                 }
 
                 this.isEditorOpenedForAspectRatio = false
             }
 
             this.editingFile = {}
+            this.editingFileId = null
 
             this.isEditorOpen = false
 
@@ -789,7 +930,15 @@ export default function fileUploadFormComponent({
                 return
             }
 
+            this.editingFileId = this.pond
+                .getFiles()
+                .find((uploadedFile) => uploadedFile.file === file)?.id
+
             this.fixImageDimensions(file, (editingFile) => {
+                if (isDestroyed) {
+                    return
+                }
+
                 this.editingFile = editingFile
 
                 this.initEditor()
@@ -797,12 +946,19 @@ export default function fileUploadFormComponent({
                 const reader = new FileReader()
 
                 reader.onload = (event) => {
+                    if (isDestroyed) {
+                        return
+                    }
+
                     this.isEditorOpen = true
 
-                    setTimeout(
-                        () => this.editor.replace(event.target.result),
-                        200,
-                    )
+                    setTimeout(() => {
+                        if (isDestroyed) {
+                            return
+                        }
+
+                        this.editor.replace(event.target.result)
+                    }, 200)
                 }
 
                 reader.readAsDataURL(file)
@@ -861,20 +1017,21 @@ export default function fileUploadFormComponent({
 
             croppedCanvas.toBlob(
                 (croppedImage) => {
-                    const editingFileItem = this.pond
-                        .getFiles()
-                        .find(
-                            (uploadedFile) =>
-                                uploadedFile.filename === this.editingFile.name,
-                        )
+                    if (isDestroyed || !this.pond) {
+                        return
+                    }
 
-                    if (editingFileItem) {
-                        this.pond.removeFile(editingFileItem.id, {
+                    if (this.editingFileId) {
+                        this.pond.removeFile(this.editingFileId, {
                             revert: true,
                         })
                     }
 
                     this.$nextTick(() => {
+                        if (isDestroyed || !this.pond) {
+                            return
+                        }
+
                         this.shouldUpdateState = false
 
                         let editingFileName = this.editingFile.name.slice(
@@ -971,6 +1128,30 @@ export default function fileUploadFormComponent({
 
                 img.src = objectUrl
             })
+        },
+
+        destroy() {
+            isDestroyed = true
+            this.isInitializing = false
+
+            if (this.isProcessingFiles) {
+                this.isProcessingFiles = false
+                this.dispatchFormEvent('form-processing-finished')
+            }
+
+            this.visibilityObserver?.disconnect()
+            this.intersectionObserver?.disconnect()
+            this.accessibilityObserver?.disconnect()
+
+            this.destroyEditor()
+
+            if (this.pond) {
+                this.pond.destroy()
+                // `pond.destroy()` only restores the original input after a timeout,
+                // too late for the page snapshot Livewire stores for the back button.
+                FilePond.destroy(this.pond.element)
+                this.pond = null
+            }
         },
     }
 }

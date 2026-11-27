@@ -1,9 +1,12 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608;
+namespace RectorPrefix202611;
 
-use RectorPrefix202608\Nette\Utils\Json;
+use RectorPrefix202611\Composer\XdebugHandler\XdebugHandler;
+use RectorPrefix202611\Nette\Utils\Json;
+use PHPStan\PharAutoloader;
+use PHPStan\Turbo\TurboExtensionEnabler;
 use Rector\Bootstrap\AutoloadFileParameterResolver;
 use Rector\Bootstrap\RectorConfigsResolver;
 use Rector\ChangesReporting\Output\JsonOutputFormatter;
@@ -12,9 +15,9 @@ use Rector\Console\Style\SymfonyStyleFactory;
 use Rector\DependencyInjection\LazyContainerFactory;
 use Rector\DependencyInjection\RectorContainerFactory;
 use Rector\Util\Reflection\PrivatesAccessor;
-use RectorPrefix202608\Symfony\Component\Console\Application;
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Symfony\Component\Console\Input\ArgvInput;
+use RectorPrefix202611\Symfony\Component\Console\Application;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Symfony\Component\Console\Input\ArgvInput;
 // @ intentionally: continue anyway
 @\ini_set('memory_limit', '-1');
 // Performance boost
@@ -25,6 +28,28 @@ use RectorPrefix202608\Symfony\Component\Console\Input\ArgvInput;
 // Require Composer autoload.php
 $autoloadIncluder = new AutoloadIncluder();
 $autoloadIncluder->includeDependencyOrRepositoryVendorAutoloadIfExists();
+// rector-src on split packages: Turbo resolves php-parser classes through the project autoloader,
+// as preload-split-package.php declares them only after Turbo is activated
+$isSplitPackage = \file_exists(__DIR__ . '/../preload-split-package.php') && \is_dir(__DIR__ . '/../../../../vendor');
+if ($isSplitPackage) {
+    $autoloadIncluder->autoloadProjectAutoloaderFile();
+}
+// PHPStan Turbo replaces php-parser classes, so it is activated before preload.php declares them.
+// The main process only gets Turbo when php.ini loads it; the workers get it from WorkerCommandLineFactory.
+$phpstanBootstrapFile = __DIR__ . '/../../../phpstan/phpstan/bootstrap.php';
+if (!\class_exists(PharAutoloader::class) && \is_file($phpstanBootstrapFile)) {
+    // Rector installed as a dependency: the project autoloader that loads PHPStan comes after preload.php,
+    // so load PHPStan's bootstrap now, and mark it as loaded with the identifier Composer gives the file
+    $GLOBALS['__composer_autoload_files'][\md5('phpstan/phpstan:bootstrap.php')] = \true;
+    require_once $phpstanBootstrapFile;
+}
+if (\class_exists(PharAutoloader::class)) {
+    $phpstanPharPath = \dirname((string) (new \ReflectionClass(PharAutoloader::class))->getFileName()) . '/phpstan.phar';
+    TurboExtensionEnabler::trustOwnTypesIfSuitable($_SERVER['argv'], $phpstanPharPath);
+    TurboExtensionEnabler::activateIfCompatible($phpstanPharPath);
+    unset($phpstanPharPath);
+}
+unset($phpstanBootstrapFile);
 final class AutoloadIncluder
 {
     /**
@@ -94,18 +119,26 @@ final class AutoloadIncluder
         require_once $filePath;
     }
 }
-\class_alias('RectorPrefix202608\AutoloadIncluder', 'AutoloadIncluder', \false);
+\class_alias('RectorPrefix202611\AutoloadIncluder', 'AutoloadIncluder', \false);
 if (\file_exists(__DIR__ . '/../preload.php') && \is_dir(__DIR__ . '/../vendor')) {
     require_once __DIR__ . '/../preload.php';
 }
 // require rector-src on split packages
-if (\file_exists(__DIR__ . '/../preload-split-package.php') && \is_dir(__DIR__ . '/../../../../vendor')) {
+if ($isSplitPackage) {
     require_once __DIR__ . '/../preload-split-package.php';
 }
+unset($isSplitPackage);
 $autoloadIncluder->loadIfExistsAndNotLoadedYet(__DIR__ . '/../vendor/scoper-autoload.php');
 $autoloadIncluder->autoloadProjectAutoloaderFile();
 $autoloadIncluder->autoloadRectorInstalledAsGlobalDependency();
 $autoloadIncluder->autoloadFromCommandLine();
+// restart without Xdebug before the container is built, so the restarted process does not repeat that work
+if (!(new ArgvInput())->hasParameterOption('--xdebug')) {
+    $xdebugHandler = new XdebugHandler('rector');
+    $xdebugHandler->setPersistent();
+    $xdebugHandler->check();
+    unset($xdebugHandler);
+}
 AutoloadFileParameterResolver::resolveFromArgv($_SERVER['argv']);
 $rectorConfigsResolver = new RectorConfigsResolver();
 try {

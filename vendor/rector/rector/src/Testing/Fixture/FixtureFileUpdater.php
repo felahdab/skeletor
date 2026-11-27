@@ -3,11 +3,10 @@
 declare (strict_types=1);
 namespace Rector\Testing\Fixture;
 
-use RectorPrefix202608\Nette\Utils\FileSystem;
+use RectorPrefix202611\Nette\Utils\FileSystem;
 final class FixtureFileUpdater
 {
     /**
-     * @api
      */
     public static function updateFixtureContent(string $originalContent, string $changedContent, string $fixtureFilePath): void
     {

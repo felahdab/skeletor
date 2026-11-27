@@ -8,17 +8,17 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Command;
+namespace RectorPrefix202611\Symfony\Component\Console\Command;
 
-use RectorPrefix202608\Symfony\Component\Console\Application;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionInput;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionSuggestions;
-use RectorPrefix202608\Symfony\Component\Console\Completion\Suggestion;
-use RectorPrefix202608\Symfony\Component\Console\Helper\HelperInterface;
-use RectorPrefix202608\Symfony\Component\Console\Helper\HelperSet;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputDefinition;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Application;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionInput;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionSuggestions;
+use RectorPrefix202611\Symfony\Component\Console\Completion\Suggestion;
+use RectorPrefix202611\Symfony\Component\Console\Helper\HelperInterface;
+use RectorPrefix202611\Symfony\Component\Console\Helper\HelperSet;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputDefinition;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
 /**
  * @author Nicolas Grekas <p@tchwork.com>
  */
@@ -113,7 +113,7 @@ final class LazyCommand extends Command
     }
     /**
      * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
-     * @param string|mixed[]|null $shortcut
+     * @param mixed[]|string|null $shortcut
      * @param mixed $default
      * @return static
      */

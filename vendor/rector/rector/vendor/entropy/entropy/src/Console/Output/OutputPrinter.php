@@ -1,24 +1,17 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\Output;
+namespace RectorPrefix202611\Entropy\Console\Output;
 
-use RectorPrefix202608\Entropy\Console\Enum\Color;
-use RectorPrefix202608\Entropy\Console\Terminal\Terminal;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorPrefix202611\Entropy\Console\Enum\Color;
+use RectorPrefix202611\Entropy\Validation\Assert;
 /**
  * @api used in many ways
  */
 final class OutputPrinter
 {
-    /**
-     * @readonly
-     */
-    private OutputColorizer $outputColorizer;
-    /**
-     * @readonly
-     */
     private bool $isSilent;
+    private OutputColorizer $outputColorizer;
     public function __construct(OutputColorizer $outputColorizer)
     {
         $this->outputColorizer = $outputColorizer;
@@ -76,7 +69,7 @@ final class OutputPrinter
     {
         Assert::allString($items);
         foreach ($items as $item) {
-            $this->writeln(sprintf('%s %s', $bulletChar, $item));
+            $this->writeln(sprintf(' %s %s', $bulletChar, $item));
         }
     }
     public function title(string $text): void
@@ -94,15 +87,18 @@ final class OutputPrinter
     }
     public function success(string $text): void
     {
-        $this->block('[OK] ' . $text, Color::GREEN);
+        $this->newline();
+        $this->writeln($this->outputColorizer->color(' [OK] ' . $text, Color::GREEN));
     }
     public function warning(string $text): void
     {
-        $this->block('[WARNING] ' . $text, Color::YELLOW);
+        $this->newline();
+        $this->writeln($this->outputColorizer->color(' [WARNING] ' . $text, Color::YELLOW));
     }
     public function error(string $text): void
     {
-        $this->block('[ERROR] ' . $text, Color::RED);
+        $this->newline();
+        $this->writeln($this->outputColorizer->color(' [ERROR] ' . $text, Color::RED));
     }
     /**
      * Ask the user a question and return the trimmed answer, or the default when nothing is entered.
@@ -120,23 +116,5 @@ final class OutputPrinter
         }
         $answer = trim($answer);
         return $answer === '' ? $default : $answer;
-    }
-    /**
-     * Print a colored block padded by a blank colored line above and below the message,
-     * the same way SymfonyStyle renders success/warning/error blocks.
-     *
-     * @param Color::* $color
-     */
-    private function block(string $text, string $color): void
-    {
-        // reserve 2 chars for the single space padding the background() adds on each side
-        $contentWidth = Terminal::getWidth() - 2;
-        $emptyLine = str_repeat(' ', $contentWidth);
-        $paddedText = Terminal::padVisibleRight($text, $contentWidth);
-        $this->newline();
-        $this->writeln($this->outputColorizer->background($emptyLine, $color));
-        $this->writeln($this->outputColorizer->background($paddedText, $color));
-        $this->writeln($this->outputColorizer->background($emptyLine, $color));
-        $this->newline();
     }
 }

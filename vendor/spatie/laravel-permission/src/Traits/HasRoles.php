@@ -126,13 +126,7 @@ trait HasRoles
     public function teams(): BelongsToMany
     {
         if (! Config::teamsEnabled()) {
-            return $this->morphToMany(
-                Config::permissionModel(),
-                'model',
-                Config::modelHasRolesTable(),
-                Config::morphKey(),
-                Config::teamForeignKey()
-            )->whereRaw('1 = 0');
+            return $this->permissions()->whereRaw('1 = 0');
         }
 
         return $this->morphToMany(
@@ -377,7 +371,8 @@ trait HasRoles
         }
 
         if ($roles instanceof Role) {
-            return $this->roles->contains($roles->getKeyName(), $roles->getKey());
+            return ($guard ? $this->roles->where('guard_name', $guard) : $this->roles)
+                ->contains($roles->getKeyName(), $roles->getKey());
         }
 
         if (is_array($roles)) {
@@ -429,7 +424,7 @@ trait HasRoles
         }
 
         if ($roles instanceof Role) {
-            return $this->roles->contains($roles->getKeyName(), $roles->getKey());
+            return $this->hasRole($roles, $guard);
         }
 
         $roles = collect()->make($roles)->map(fn ($role) => $role instanceof Role ? $role->name : enum_value($role));

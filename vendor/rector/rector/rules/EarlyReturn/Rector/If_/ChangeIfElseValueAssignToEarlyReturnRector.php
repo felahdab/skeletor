@@ -14,8 +14,8 @@ use Rector\NodeManipulator\IfManipulator;
 use Rector\NodeManipulator\StmtsManipulator;
 use Rector\PhpParser\Enum\NodeGroup;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\EarlyReturn\Rector\If_\ChangeIfElseValueAssignToEarlyReturnRector\ChangeIfElseValueAssignToEarlyReturnRectorTest
  */
@@ -99,9 +99,9 @@ CODE_SAMPLE
             $lastIfStmtKey = array_key_last($if->stmts);
             /** @var Assign $assign */
             $assign = $this->stmtsManipulator->getUnwrappedLastStmt($if->stmts);
-            $returnLastIf = new Return_($assign->expr);
-            $this->mirrorComments($returnLastIf, $assign);
-            $if->stmts[$lastIfStmtKey] = $returnLastIf;
+            $return = new Return_($assign->expr);
+            $this->mirrorComments($return, $assign);
+            $if->stmts[$lastIfStmtKey] = $return;
             /** @var Else_ $else */
             $else = $if->else;
             /** @var array<int, Stmt> $elseStmts */

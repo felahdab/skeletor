@@ -1,7 +1,7 @@
 .fi-input-wrp {
     @apply flex rounded-lg bg-white shadow-sm ring-1 ring-gray-950/10 transition duration-75 dark:bg-white/5 dark:ring-white/20;
 
-    &:not(.fi-disabled):not(:has(.fi-ac-action:focus)) {
+    &:not(.fi-disabled):not(:has(.fi-input-wrp-actions :focus)) {
         @apply focus-within:ring-primary-600 dark:focus-within:ring-primary-500 focus-within:ring-2;
 
         &.fi-invalid {
@@ -42,7 +42,7 @@
     }
 
     & .fi-input-wrp-content-ctn,
-    &:not(:has(.fi-input-wrp-content-ctn)) > * {
+    & > :not(.fi-input-wrp-prefix, .fi-input-wrp-suffix) {
         @apply min-w-0 flex-1;
 
         &.fi-input-wrp-content-ctn-ps {
@@ -68,6 +68,45 @@
 
     & .fi-input-wrp-actions {
         @apply flex items-center gap-3;
+
+        & .fi-btn.fi-size-sm {
+            @apply px-2 py-1;
+        }
+
+        & .fi-icon-btn.fi-size-sm {
+            @apply size-7;
+
+            &:has(.fi-icon.fi-size-sm) {
+                @apply -m-1.5;
+            }
+
+            &:has(.fi-icon.fi-size-md) {
+                @apply -m-1;
+            }
+
+            &:has(.fi-icon.fi-size-lg) {
+                @apply -m-0.5;
+            }
+        }
+    }
+
+    &:not(.fi-loading) > .fi-input-wrp-prefix > .fi-loading-indicator {
+        @apply hidden!;
+    }
+
+    &.fi-loading {
+        & > .fi-input-wrp-prefix {
+            @apply flex;
+        }
+
+        & > .fi-input-wrp-prefix > .fi-icon:not(.fi-loading-indicator),
+        & > .fi-input-wrp-suffix > .fi-icon {
+            @apply hidden!;
+        }
+
+        & > .fi-input-wrp-content-ctn.fi-input-wrp-content-ctn-ps {
+            @apply ps-0;
+        }
     }
 
     & .fi-input-wrp-label {

@@ -8,13 +8,13 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Command;
+namespace RectorPrefix202611\Symfony\Component\Console\Command;
 
-use RectorPrefix202608\Symfony\Component\Console\Exception\LogicException;
-use RectorPrefix202608\Symfony\Component\Lock\LockFactory;
-use RectorPrefix202608\Symfony\Component\Lock\LockInterface;
-use RectorPrefix202608\Symfony\Component\Lock\Store\FlockStore;
-use RectorPrefix202608\Symfony\Component\Lock\Store\SemaphoreStore;
+use RectorPrefix202611\Symfony\Component\Console\Exception\LogicException;
+use RectorPrefix202611\Symfony\Component\Lock\LockFactory;
+use RectorPrefix202611\Symfony\Component\Lock\LockInterface;
+use RectorPrefix202611\Symfony\Component\Lock\Store\FlockStore;
+use RectorPrefix202611\Symfony\Component\Lock\Store\SemaphoreStore;
 /**
  * Basic lock feature for commands.
  *
@@ -39,11 +39,11 @@ trait LockableTrait
         } else {
             $store = new FlockStore();
         }
-        $this->lock = (new LockFactory($store))->createLock($name ?: $this->getName());
-        if (!$this->lock->acquire($blocking)) {
-            $this->lock = null;
+        $lock = (new LockFactory($store))->createLock($name ?: $this->getName());
+        if (!$lock->acquire($blocking)) {
             return \false;
         }
+        $this->lock = $lock;
         return \true;
     }
     /**
@@ -51,9 +51,9 @@ trait LockableTrait
      */
     private function release(): void
     {
-        if ($this->lock) {
-            $this->lock->release();
+        if ($lock = $this->lock) {
             $this->lock = null;
+            $lock->release();
         }
     }
 }

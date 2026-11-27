@@ -15,7 +15,7 @@ namespace OpenApi\Spec;
  * - `OA\Flow\ClientCredentials` - client credentials grant (tokenUrl required)
  * - `OA\Flow\AuthorizationCode` - authorization code grant (authorizationUrl + tokenUrl required)
  *
- *   #[OA\Security\Scheme\OAuth2(securityScheme: 'oauth2', flows: [
+ *   #[OA\Security\Scheme\OAuth2(component: 'oauth2', flows: [
  *       new OA\Flow\AuthorizationCode(
  *           authorizationUrl: 'https://example.com/oauth/authorize',
  *           tokenUrl: 'https://example.com/oauth/token',
@@ -39,19 +39,21 @@ namespace OpenApi\Spec;
  * @see [OAuth Flow Object](https://spec.openapis.org/oas/v3.1.1.html#oauth-flow-object)
  * @see [OAuth Flows Object](https://spec.openapis.org/oas/v3.1.1.html#oauth-flows-object)
  */
-#[\Attribute(\Attribute::IS_REPEATABLE)]
+#[\Attribute(\Attribute::TARGET_CLASS | \Attribute::IS_REPEATABLE)]
 class Flow extends AbstractAttribute
 {
     public ?string $flow = null;
 
     /**
-     * @param string|FlowType|null      $flow             The OAuth2 flow type (implicit, password, clientCredentials, authorizationCode)
-     * @param string|null               $authorizationUrl The authorization URL for this flow
-     * @param string|null               $tokenUrl         The token URL for this flow
-     * @param string|null               $refreshUrl       The URL for obtaining refresh tokens
-     * @param array<string,string>|null $scopes           The available scopes for the OAuth2 security scheme
-     * @param array<string,mixed>|null  $x                Vendor extensions (x-* properties)
-     * @param list<Attachable>|null     $attachables      Reusable custom attachable attributes
+     * @param string|FlowType|null      $flow                   The OAuth2 flow type (implicit, password, clientCredentials, authorizationCode, or deviceAuthorization from OpenAPI 3.2 on)
+     * @param string|null               $authorizationUrl       The authorization URL for this flow
+     * @param string|null               $tokenUrl               The token URL for this flow
+     * @param string|null               $refreshUrl             The URL for obtaining refresh tokens
+     * @param array<string,string>|null $scopes                 The available scopes for the OAuth2 security scheme
+     * @param array<string,mixed>|null  $x                      Vendor extensions (x-* properties)
+     * @param list<Attachable>|null     $attachables            Reusable custom attachable attributes
+     * @param Fan|null                  $fan                    Where this attribute goes when more than one attribute could hold it
+     * @param string|null               $deviceAuthorizationUrl The device authorization URL for this flow, from OpenAPI 3.2 on
      */
     public function __construct(
         string|FlowType|null $flow = null,
@@ -61,9 +63,12 @@ class Flow extends AbstractAttribute
         public ?array $scopes = null,
         ?array $x = null,
         ?array $attachables = null,
+        ?Fan $fan = null,
+        public ?string $deviceAuthorizationUrl = null,
     ) {
-        parent::__construct(x: $x, attachables: $attachables);
         $this->flow = $flow instanceof \BackedEnum ? $flow->value : $flow;
+
+        parent::__construct(x: $x, attachables: $attachables, fan: $fan);
     }
 
     public function merge(): array

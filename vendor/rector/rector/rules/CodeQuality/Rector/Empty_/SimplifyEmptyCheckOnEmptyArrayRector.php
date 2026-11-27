@@ -4,7 +4,6 @@ declare (strict_types=1);
 namespace Rector\CodeQuality\Rector\Empty_;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\BinaryOp\Identical;
 use PhpParser\Node\Expr\BinaryOp\NotIdentical;
@@ -14,9 +13,11 @@ use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Param;
 use PhpParser\Node\Stmt\Property;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\Php\PhpPropertyReflection;
 use PHPStan\Type\MixedType;
 use PHPStan\Type\Type;
 use Rector\NodeAnalyzer\ExprAnalyzer;
@@ -25,9 +26,10 @@ use Rector\PhpParser\AstResolver;
 use Rector\PHPStan\ScopeFetcher;
 use Rector\Rector\AbstractRector;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\TypeDeclaration\AlreadyAssignDetector\ConstructorAssignDetector;
 use Rector\TypeDeclaration\TypeInferer\PropertyTypeInferer\AllAssignNodePropertyTypeInferer;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\Empty_\SimplifyEmptyCheckOnEmptyArrayRector\SimplifyEmptyCheckOnEmptyArrayRectorTest
  */
@@ -53,13 +55,18 @@ final class SimplifyEmptyCheckOnEmptyArrayRector extends AbstractRector
      * @readonly
      */
     private ReservedKeywordAnalyzer $reservedKeywordAnalyzer;
-    public function __construct(ExprAnalyzer $exprAnalyzer, ReflectionResolver $reflectionResolver, AstResolver $astResolver, AllAssignNodePropertyTypeInferer $allAssignNodePropertyTypeInferer, ReservedKeywordAnalyzer $reservedKeywordAnalyzer)
+    /**
+     * @readonly
+     */
+    private ConstructorAssignDetector $constructorAssignDetector;
+    public function __construct(ExprAnalyzer $exprAnalyzer, ReflectionResolver $reflectionResolver, AstResolver $astResolver, AllAssignNodePropertyTypeInferer $allAssignNodePropertyTypeInferer, ReservedKeywordAnalyzer $reservedKeywordAnalyzer, ConstructorAssignDetector $constructorAssignDetector)
     {
         $this->exprAnalyzer = $exprAnalyzer;
         $this->reflectionResolver = $reflectionResolver;
         $this->astResolver = $astResolver;
         $this->allAssignNodePropertyTypeInferer = $allAssignNodePropertyTypeInferer;
         $this->reservedKeywordAnalyzer = $reservedKeywordAnalyzer;
+        $this->constructorAssignDetector = $constructorAssignDetector;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -89,35 +96,33 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?Node
     {
+        $empty = $node instanceof BooleanNot ? $node->expr : $node;
+        if (!$empty instanceof Empty_) {
+            return null;
+        }
+        $expr = $empty->expr;
+        if (!$expr instanceof Variable && !$expr instanceof PropertyFetch && !$expr instanceof StaticPropertyFetch) {
+            return null;
+        }
+        if ($expr instanceof Variable && is_string($expr->name) && $this->reservedKeywordAnalyzer->isNativeVariable($expr->name)) {
+            return null;
+        }
         $scope = ScopeFetcher::fetch($node);
-        if ($node instanceof BooleanNot) {
-            if ($node->expr instanceof Empty_ && $this->isAllowedExpr($node->expr->expr, $scope)) {
-                return new NotIdentical($node->expr->expr, new Array_());
-            }
+        if (!$this->isAllowedExpr($expr, $scope)) {
             return null;
         }
-        if (!$this->isAllowedExpr($node->expr, $scope)) {
-            return null;
-        }
-        return new Identical($node->expr, new Array_());
+        return $node instanceof BooleanNot ? new NotIdentical($expr, new Array_()) : new Identical($expr, new Array_());
     }
-    private function isAllowedVariable(Variable $variable): bool
-    {
-        if (is_string($variable->name) && $this->reservedKeywordAnalyzer->isNativeVariable($variable->name)) {
-            return \false;
-        }
-        return !$this->exprAnalyzer->isNonTypedFromParam($variable);
-    }
-    private function isAllowedExpr(Expr $expr, Scope $scope): bool
+    /**
+     * @param \PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticPropertyFetch|\PhpParser\Node\Expr\Variable $expr
+     */
+    private function isAllowedExpr($expr, Scope $scope): bool
     {
         if (!$scope->getType($expr)->isArray()->yes()) {
             return \false;
         }
         if ($expr instanceof Variable) {
-            return $this->isAllowedVariable($expr);
-        }
-        if (!$expr instanceof PropertyFetch && !$expr instanceof StaticPropertyFetch) {
-            return \false;
+            return !$this->exprAnalyzer->isNonTypedFromParam($expr);
         }
         if (!$expr->name instanceof Identifier) {
             return \false;
@@ -133,7 +138,11 @@ CODE_SAMPLE
         $phpPropertyReflection = $classReflection->getNativeProperty($propertyName);
         $nativeType = $phpPropertyReflection->getNativeType();
         if (!$nativeType instanceof MixedType) {
-            return $nativeType->isArray()->yes();
+            if (!$nativeType->isArray()->yes()) {
+                return \false;
+            }
+            // reading an uninitialized typed property throws, while empty() returns true
+            return $this->isInitializedProperty($phpPropertyReflection, $propertyName);
         }
         $property = $this->astResolver->resolvePropertyFromPropertyReflection($phpPropertyReflection);
         /**
@@ -150,5 +159,24 @@ CODE_SAMPLE
             return \false;
         }
         return $type->isArray()->yes();
+    }
+    private function isInitializedProperty(PhpPropertyReflection $phpPropertyReflection, string $propertyName): bool
+    {
+        $propertyNode = $this->astResolver->resolvePropertyFromPropertyReflection($phpPropertyReflection);
+        // promoted property is assigned on construct
+        if ($propertyNode instanceof Param) {
+            return \true;
+        }
+        if (!$propertyNode instanceof Property) {
+            return \false;
+        }
+        if ($propertyNode->props[0]->default !== null) {
+            return \true;
+        }
+        $classLike = $this->astResolver->resolveClassFromClassReflection($phpPropertyReflection->getDeclaringClass());
+        if ($classLike === null) {
+            return \false;
+        }
+        return $this->constructorAssignDetector->isPropertyAssigned($classLike, $propertyName);
     }
 }

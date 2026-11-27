@@ -18,16 +18,18 @@
 ])
 
 @php
+    use Filament\Actions\Action;
+    use Filament\Support\View\ComponentAttributeBag;
     use Filament\Support\View\Components\InputComponent\WrapperComponent\IconComponent;
 
     $prefixActions = array_filter(
         $prefixActions,
-        fn (\Filament\Actions\Action $prefixAction): bool => $prefixAction->isVisible(),
+        fn (Action $prefixAction): bool => $prefixAction->isVisible(),
     );
 
     $suffixActions = array_filter(
         $suffixActions,
-        fn (\Filament\Actions\Action $suffixAction): bool => $suffixAction->isVisible(),
+        fn (Action $suffixAction): bool => $suffixAction->isVisible(),
     );
 
     $hasAlpineDisabledClasses = filled($alpineDisabled);
@@ -47,29 +49,20 @@
         : null;
 
     $prefixIconHtml = ($prefixIcon || $prefixIconAlias)
-        ? \Filament\Support\generate_icon_html($prefixIcon, $prefixIconAlias, (new \Filament\Support\View\ComponentAttributeBag)
-            ->merge([
-                'wire:loading.remove.delay.' . $loadingDelay => $hasLoadingIndicator,
-                'wire:target' => $hasLoadingIndicator ? $loadingIndicatorTarget : false,
-            ], escape: false)
+        ? \Filament\Support\generate_icon_html($prefixIcon, $prefixIconAlias, (new ComponentAttributeBag)
             ->color(IconComponent::class, $prefixIconColor))
         : null;
 
     $suffixIconHtml = ($suffixIcon || $suffixIconAlias)
-        ? \Filament\Support\generate_icon_html($suffixIcon, $suffixIconAlias, (new \Filament\Support\View\ComponentAttributeBag)
-            ->merge([
-                'wire:loading.remove.delay.' . $loadingDelay => $hasLoadingIndicator,
-                'wire:target' => $hasLoadingIndicator ? $loadingIndicatorTarget : false,
-            ], escape: false)
+        ? \Filament\Support\generate_icon_html($suffixIcon, $suffixIconAlias, (new ComponentAttributeBag)
             ->color(IconComponent::class, $suffixIconColor))
         : null;
 
     $hasPrefix = count($prefixActions) || ($prefixIconHtml !== null) || filled($prefix);
     $hasSuffix = count($suffixActions) || ($suffixIconHtml !== null) || filled($suffix);
 
-    $hasFocusInputListener = $attributes->has('x-on:focus-input.stop');
-    $canClickPrefixAffix = $hasFocusInputListener && (($prefixIconHtml !== null) || filled($prefix));
-    $canClickSuffixAffix = $hasFocusInputListener && (($suffixIconHtml !== null) || filled($suffix));
+    $canClickPrefixAffix = ($prefixIconHtml !== null) || filled($prefix);
+    $canClickSuffixAffix = ($suffixIconHtml !== null) || filled($suffix);
 @endphp
 
 <div
@@ -82,22 +75,21 @@
     {{
         $attributes
             ->except(['wire:target', 'tabindex'])
+            ->merge([
+                'wire:loading.class.delay.' . $loadingDelay => $hasLoadingIndicator ? $attributes->prepends('fi-loading') : null,
+                'wire:target' => $hasLoadingIndicator ? $loadingIndicatorTarget : null,
+            ], escape: false)
             ->class([
                 'fi-input-wrp',
-                'fi-disabled' => (! $hasAlpineClasses) && $disabled,
-                'fi-invalid' => (! $hasAlpineClasses) && (! $valid),
+                'fi-disabled' => (! $hasAlpineDisabledClasses) && $disabled,
+                'fi-invalid' => (! $hasAlpineValidClasses) && (! $valid),
             ])
     }}
 >
     @if ($hasPrefix || $hasLoadingIndicator)
         <div
-            @if (! $hasPrefix)
-                wire:loading.delay.{{ $loadingDelay }}.flex
-                wire:target="{{ $loadingIndicatorTarget }}"
-                wire:key="{{ \Illuminate\Support\Str::random() }}" {{-- Makes sure the loading indicator gets hidden again. --}}
-            @endif
             @if ($canClickPrefixAffix)
-                x-on:click="$dispatch('focus-input')"
+                x-on:click="! $event.target.closest('.fi-input-wrp-actions') && $dispatch('focus-input')"
             @endif
             @class([
                 'fi-input-wrp-prefix',
@@ -107,10 +99,7 @@
             ])
         >
             @if (count($prefixActions))
-                <div
-                    @class(['fi-input-wrp-actions'])
-                    @if ($canClickPrefixAffix) x-on:click.stop @endif
-                >
+                <div @class(['fi-input-wrp-actions'])>
                     @foreach ($prefixActions as $prefixAction)
                         {{ $prefixAction }}
                     @endforeach
@@ -120,12 +109,7 @@
             {{ $prefixIconHtml }}
 
             @if ($hasLoadingIndicator)
-                {{
-                    \Filament\Support\generate_loading_indicator_html((new \Filament\Support\View\ComponentAttributeBag([
-                        'wire:loading.delay.' . $loadingDelay => $hasPrefix,
-                        'wire:target' => $hasPrefix ? $loadingIndicatorTarget : null,
-                    ]))->color(IconComponent::class, 'gray'))
-                }}
+                {{ \Filament\Support\generate_loading_indicator_html((new ComponentAttributeBag)->color(IconComponent::class, 'gray')) }}
             @endif
 
             @if (filled($prefix))
@@ -137,13 +121,6 @@
     @endif
 
     <div
-        @if ($hasLoadingIndicator && (! $hasPrefix))
-            @if ($inlinePrefix)
-                wire:loading.delay.{{ $loadingDelay }}.class.remove="ps-3"
-            @endif
-
-            wire:target="{{ $loadingIndicatorTarget }}"
-        @endif
         @class([
             'fi-input-wrp-content-ctn',
             'fi-input-wrp-content-ctn-ps' => $hasLoadingIndicator && (! $hasPrefix) && $inlinePrefix,
@@ -155,7 +132,7 @@
     @if ($hasSuffix)
         <div
             @if ($canClickSuffixAffix)
-                x-on:click="$dispatch('focus-input')"
+                x-on:click="! $event.target.closest('.fi-input-wrp-actions') && $dispatch('focus-input')"
             @endif
             @class([
                 'fi-input-wrp-suffix',
@@ -172,10 +149,7 @@
             {{ $suffixIconHtml }}
 
             @if (count($suffixActions))
-                <div
-                    @class(['fi-input-wrp-actions'])
-                    @if ($canClickSuffixAffix) x-on:click.stop @endif
-                >
+                <div @class(['fi-input-wrp-actions'])>
                     @foreach ($suffixActions as $suffixAction)
                         {{ $suffixAction }}
                     @endforeach

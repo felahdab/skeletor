@@ -1,19 +1,22 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\Mapper;
+namespace RectorPrefix202611\Entropy\Console\Mapper;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\Console\Contract\CommandInterface;
-use RectorPrefix202608\Entropy\Console\Exception\InvalidCommandException;
-use RectorPrefix202608\Entropy\Console\ValueObject\Argument;
-use RectorPrefix202608\Entropy\Console\ValueObject\ArgumentsAndOptions;
-use RectorPrefix202608\Entropy\Console\ValueObject\Option;
-use RectorPrefix202608\Entropy\Reflection\ParameterDescriptionResolver;
-use RectorPrefix202608\Entropy\Reflection\ParameterOptionMarkerResolver;
-use RectorPrefix202608\Entropy\Tests\Console\Mapper\CommandRunParametersMapperTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\Console\Contract\CommandInterface;
+use RectorPrefix202611\Entropy\Console\Exception\InvalidCommandException;
+use RectorPrefix202611\Entropy\Console\ValueObject\Argument;
+use RectorPrefix202611\Entropy\Console\ValueObject\ArgumentsAndOptions;
+use RectorPrefix202611\Entropy\Console\ValueObject\Option;
+use RectorPrefix202611\Entropy\Reflection\ParameterDescriptionResolver;
+use RectorPrefix202611\Entropy\Reflection\ParameterOptionMarkerResolver;
+use RectorPrefix202611\Entropy\Tests\Console\Mapper\CommandRunParametersMapperTest;
 use ReflectionMethod;
 use ReflectionNamedType;
+/**
+ * @see \Entropy\Tests\Console\Mapper\CommandRunParametersMapperTest
+ */
 final class CommandRunParametersMapper
 {
     public function map(CommandInterface $command): ArgumentsAndOptions
@@ -24,6 +27,7 @@ final class CommandRunParametersMapper
         }
         $paramDescriptions = ParameterDescriptionResolver::resolve($runReflectionMethod);
         $optionMarkers = ParameterOptionMarkerResolver::resolve($runReflectionMethod);
+        $shortNamesByParamName = array_flip(ParameterOptionMarkerResolver::resolveShortAliases($runReflectionMethod));
         $arguments = [];
         $options = [];
         foreach ($runReflectionMethod->getParameters() as $key => $reflectionParameter) {
@@ -33,15 +37,16 @@ final class CommandRunParametersMapper
             }
             $parameterName = $reflectionParameter->getName();
             $parameterType = $parameterType->getName();
+            $shortName = $shortNamesByParamName[$parameterName] ?? null;
             $description = $paramDescriptions[$parameterName] ?? null;
             // 1st param is argument by convention
             $acceptsMultipleValue = $parameterType === 'array';
             $defaultValue = null;
             if ($reflectionParameter->isDefaultValueAvailable()) {
                 $defaultValue = $reflectionParameter->getDefaultValue();
-                // not relevant default value
-                if ($defaultValue === []) {
-                    $defaultValue = null;
+                // array default is not a scalar option value, join it or drop when empty
+                if (is_array($defaultValue)) {
+                    $defaultValue = $defaultValue === [] ? null : implode(', ', $defaultValue);
                 }
             }
             // first param can be an arg by convention, only "string" and "array" are allowed types,
@@ -54,7 +59,7 @@ final class CommandRunParametersMapper
                 if ($acceptsMultipleValue && substr_compare($parameterName, 's', -strlen('s')) === 0) {
                     $parameterName = (string) substr($parameterName, 0, -1);
                 }
-                $options[] = new Option($parameterName, $parameterType, $description, $acceptsMultipleValue, $defaultValue);
+                $options[] = new Option($parameterName, $parameterType, $description, $acceptsMultipleValue, $defaultValue, $shortName);
             }
         }
         return new ArgumentsAndOptions($arguments, $options);

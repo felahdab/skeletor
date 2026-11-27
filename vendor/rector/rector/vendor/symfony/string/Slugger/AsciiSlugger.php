@@ -8,12 +8,12 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\String\Slugger;
+namespace RectorPrefix202611\Symfony\Component\String\Slugger;
 
-use RectorPrefix202608\Symfony\Component\Emoji\EmojiTransliterator;
-use RectorPrefix202608\Symfony\Component\String\AbstractUnicodeString;
-use RectorPrefix202608\Symfony\Component\String\UnicodeString;
-use RectorPrefix202608\Symfony\Contracts\Translation\LocaleAwareInterface;
+use RectorPrefix202611\Symfony\Component\Emoji\EmojiTransliterator;
+use RectorPrefix202611\Symfony\Component\String\AbstractUnicodeString;
+use RectorPrefix202611\Symfony\Component\String\UnicodeString;
+use RectorPrefix202611\Symfony\Contracts\Translation\LocaleAwareInterface;
 if (!interface_exists(LocaleAwareInterface::class)) {
     throw new \LogicException('You cannot use the "Symfony\Component\String\Slugger\AsciiSlugger" as the "symfony/translation-contracts" package is not installed. Try running "composer require symfony/translation-contracts".');
 }
@@ -25,7 +25,7 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     private ?string $defaultLocale = null;
     private const LOCALE_TO_TRANSLITERATOR_ID = ['am' => 'Amharic-Latin', 'ar' => 'Arabic-Latin', 'az' => 'Azerbaijani-Latin', 'be' => 'Belarusian-Latin', 'bg' => 'Bulgarian-Latin', 'bn' => 'Bengali-Latin', 'de' => 'de-ASCII', 'el' => 'Greek-Latin', 'fa' => 'Persian-Latin', 'he' => 'Hebrew-Latin', 'hy' => 'Armenian-Latin', 'ka' => 'Georgian-Latin', 'kk' => 'Kazakh-Latin', 'ky' => 'Kirghiz-Latin', 'ko' => 'Korean-Latin', 'mk' => 'Macedonian-Latin', 'mn' => 'Mongolian-Latin', 'or' => 'Oriya-Latin', 'ps' => 'Pashto-Latin', 'ru' => 'Russian-Latin', 'sr' => 'Serbian-Latin', 'sr_Cyrl' => 'Serbian-Latin', 'th' => 'Thai-Latin', 'tk' => 'Turkmen-Latin', 'uk' => 'Ukrainian-Latin', 'uz' => 'Uzbek-Latin', 'zh' => 'Han-Latin'];
     /**
-     * @var \Closure|mixed[]
+     * @var mixed[]|\Closure
      */
     private $symbolsMap = ['en' => ['@' => 'at', '&' => 'and']];
     /**
@@ -35,7 +35,7 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     /**
      * Cache of transliterators per locale.
      *
-     * @var \Transliterator[]
+     * @var (\Transliterator|null)[]
      */
     private array $transliterators = [];
     /**
@@ -73,7 +73,7 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     {
         $locale ??= $this->defaultLocale;
         $transliterator = [];
-        if ($locale && ('de' === $locale || strncmp($locale, 'de_', strlen('de_')) === 0)) {
+        if ($locale && ('de' === $locale || strncmp($locale, 'de_', strlen('de_')) === 0 || strncmp($locale, 'de-', strlen('de-')) === 0)) {
             // Use the shortcut for German in UnicodeString::ascii() if possible (faster and no requirement on intl)
             $transliterator = ['de-ASCII'];
         } elseif (\function_exists('transliterator_transliterate') && $locale) {
@@ -109,6 +109,7 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
     }
     private function createTransliterator(string $locale): ?\Transliterator
     {
+        $locale = str_replace('-', '_', $locale);
         if (\array_key_exists($locale, $this->transliterators)) {
             return $this->transliterators[$locale];
         }
@@ -122,9 +123,9 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
         }
         // Try to use the parent locale (ie. try "de" for "de_AT") and cache both locales
         if ($id = self::LOCALE_TO_TRANSLITERATOR_ID[$parent] ?? null) {
-            $transliterator = \Transliterator::create($id . '/BGN') ?? \Transliterator::create($id);
+            return $this->transliterators[$locale] = $this->transliterators[$parent] = \Transliterator::create($id . '/BGN') ?? \Transliterator::create($id);
         }
-        return $this->transliterators[$locale] = $this->transliterators[$parent] = $transliterator ?? null;
+        return $this->transliterators[$locale] = null;
     }
     private function createEmojiTransliterator(?string $locale): ?EmojiTransliterator
     {
@@ -133,6 +134,7 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
         } elseif (!$this->emoji) {
             return null;
         }
+        $locale = null !== $locale ? str_replace('-', '_', $locale) : null;
         while (null !== $locale) {
             try {
                 return EmojiTransliterator::create("emoji-{$locale}");
@@ -147,10 +149,10 @@ class AsciiSlugger implements SluggerInterface, LocaleAwareInterface
         if (!$locale) {
             return null;
         }
-        if (\false === $str = strrchr($locale, '_')) {
+        if (\false === $i = strrpos(str_replace('-', '_', $locale), '_')) {
             // no parent locale
             return null;
         }
-        return (string) substr($locale, 0, -\strlen($str));
+        return (string) substr($locale, 0, $i);
     }
 }

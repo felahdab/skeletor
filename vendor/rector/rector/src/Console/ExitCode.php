@@ -3,20 +3,16 @@
 declare (strict_types=1);
 namespace Rector\Console;
 
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-/**
- * @api
- */
 final class ExitCode
 {
     /**
      * @var int
      */
-    public const SUCCESS = Command::SUCCESS;
+    public const SUCCESS = 0;
     /**
      * @var int
      */
-    public const FAILURE = Command::FAILURE;
+    public const FAILURE = 1;
     /**
      * @var int
      */

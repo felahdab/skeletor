@@ -1,19 +1,22 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\Mapper;
+namespace RectorPrefix202611\Entropy\Console\Mapper;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\Console\Contract\CommandInterface;
-use RectorPrefix202608\Entropy\Console\Exception\ConsoleInputMappingException;
-use RectorPrefix202608\Entropy\Console\ValueObject\CLIRequest;
-use RectorPrefix202608\Entropy\Reflection\ParameterOptionMarkerResolver;
-use RectorPrefix202608\Entropy\Tests\Console\Mapper\CLIRequestMapperTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\Console\Contract\CommandInterface;
+use RectorPrefix202611\Entropy\Console\Exception\ConsoleInputMappingException;
+use RectorPrefix202611\Entropy\Console\ValueObject\CLIRequest;
+use RectorPrefix202611\Entropy\Reflection\ParameterOptionMarkerResolver;
+use RectorPrefix202611\Entropy\Tests\Console\Mapper\CLIRequestMapperTest;
+use RectorPrefix202611\Entropy\Validation\Assert;
 use ReflectionMethod;
 use ReflectionNamedType;
 use ReflectionParameter;
 use ReflectionType;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+/**
+ * @see \Entropy\Tests\Console\Mapper\CLIRequestMapperTest
+ */
 final class CLIRequestMapper
 {
     /**
@@ -54,6 +57,14 @@ final class CLIRequestMapper
             if (array_key_exists($optionName, $options)) {
                 $value = $cliRequest->option($optionName);
                 $consumedOptionNames[$optionName] = \true;
+                // non-bool option used as a bare flag (no value) -> fall back to default or fail
+                if ($value === \true && !$isBool) {
+                    if ($reflectionParameter->isDefaultValueAvailable()) {
+                        $args[] = $reflectionParameter->getDefaultValue();
+                        continue;
+                    }
+                    throw new ConsoleInputMappingException(sprintf('Missing value for "%s" (use "--%s=<value>" to provide it)', $name, $optionName));
+                }
                 $args[] = $this->castValueByParameterType($value, $type);
                 continue;
             }
@@ -93,7 +104,8 @@ final class CLIRequestMapper
             }
             // 4) Single positional
             if (!$isBool && isset($positionals[$positionIndex])) {
-                $value = $positionals[$positionIndex++];
+                $value = $positionals[$positionIndex];
+                ++$positionIndex;
                 $args[] = $this->castValueByParameterType($value, $type);
                 continue;
             }
@@ -117,7 +129,7 @@ final class CLIRequestMapper
         // 2) Extra options (unknown to run() signature) - ignore global ones
         $unknownOptions = array_diff_key($options, $consumedOptionNames, self::IGNORED_OPTIONS);
         if ($unknownOptions !== []) {
-            throw new ConsoleInputMappingException(sprintf('Unknown option%s: %s', count($unknownOptions) > 1 ? 's' : '', implode(', ', array_map(static fn(string $name): string => '"--' . $name . '"', array_keys($unknownOptions)))));
+            throw new ConsoleInputMappingException(sprintf('Unknown option%s: %s', count($unknownOptions) > 1 ? 's' : '', implode(', ', array_map(static fn(string $name): string => '"' . (strncmp($name, '-', strlen('-')) === 0 ? $name : '--' . $name) . '"', array_keys($unknownOptions)))));
         }
         return $args;
     }
@@ -144,26 +156,29 @@ final class CLIRequestMapper
             return $value;
         }
         // fallback to default value if empty
-        if ($defaultValue !== 'unknown' && empty($value)) {
+        if ($defaultValue !== 'unknown' && in_array($value, [null, \false, '', '0', 0, 0.0, []], \true)) {
             return $defaultValue;
         }
         // special case, use single value if param type is scalar
         if (in_array($reflectionType->getName(), ['string', 'int', 'float', 'bool'], \true) && is_array($value)) {
             $value = array_shift($value);
         }
-        switch ($reflectionType->getName()) {
-            case 'bool':
-                return filter_var($value, \FILTER_VALIDATE_BOOLEAN);
-            case 'int':
-                return (int) $value;
-            case 'float':
-                return (float) $value;
-            case 'string':
-                return (string) $value;
-            case 'array':
-                return (array) $value;
-            default:
-                return $value;
+        $typeName = $reflectionType->getName();
+        if ($typeName === 'bool') {
+            return filter_var($value, \FILTER_VALIDATE_BOOLEAN);
         }
+        if ($typeName === 'int') {
+            return (int) $value;
+        }
+        if ($typeName === 'float') {
+            return (float) $value;
+        }
+        if ($typeName === 'string') {
+            return (string) $value;
+        }
+        if ($typeName === 'array') {
+            return (array) $value;
+        }
+        return $value;
     }
 }

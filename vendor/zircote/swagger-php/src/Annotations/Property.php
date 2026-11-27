@@ -10,6 +10,8 @@ use OpenApi\Undefined;
 
 /**
  * @Annotation
+ *
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\Property` instead
  */
 class Property extends Schema
 {
@@ -45,7 +47,7 @@ class Property extends Schema
         Items::class => 'items',
         Property::class => ['properties', 'property'],
         ExternalDocumentation::class => 'externalDocs',
-        Examples::class => ['examples', 'example'],
+        Examples::class => ['examples'],
         Xml::class => 'xml',
         AdditionalProperties::class => 'additionalProperties',
         Encoding::class => 'encoding',

@@ -40,12 +40,12 @@ use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\PHPStanStaticTypeMapper\Enum\TypeKind;
 use Rector\Rector\AbstractRector;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\StaticTypeMapper\StaticTypeMapper;
 use Rector\ValueObject\MethodName;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector\ClassPropertyAssignToConstructorPromotionRectorTest
  */
@@ -100,17 +100,14 @@ final class ClassPropertyAssignToConstructorPromotionRector extends AbstractRect
      */
     private BetterNodeFinder $betterNodeFinder;
     /**
-     * @api
      * @var string
      */
     public const INLINE_PUBLIC = 'inline_public';
     /**
-     * @api
      * @var string
      */
     public const RENAME_PROPERTY = 'rename_property';
     /**
-     * @api
      * @var string
      */
     public const ALLOW_MODEL_BASED_CLASSES = 'allow_model_based_classes';
@@ -230,6 +227,9 @@ CODE_SAMPLE
             if ($this->shouldSkipPropertyAssignedNull($node, $propertyName)) {
                 continue;
             }
+            if ($this->shouldSkipNarrowedPropertyAssignedElsewhere($node, $property, $param, $propertyName)) {
+                continue;
+            }
             if ($this->shouldSkipUntypedParentProperty($classReflection, $propertyName)) {
                 continue;
             }
@@ -276,7 +276,7 @@ CODE_SAMPLE
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::PROPERTY_PROMOTION;
+        return PhpVersion::PHP_80;
     }
     private function processUnionType(Property $property, Param $param): void
     {
@@ -439,6 +439,24 @@ CODE_SAMPLE
             return \true;
         }
         return $this->typeComparator->areTypesEqual($propertyType, $paramType);
+    }
+    /**
+     * Promotion puts the param type on the property. When it is narrower than the property type,
+     * any other write of the wider type would fail with a TypeError.
+     */
+    private function shouldSkipNarrowedPropertyAssignedElsewhere(Class_ $class, Property $property, Param $param, string $propertyName): bool
+    {
+        if (!$property->type instanceof Node || !$param->type instanceof Node) {
+            return \false;
+        }
+        $propertyType = $this->staticTypeMapper->mapPhpParserNodePHPStanType($property->type);
+        $paramType = $this->staticTypeMapper->mapPhpParserNodePHPStanType($param->type);
+        if ($this->typeComparator->areTypesEqual($propertyType, $paramType)) {
+            return \false;
+        }
+        $propertyAssigns = $this->betterNodeFinder->find($class, fn(Node $node): bool => $node instanceof Assign && $node->var instanceof PropertyFetch && $this->isName($node->var->var, 'this') && $this->isName($node->var->name, $propertyName));
+        // the constructor assign itself is one of them
+        return count($propertyAssigns) > 1;
     }
     private function shouldSkipPropertyAssignedNull(Class_ $class, string $propertyName): bool
     {

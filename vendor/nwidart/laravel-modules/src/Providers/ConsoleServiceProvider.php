@@ -8,11 +8,16 @@ use Nwidart\Modules\Commands;
 
 class ConsoleServiceProvider extends ServiceProvider
 {
+    #[\Override]
     public function register(): void
     {
         $this->commands(config('modules.commands', self::defaultCommands()->toArray()));
     }
 
+    /**
+     * @return array<int, string> The command class names.
+     */
+    #[\Override]
     public function provides(): array
     {
         return self::defaultCommands()->toArray();
@@ -20,6 +25,8 @@ class ConsoleServiceProvider extends ServiceProvider
 
     /**
      * Get the package default commands.
+     *
+     * @return Collection<int, string> The command class names.
      */
     public static function defaultCommands(): Collection
     {
@@ -32,15 +39,19 @@ class ConsoleServiceProvider extends ServiceProvider
             Commands\Actions\InstallCommand::class,
             Commands\Actions\ListCommand::class,
             Commands\Actions\ListCommands::class,
+            Commands\Actions\ListGeneratorsCommand::class,
             Commands\Actions\ModelPruneCommand::class,
             Commands\Actions\ModelShowCommand::class,
             Commands\Actions\ModuleDeleteCommand::class,
+            Commands\Actions\ModuleTestCommand::class,
+            Commands\Actions\SurfaceCommand::class,
             Commands\Actions\UnUseCommand::class,
             Commands\Actions\UpdateCommand::class,
             Commands\Actions\UseCommand::class,
 
             // Database Commands
             Commands\Database\MigrateCommand::class,
+            Commands\Database\MigrateFreshCommand::class,
             Commands\Database\MigrateRefreshCommand::class,
             Commands\Database\MigrateResetCommand::class,
             Commands\Database\MigrateRollbackCommand::class,
@@ -55,6 +66,7 @@ class ConsoleServiceProvider extends ServiceProvider
             Commands\Make\CommandMakeCommand::class,
             Commands\Make\ComponentClassMakeCommand::class,
             Commands\Make\ComponentViewMakeCommand::class,
+            Commands\Make\ConfigMakeCommand::class,
             Commands\Make\ControllerMakeCommand::class,
             Commands\Make\EventMakeCommand::class,
             Commands\Make\EventProviderMakeCommand::class,
@@ -62,10 +74,12 @@ class ConsoleServiceProvider extends ServiceProvider
             Commands\Make\ExceptionMakeCommand::class,
             Commands\Make\FactoryMakeCommand::class,
             Commands\Make\InterfaceMakeCommand::class,
+            Commands\Make\HealthIndicatorMakeCommand::class,
             Commands\Make\HelperMakeCommand::class,
             Commands\Make\InertiaComponentMakeCommand::class,
             Commands\Make\InertiaPageMakeCommand::class,
             Commands\Make\JobMakeCommand::class,
+            Commands\Make\JobMiddlewareMakeCommand::class,
             Commands\Make\ListenerMakeCommand::class,
             Commands\Make\MailMakeCommand::class,
             Commands\Make\MiddlewareMakeCommand::class,
@@ -101,8 +115,6 @@ class ConsoleServiceProvider extends ServiceProvider
             Commands\LaravelModulesV6Migrator::class,
             Commands\SetupCommand::class,
             Commands\UpdatePhpunitCoverage::class,
-
-            Commands\Database\MigrateFreshCommand::class,
         ]);
     }
 }

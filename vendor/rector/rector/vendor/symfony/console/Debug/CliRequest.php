@@ -8,11 +8,11 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Debug;
+namespace RectorPrefix202611\Symfony\Component\Console\Debug;
 
-use RectorPrefix202608\Symfony\Component\Console\Command\TraceableCommand;
-use RectorPrefix202608\Symfony\Component\HttpFoundation\Request;
-use RectorPrefix202608\Symfony\Component\HttpFoundation\Response;
+use RectorPrefix202611\Symfony\Component\Console\Command\TraceableCommand;
+use RectorPrefix202611\Symfony\Component\HttpFoundation\Request;
+use RectorPrefix202611\Symfony\Component\HttpFoundation\Response;
 /**
  * @internal
  */
@@ -45,18 +45,11 @@ final class CliRequest extends Request
     {
         return new class($this->command->exitCode) extends Response
         {
-            /**
-             * @readonly
-             */
-            private int $exitCode;
             public function __construct(int $exitCode)
             {
-                $this->exitCode = $exitCode;
                 parent::__construct();
-            }
-            public function getStatusCode(): int
-            {
-                return $this->exitCode;
+                // getStatusCode() is final and setStatusCode() rejects an exit code
+                $this->statusCode = $exitCode;
             }
         };
     }

@@ -5,15 +5,20 @@ namespace Rector\CodeQuality\Rector\Switch_;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\BinaryOp\Equal;
 use PhpParser\Node\Expr\BinaryOp\Identical;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Break_;
+use PhpParser\Node\Stmt\Class_;
+use PhpParser\Node\Stmt\Continue_;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\Switch_;
+use PhpParser\NodeVisitor;
 use Rector\Rector\AbstractRector;
 use Rector\Renaming\NodeManipulator\SwitchManipulator;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\Switch_\SingularSwitchToIfRector\SingularSwitchToIfRectorTest
  */
@@ -50,7 +55,7 @@ class SomeObject
     public function run($value)
     {
         $result = 1;
-        if ($value === 100) {
+        if ($value == 100) {
             $result = 1000;
         }
 
@@ -77,13 +82,54 @@ CODE_SAMPLE
             return null;
         }
         $onlyCase = $node->cases[0];
+        // nested break/continue would lose the switch to target and cause a fatal error
+        if ($this->hasNestedBreakOrContinue($onlyCase->stmts)) {
+            return null;
+        }
         // only default → basically unwrap
         if (!$onlyCase->cond instanceof Expr) {
             // remove default clause because it cause syntax error
             return array_filter($onlyCase->stmts, static fn(Stmt $stmt): bool => !$stmt instanceof Break_);
         }
-        $if = new If_(new Identical($node->cond, $onlyCase->cond));
+        $if = new If_($this->createComparison($node->cond, $onlyCase->cond));
         $if->stmts = $this->switchManipulator->removeBreakNodes($onlyCase->stmts);
         return $if;
+    }
+    /**
+     * switch compares loosely, so strict comparison is safe only for 2 integers
+     * @return \PhpParser\Node\Expr\BinaryOp\Equal|\PhpParser\Node\Expr\BinaryOp\Identical
+     */
+    private function createComparison(Expr $leftExpr, Expr $rightExpr)
+    {
+        $leftType = $this->getType($leftExpr);
+        $rightType = $this->getType($rightExpr);
+        if ($leftType->isInteger()->yes() && $rightType->isInteger()->yes()) {
+            return new Identical($leftExpr, $rightExpr);
+        }
+        return new Equal($leftExpr, $rightExpr);
+    }
+    /**
+     * @param Stmt[] $stmts
+     */
+    private function hasNestedBreakOrContinue(array $stmts): bool
+    {
+        $hasNested = \false;
+        foreach ($stmts as $stmt) {
+            // top level break is removed by SwitchManipulator
+            if ($stmt instanceof Break_) {
+                continue;
+            }
+            $this->traverseNodesWithCallable($stmt, static function (Node $subNode) use (&$hasNested): ?int {
+                if ($subNode instanceof Class_ || $subNode instanceof FunctionLike) {
+                    return NodeVisitor::DONT_TRAVERSE_CURRENT_AND_CHILDREN;
+                }
+                if ($subNode instanceof Break_ || $subNode instanceof Continue_) {
+                    $hasNested = \true;
+                    return NodeVisitor::STOP_TRAVERSAL;
+                }
+                return null;
+            });
+        }
+        return $hasNested;
     }
 }

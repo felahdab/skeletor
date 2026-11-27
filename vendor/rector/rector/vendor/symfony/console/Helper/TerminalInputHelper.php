@@ -8,7 +8,7 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
 /**
  * TerminalInputHelper stops Ctrl-C and similar signals from leaving the terminal in
@@ -91,7 +91,8 @@ final class TerminalInputHelper
         // and shell_exec() gives no way to detect that failure. Try the exact restore first so
         // any custom terminal settings survive, but always fall back to "stty sane" so the
         // terminal is left in a usable state even when the exact restore silently fails.
-        shell_exec('stty ' . $this->initialState . ' 2>/dev/null || stty sane');
+        $nullDevice = '\\' === \DIRECTORY_SEPARATOR ? 'NUL' : '/dev/null';
+        shell_exec('stty ' . $this->initialState . ' 2>' . $nullDevice . ' || stty sane');
         $this->signalToKill = 0;
         foreach ($this->signalHandlers as $signal => $originalHandler) {
             pcntl_signal($signal, $originalHandler);
@@ -101,7 +102,7 @@ final class TerminalInputHelper
     }
     private function createSignalHandlers(): void
     {
-        if (!\function_exists('pcntl_async_signals') || !\function_exists('pcntl_signal') && !\function_exists('RectorPrefix202608\pcntl_signal')) {
+        if (!\function_exists('pcntl_async_signals') || !\function_exists('pcntl_signal') && !\function_exists('RectorPrefix202611\pcntl_signal')) {
             return;
         }
         pcntl_async_signals(\true);

@@ -7,13 +7,15 @@
 namespace OpenApi;
 
 use OpenApi\Annotations as OA;
-use OpenApi\Utils\TypeMapper;
 
+/**
+ * @deprecated since 7.0, removed in 8.0
+ */
 interface TypeResolverInterface
 {
-    /** @deprecated Use TypeMapper::NATIVE_TYPE_MAP instead */
-    public const NATIVE_TYPE_MAP = TypeMapper::NATIVE_TYPE_MAP;
-
+    /**
+     * @param string|non-empty-array<string> $type
+     */
     public function mapNativeType(OA\Schema $schema, $type): bool;
 
     public function native2spec(string $type): string;

@@ -3,9 +3,9 @@
 declare (strict_types=1);
 namespace Rector\Symfony\ValueObjectFactory;
 
-use RectorPrefix202608\Nette\Utils\FileSystem;
-use RectorPrefix202608\Nette\Utils\Json;
-use RectorPrefix202608\Nette\Utils\Strings;
+use RectorPrefix202611\Nette\Utils\FileSystem;
+use RectorPrefix202611\Nette\Utils\Json;
+use RectorPrefix202611\Nette\Utils\Strings;
 use Rector\Symfony\Exception\XmlContainerNotExistsException;
 use Rector\Symfony\ValueObject\ServiceDefinition;
 use Rector\Symfony\ValueObject\ServiceMap\ServiceMap;
@@ -157,7 +157,7 @@ final class ServiceMapFactory
      * @param mixed[] $value
      * @param mixed[] $data
      * @return mixed[]
-     * @param string|int $key
+     * @param int|string $key
      */
     private function convertedNestedArrayOrXml(array $value, array $data, $key): array
     {

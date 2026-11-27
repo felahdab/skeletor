@@ -1,6 +1,6 @@
 <?php
 
-namespace RectorPrefix202608\Psr\Container;
+namespace RectorPrefix202611\Psr\Container;
 
 /**
  * No entry was found in the container.

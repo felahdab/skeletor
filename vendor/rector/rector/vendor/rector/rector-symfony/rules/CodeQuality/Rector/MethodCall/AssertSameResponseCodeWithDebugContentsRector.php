@@ -12,9 +12,9 @@ use PHPStan\Type\Constant\ConstantIntegerType;
 use PHPStan\Type\ObjectType;
 use Rector\PHPUnit\NodeAnalyzer\TestsNodeAnalyzer;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\Symfony\CodeQuality\Enum\ResponseClass;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Symfony\Tests\CodeQuality\Rector\MethodCall\AssertSameResponseCodeWithDebugContentsRector\AssertSameResponseCodeWithDebugContentsRectorTest
  */
@@ -109,15 +109,15 @@ CODE_SAMPLE
         if (!$expr instanceof MethodCall) {
             return null;
         }
+        // must be status method call
+        if (!$this->isName($expr->name, 'getStatusCode')) {
+            return null;
+        }
         $varType = $this->nodeTypeResolver->getType($expr->var);
         if (!$varType instanceof ObjectType) {
             return null;
         }
         if (!$varType->isInstanceof(ResponseClass::BASIC)->yes()) {
-            return null;
-        }
-        // must be status method call
-        if (!$this->isName($expr->name, 'getStatusCode')) {
             return null;
         }
         return $expr->var;

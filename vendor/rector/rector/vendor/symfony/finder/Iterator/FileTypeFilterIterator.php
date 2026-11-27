@@ -8,7 +8,7 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Finder\Iterator;
+namespace RectorPrefix202611\Symfony\Component\Finder\Iterator;
 
 /**
  * FileTypeFilterIterator only keeps files, directories, or both.
@@ -45,6 +45,6 @@ class FileTypeFilterIterator extends \FilterIterator
         } elseif (self::ONLY_FILES === (self::ONLY_FILES & $this->mode) && $fileinfo->isDir()) {
             return \false;
         }
-        return \true;
+        return !$fileinfo->isLink() || $fileinfo->isFile() || $fileinfo->isDir();
     }
 }

@@ -3,10 +3,10 @@
 declare (strict_types=1);
 namespace Rector\FileSystem;
 
-use RectorPrefix202608\Nette\Utils\Strings;
+use RectorPrefix202611\Nette\Utils\Strings;
 use Rector\Skipper\FileSystem\PathNormalizer;
-use RectorPrefix202608\Symfony\Component\Filesystem\Filesystem;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorPrefix202611\Symfony\Component\Filesystem\Filesystem;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @see \Rector\Tests\FileSystem\FilePathHelperTest
  */
@@ -33,6 +33,15 @@ final class FilePathHelper
     public function __construct(Filesystem $filesystem)
     {
         $this->filesystem = $filesystem;
+    }
+    // real path when it resolves, the original path otherwise (vfs, phar, not-yet-created)
+    public function resolveRealPath(string $filePath): string
+    {
+        $realPath = realpath($filePath);
+        if ($realPath === \false) {
+            return $filePath;
+        }
+        return $realPath;
     }
     public function relativePath(string $fileRealPath): string
     {

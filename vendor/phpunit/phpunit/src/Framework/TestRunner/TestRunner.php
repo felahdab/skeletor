@@ -14,17 +14,19 @@ use const PHP_EOL;
 use function array_diff_assoc;
 use function array_intersect;
 use function array_unique;
-use function assert;
 use function extension_loaded;
 use function realpath;
+use function rtrim;
 use function sprintf;
 use function str_starts_with;
 use function xdebug_is_debugger_active;
 use AssertionError;
-use PHPUnit\Event\Facade;
+use PHPUnit\Event\Emitter;
+use PHPUnit\Event\NoPreviousThrowableException;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\IncompleteTestError;
+use PHPUnit\Framework\ProcessIsolationException;
 use PHPUnit\Framework\SkippedTest;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Metadata\Api\CodeCoverage as CodeCoverageMetadataApi;
@@ -32,6 +34,8 @@ use PHPUnit\Metadata\Parser\Registry as MetadataRegistry;
 use PHPUnit\Runner\CodeCoverage;
 use PHPUnit\Runner\ErrorHandler;
 use PHPUnit\Runner\Exception;
+use PHPUnit\Runner\ShutdownHandler;
+use PHPUnit\Runner\TimeLimit\TimeLimitHandler;
 use PHPUnit\TextUI\Configuration\Configuration;
 use PHPUnit\TextUI\Configuration\Registry as ConfigurationRegistry;
 use PHPUnit\TextUI\Configuration\SourceFilter;
@@ -52,10 +56,39 @@ use Throwable;
 final class TestRunner
 {
     private readonly Configuration $configuration;
+    private readonly Emitter $emitter;
 
-    public function __construct()
+    public function __construct(Emitter $emitter)
     {
         $this->configuration = ConfigurationRegistry::get();
+        $this->emitter       = $emitter;
+    }
+
+    /**
+     * @throws \PHPUnit\Framework\Exception
+     * @throws \PHPUnit\Util\Exception
+     * @throws \SebastianBergmann\Template\InvalidArgumentException
+     * @throws Exception
+     * @throws InvalidArgumentException
+     * @throws NoPreviousThrowableException
+     * @throws ProcessIsolationException
+     * @throws UnintentionallyCoveredCodeException
+     */
+    public function run(TestCase $test): void
+    {
+        if (new ProcessIsolation($this->emitter)->shouldBeUsedFor($test)) {
+            new SeparateProcessTestRunner($this->emitter)->run($test);
+
+            return;
+        }
+
+        try {
+            ShutdownHandler::setMessage(sprintf('Fatal error: Premature end of PHP process when running %s.', $test->toString()));
+
+            $this->runInProcess($test);
+        } finally {
+            ShutdownHandler::resetMessage();
+        }
     }
 
     /**
@@ -63,7 +96,7 @@ final class TestRunner
      * @throws InvalidArgumentException
      * @throws UnintentionallyCoveredCodeException
      */
-    public function run(TestCase $test): void
+    private function runInProcess(TestCase $test): void
     {
         Assert::resetCount();
 
@@ -119,11 +152,13 @@ final class TestRunner
         }
 
         try {
+            TimeLimitHandler::armAlarm();
+
             if ($this->canTimeLimitBeEnforced() &&
                 $this->shouldTimeLimitBeEnforced($test)) {
                 $risky = $this->runTestWithTimeout($test);
             } else {
-                $test->runBare();
+                $test->runLifecycle();
             }
         } catch (AssertionFailedError $e) {
             $failure = true;
@@ -133,43 +168,34 @@ final class TestRunner
             } elseif ($e instanceof SkippedTest) {
                 $skipped = true;
             }
-        } catch (AssertionError $e) {
+        } catch (AssertionError) {
             $test->addToAssertionCount(1);
 
             $failure = true;
-            $trace   = $e->getTrace();
-
-            assert(isset($trace[0]));
-
-            $frame = $trace[0];
-
-            assert(isset($frame['file']));
-            assert(isset($frame['line']));
-
-            $e = new AssertionFailedError(
-                sprintf(
-                    '%s in %s:%s',
-                    $e->getMessage(),
-                    $frame['file'],
-                    $frame['line'],
-                ),
-            );
-        } catch (Throwable $e) {
+        } catch (Throwable) {
             $error = true;
+        } finally {
+            TimeLimitHandler::disarmAlarm();
+        }
+
+        // TestCase::runLifecycle() does not pass on an exception of a registered failure type
+        if ($test->status()->isFailure()) {
+            $failure = true;
         }
 
         $test->addToAssertionCount(Assert::getCount());
 
-        if ($this->configuration->reportUselessTests() &&
+        if (!$failure &&
+            $this->configuration->reportUselessTests() &&
             !$test->doesNotPerformAssertions() &&
             $test->numberOfAssertionsPerformed() === 0) {
             $risky = true;
         }
 
         if (!$error && !$failure && !$incomplete && !$skipped && !$risky &&
-            $this->configuration->requireCoverageMetadata() &&
+            $this->requiresCoverageMetadata($test) &&
             !$this->hasCoverageMetadata($test::class, $test->name())) {
-            Facade::emitter()->testConsideredRisky(
+            $this->emitter->testConsideredRisky(
                 $test->valueObjectForEvents(),
                 'This test does not define a code coverage target but is expected to do so',
             );
@@ -195,39 +221,36 @@ final class TestRunner
             } catch (UnintentionallyCoveredCodeException $cce) {
                 $coveredUnintentionally = true;
 
-                Facade::emitter()->testConsideredRisky(
+                $this->emitter->testConsideredRisky(
                     $test->valueObjectForEvents(),
                     'This test executed code that is not listed as code to be covered or used:' .
                     PHP_EOL .
                     $cce->getMessage(),
                 );
-            } catch (CodeCoverageException $cce) {
+            } catch (CodeCoverageException) {
                 $error = true;
-
-                $e = $e ?? $cce;
             }
 
             if ($append && !$error && !$failure && !$coveredUnintentionally &&
                 $this->configuration->requireCoverageContribution() &&
                 !CodeCoverage::instance()->lastTestContributedToCoverage()) {
-                Facade::emitter()->testConsideredRisky(
+                $this->emitter->testConsideredRisky(
                     $test->valueObjectForEvents(),
                     'This test does not contribute to code coverage',
                 );
-
-                $risky = true;
             }
         }
 
         ErrorHandler::instance()->disable();
 
         if (!$error &&
+            !$failure &&
             !$incomplete &&
             !$skipped &&
             $this->configuration->reportUselessTests() &&
             !$test->doesNotPerformAssertions() &&
             $test->numberOfAssertionsPerformed() === 0) {
-            Facade::emitter()->testConsideredRisky(
+            $this->emitter->testConsideredRisky(
                 $test->valueObjectForEvents(),
                 'This test did not perform any assertions',
             );
@@ -235,7 +258,7 @@ final class TestRunner
 
         if ($test->doesNotPerformAssertions() &&
             $test->numberOfAssertionsPerformed() > 0) {
-            Facade::emitter()->testConsideredRisky(
+            $this->emitter->testConsideredRisky(
                 $test->valueObjectForEvents(),
                 sprintf(
                     'This test is not expected to perform assertions but performed %d assertion%s',
@@ -246,25 +269,44 @@ final class TestRunner
         }
 
         if ($test->hasUnexpectedOutput()) {
-            Facade::emitter()->testPrintedUnexpectedOutput($test->output());
+            $this->emitter->testPrintedUnexpectedOutput($test->output());
         }
 
         if ($this->configuration->disallowTestOutput() && $test->hasUnexpectedOutput()) {
-            Facade::emitter()->testConsideredRisky(
+            $this->emitter->testConsideredRisky(
                 $test->valueObjectForEvents(),
                 sprintf(
                     'Test code or tested code printed unexpected output: %s',
-                    $test->output(),
+                    rtrim($test->output(), "\r\n"),
                 ),
             );
         }
 
         if ($test->wasPrepared()) {
-            Facade::emitter()->testFinished(
+            $this->emitter->testFinished(
                 $test->valueObjectForEvents(),
                 $test->numberOfAssertionsPerformed(),
             );
         }
+    }
+
+    private function requiresCoverageMetadata(TestCase $test): bool
+    {
+        $size = $test->size();
+
+        if ($size->isSmall()) {
+            return $this->configuration->requireCoverageMetadataOnSmallTests();
+        }
+
+        if ($size->isMedium()) {
+            return $this->configuration->requireCoverageMetadataOnMediumTests();
+        }
+
+        if ($size->isLarge()) {
+            return $this->configuration->requireCoverageMetadataOnLargeTests();
+        }
+
+        return $this->configuration->requireCoverageMetadata();
     }
 
     /**
@@ -273,41 +315,11 @@ final class TestRunner
      */
     private function hasCoverageMetadata(string $className, string $methodName): bool
     {
-        foreach (MetadataRegistry::parser()->forClassAndMethod($className, $methodName) as $metadata) {
-            if ($metadata->isCoversNamespace()) {
-                return true;
-            }
-
-            if ($metadata->isCoversTrait()) {
-                return true;
-            }
-
-            if ($metadata->isCoversClass()) {
-                return true;
-            }
-
-            if ($metadata->isCoversClassesThatExtendClass()) {
-                return true;
-            }
-
-            if ($metadata->isCoversClassesThatImplementInterface()) {
-                return true;
-            }
-
-            if ($metadata->isCoversMethod()) {
-                return true;
-            }
-
-            if ($metadata->isCoversFunction()) {
-                return true;
-            }
-
-            if ($metadata->isCoversNothing()) {
-                return true;
-            }
+        if (MetadataRegistry::parser()->forClassAndMethod($className, $methodName)->isCoversNothing()->isNotEmpty()) {
+            return true;
         }
 
-        return false;
+        return (new CodeCoverageMetadataApi)->coversTargets($className, $methodName)->isNotEmpty();
     }
 
     private function canTimeLimitBeEnforced(): bool
@@ -353,9 +365,9 @@ final class TestRunner
         }
 
         try {
-            (new Invoker)->invoke($test->runBare(...), [], $_timeout);
+            (new Invoker)->invoke($test->runLifecycle(...), [], $_timeout);
         } catch (TimeoutException) {
-            Facade::emitter()->testConsideredRisky(
+            $this->emitter->testConsideredRisky(
                 $test->valueObjectForEvents(),
                 sprintf(
                     'This test was aborted after %d second%s',
@@ -382,7 +394,7 @@ final class TestRunner
     private function performSanityChecks(TestCase $test, TargetCollection $coversTargets, TargetCollection $usesTargets, bool $coversNothingContradiction): void
     {
         if ($coversNothingContradiction) {
-            Facade::emitter()->testTriggeredPhpunitWarning(
+            $this->emitter->testTriggeredPhpunitWarning(
                 $test->valueObjectForEvents(),
                 '#[Covers*] and #[Uses*] attributes do not have an effect when the #[CoversNothing] attribute is used',
             );
@@ -404,7 +416,7 @@ final class TestRunner
         $coversAndUses    = array_intersect($coversAsString, $usesAsString);
 
         foreach ($coversDuplicates as $target) {
-            Facade::emitter()->testTriggeredPhpunitWarning(
+            $this->emitter->testTriggeredPhpunitWarning(
                 $test->valueObjectForEvents(),
                 sprintf(
                     '%s is targeted multiple times by the same "Covers" attribute',
@@ -414,7 +426,7 @@ final class TestRunner
         }
 
         foreach ($usesDuplicates as $target) {
-            Facade::emitter()->testTriggeredPhpunitWarning(
+            $this->emitter->testTriggeredPhpunitWarning(
                 $test->valueObjectForEvents(),
                 sprintf(
                     '%s is targeted multiple times by the same "Uses" attribute',
@@ -424,7 +436,7 @@ final class TestRunner
         }
 
         foreach ($coversAndUses as $target) {
-            Facade::emitter()->testTriggeredPhpunitWarning(
+            $this->emitter->testTriggeredPhpunitWarning(
                 $test->valueObjectForEvents(),
                 sprintf(
                     '%s is targeted by both "Covers" and "Uses" attributes',
@@ -457,7 +469,7 @@ final class TestRunner
         }
 
         foreach (array_unique($warnings) as $warning) {
-            Facade::emitter()->testTriggeredPhpunitWarning(
+            $this->emitter->testTriggeredPhpunitWarning(
                 $test->valueObjectForEvents(),
                 $warning,
             );

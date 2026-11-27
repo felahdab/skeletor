@@ -5,11 +5,11 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use function array_filter, array_merge, array_values, count, func_get_args, func_num_args, glob, implode, is_array, is_dir, iterator_to_array, preg_match, preg_quote, preg_replace, preg_split, rtrim, spl_object_id, sprintf, str_starts_with, strnatcmp, strpbrk, strrpos, strtolower, strtr, substr, trigger_error, usort;
-use const DIRECTORY_SEPARATOR, E_USER_DEPRECATED, GLOB_NOESCAPE, GLOB_NOSORT, GLOB_ONLYDIR;
+use RectorPrefix202611\Nette;
+use function count, func_get_args, func_num_args, is_array, sprintf;
+use const DIRECTORY_SEPARATOR, GLOB_NOESCAPE, GLOB_NOSORT, GLOB_ONLYDIR;
 /**
  * Searches for files and directories in directory trees.
  *
@@ -38,7 +38,8 @@ class Finder implements \IteratorAggregate
     private int $maxDepth = -1;
     private bool $ignoreUnreadableDirs = \true;
     /**
-     * Begins search for files and directories matching mask. The ** wildcard searches recursively; a trailing slash limits the mask to directories.
+     * Begins search for files and directories matching mask. The ** wildcard searches recursively;
+     * a trailing slash limits the mask to directories.
      * @param  string|list<string>  $masks
      * @return static
      */
@@ -90,8 +91,10 @@ class Finder implements \IteratorAggregate
     {
         return $this->addMask((array) $masks, 'dir');
     }
-    /** @param  list<string>  $masks
-     * @return static */
+    /**
+     * @param list<string> $masks
+     * @return static
+     */
     private function addMask(array $masks, string $mode)
     {
         foreach ($masks as $mask) {
@@ -215,7 +218,7 @@ class Finder implements \IteratorAggregate
             $orig = $mask;
             $mask = FileSystem::unixSlashes($mask);
             if (FileSystem::isAbsolute($mask) || $mask === '..' || strncmp($mask, '../', strlen('../')) === 0) {
-                trigger_error("Absolute or ../ mask '{$orig}' in exclude() is deprecated and will change meaning, use a mask relative to the searched directory.", E_USER_DEPRECATED);
+                trigger_error("Absolute or ../ mask '{$orig}' in exclude() is deprecated and will change meaning, use a mask relative to the searched directory.", \E_USER_DEPRECATED);
             }
             if (!preg_match('~^/?(\*\*/)?(.+?)(/\*\*|/\*|/|)$~D', $mask, $m)) {
                 throw new Nette\InvalidArgumentException("Invalid mask '{$orig}'");
@@ -281,7 +284,7 @@ class Finder implements \IteratorAggregate
     /**
      * Restricts the search by modified time. $operator accepts "[operator] [date]" example: >1978-01-23
      * @param  '>'|'>='|'<'|'<='|'='|'=='|'==='|'!='|'!=='|'<>'  $operator  or predicate string
-     * @param string|int|\DateTimeInterface|null $date
+     * @param \DateTimeInterface|int|string|null $date
      * @return static
      */
     public function date(string $operator, $date = null)

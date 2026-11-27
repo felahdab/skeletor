@@ -55,11 +55,11 @@ class Toggle extends Field implements HasEmbeddedView
                 'autofocus' => $this->isAutofocused(),
                 'disabled' => $this->isDisabled(),
                 'id' => $this->getId(),
-                'wire:loading.attr' => 'disabled',
                 'wire:target' => $statePath,
             ], escape: false)
             ->merge($this->getExtraAttributes(), escape: false)
             ->merge($this->getExtraAlpineAttributes(), escape: false)
+            ->merge($this->getAccessibilityAttributes(), escape: false)
             ->class(['fi-fo-toggle']);
 
         $onClasses = Js::from(Arr::toCssClasses([
@@ -124,7 +124,7 @@ class Toggle extends Field implements HasEmbeddedView
 
         return $this->wrapEmbeddedHtml(
             $toggleHtml,
-            inlineLabelVerticalAlignment: VerticalAlignment::Center,
+            extraWrapperAttributes: ['class' => 'fi-fo-toggle-wrp'],
         );
     }
 

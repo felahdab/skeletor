@@ -15,8 +15,8 @@ use Rector\DeadCode\NodeManipulator\LivingCodeManipulator;
 use Rector\NodeAnalyzer\PropertyFetchAnalyzer;
 use Rector\Rector\AbstractRector;
 use Rector\Reflection\ReflectionResolver;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\DeadCode\Rector\Expression\RemoveDeadStmtRector\RemoveDeadStmtRectorTest
  */
@@ -84,11 +84,10 @@ CODE_SAMPLE
         }
         $newNode = clone $node;
         $newNode->expr = array_shift($livingCode);
-        $newNodes = [];
+        $newNodes = [$newNode];
         foreach ($livingCode as $singleLivingCode) {
             $newNodes[] = new Expression($singleLivingCode);
         }
-        $newNodes[] = $newNode;
         return $newNodes;
     }
     private function hasGetMagic(Expression $expression): bool

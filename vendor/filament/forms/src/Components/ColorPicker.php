@@ -14,6 +14,7 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
 {
     use Concerns\HasAffixes;
     use Concerns\HasExtraInputAttributes;
+    use Concerns\HasLoadingPlaceholder;
     use Concerns\HasPlaceholder;
     use HasExtraAlpineAttributes;
 
@@ -66,7 +67,6 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
         $extraAttributeBag = $this->getExtraAttributeBag();
         $id = $this->getId();
         $isAutofocused = $this->isAutofocused();
-        $isConcealed = $this->isConcealed();
         $isDisabled = $this->isDisabled();
         $isLive = $this->isLive();
         $isLiveOnBlur = $this->isLiveOnBlur();
@@ -108,15 +108,17 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
         } . '-color-picker';
 
         $inputAttributes = $this->getExtraInputAttributeBag()
+            ->merge($this->getAccessibilityAttributes(), escape: false)
             ->merge([
-                // `aria-expanded` / `aria-haspopup` are not supported on a plain textbox, so only
-                // `aria-controls` (a global ARIA attribute) associates the input with its panel.
                 'aria-controls' => "{$id}-panel",
+                'aria-expanded' => 'false',
+                'aria-haspopup' => 'dialog',
                 'autocomplete' => 'off',
                 'disabled' => $isDisabled,
                 'id' => $id,
                 'placeholder' => filled($placeholder) ? e($placeholder) : null,
-                'required' => $this->isRequired() && (! $isConcealed),
+                'required' => $this->isRequired(),
+                'role' => 'combobox',
                 'type' => 'text',
                 'x-model' . ($isLiveDebounced ? '.debounce.' . $liveDebounce : null) => 'state',
                 'x-on:blur' => $isLiveOnBlur ? 'isOpen() ? null : commitState()' : null,
@@ -138,6 +140,10 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
         ob_start(); ?>
 
         <div
+            x-bind:inert="isLoading"
+            x-bind:aria-hidden="isLoading"
+            inert
+            aria-hidden="true"
             x-load
             x-load-src="<?= e($alpineComponentSrc) ?>"
             x-data="colorPickerFormComponent({
@@ -149,9 +155,11 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
                         liveDebounce: <?= Js::from($liveDebounce) ?>,
                         state: $wire.$entangle('<?= e($statePath) ?>'),
                     })"
+            x-on:dropdown-escape="if (isOpen()) { closePanelAndRestoreFocus(); $event.preventDefault() }"
             x-on:keydown.esc="isOpen() && $event.stopPropagation()"
             x-on:focusout="if (isOpen() && ! $el.contains($event.relatedTarget)) $refs.panel.close()"
-            <?= $this->getExtraAlpineAttributeBag()->class(['fi-input-wrp-content'])->toHtml() ?>
+            wire:key="<?= e($livewireKey) ?>.<?= substr(md5(serialize([$isDisabled])), 0, 64) ?>"
+            <?= $this->getExtraAlpineAttributeBag()->class(['fi-input-wrp-content', 'fi-async-component-content'])->toHtml() ?>
         >
             <input
                 x-on:focus="$refs.panel.open($refs.input)"
@@ -185,7 +193,10 @@ class ColorPicker extends Field implements Contracts\HasAffixes, HasEmbeddedView
             </div>
         </div>
 
-        <?php $slotHtml = ob_get_clean();
+        <?php $slotHtml = $this->wrapAsyncComponentHtml(
+            ob_get_clean(),
+            key: $livewireKey . '.' . md5(serialize([$isDisabled])),
+        );
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

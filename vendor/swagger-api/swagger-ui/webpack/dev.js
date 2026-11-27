@@ -26,7 +26,7 @@ const devConfig = configBuilder(
       "swagger-ui-standalone-preset": [
         "./src/standalone/presets/standalone/index.js",
       ],
-      "swagger-ui": "./src/style/main.scss",
+      "swagger-ui": ["./src/style/main.scss", "./src/style/tailwind.css"],
       vendors: ["react-refresh/runtime"],
     },
 
@@ -67,7 +67,7 @@ const devConfig = configBuilder(
     module: {
       rules: [
         {
-          test: /\.jsx?$/,
+          test: /\.[jt]sx?$/,
           include: [
             path.join(projectBasePath, "src"),
             path.join(projectBasePath, "node_modules", "object-assign-deep"),

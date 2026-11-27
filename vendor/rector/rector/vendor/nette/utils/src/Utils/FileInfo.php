@@ -5,10 +5,9 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use const DIRECTORY_SEPARATOR;
+use RectorPrefix202611\Nette;
 /**
  * Represents the file or directory returned by the Finder.
  * @internal do not create instances directly
@@ -37,7 +36,7 @@ final class FileInfo extends \SplFileInfo
      */
     public function getRelativePathname(): string
     {
-        return ($this->relativePath === '' ? '' : $this->relativePath . DIRECTORY_SEPARATOR) . $this->getBasename();
+        return ($this->relativePath === '' ? '' : $this->relativePath . \DIRECTORY_SEPARATOR) . $this->getBasename();
     }
     /**
      * Returns the contents of the file.

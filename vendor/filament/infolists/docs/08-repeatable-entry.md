@@ -1,8 +1,6 @@
 ---
 title: Repeatable entry
 ---
-import AutoScreenshot from "@components/AutoScreenshot.astro"
-import UtilityInjection from "@components/UtilityInjection.astro"
 
 ## Introduction
 
@@ -41,7 +39,7 @@ For example, the state of this entry might be represented as:
 ]
 ```
 
-<AutoScreenshot name="infolists/entries/repeatable/simple" alt="Repeatable entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/repeatable/simple" alt="Repeatable entry" />
 
 Alternatively, `comments` and `author` could be Eloquent relationships, `title` and `content` could be attributes on the comment model, and `name` could be an attribute on the author model. Filament will automatically handle the relationship loading and display the data in the same way.
 
@@ -61,9 +59,9 @@ RepeatableEntry::make('comments')
 
 This method accepts the same options as the `columns()` method of the [grid](../schemas/layouts#grid-system). This allows you to responsively customize the number of grid columns at various breakpoints.
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `grid()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `grid()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-<AutoScreenshot name="infolists/entries/repeatable/grid" alt="Repeatable entry in grid layout" version="5.x" />
+<AutoScreenshot name="infolists/entries/repeatable/grid" alt="Repeatable entry in grid layout" />
 
 ## Removing the styled container
 
@@ -79,9 +77,9 @@ RepeatableEntry::make('comments')
     ->contained(false)
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `contained()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `contained()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-<AutoScreenshot name="infolists/entries/repeatable/contained-false" alt="Repeatable entry without styled container" version="5.x" />
+<AutoScreenshot name="infolists/entries/repeatable/contained-false" alt="Repeatable entry without styled container" />
 
 ## Table repeatable layout
 
@@ -107,7 +105,7 @@ RepeatableEntry::make('comments')
     ])
 ```
 
-<AutoScreenshot name="infolists/entries/repeatable/table" alt="Repeatable entry with table layout" version="5.x" />
+<AutoScreenshot name="infolists/entries/repeatable/table" alt="Repeatable entry with table layout" />
 
 The labels displayed in the header of the table are passed to the `TableColumn::make()` method. If you want to provide an accessible label for a column but do not wish to display it, you can use the `hiddenHeaderLabel()` method:
 
@@ -145,3 +143,65 @@ use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 TableColumn::make('Name')
     ->width('200px')
 ```
+
+## Loading repeatable state lazily
+
+You can [lazy load the state](overview#loading-entry-state-lazily) of a `RepeatableEntry` itself, including nested repeatable entries and independently lazy-loaded children:
+
+```php
+use App\Services\DeliveryService;
+use App\Models\Customer;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+
+RepeatableEntry::make('deliveries')
+    ->state(fn (Customer $record): array => app(DeliveryService::class)->forCustomer($record))
+    ->lazyLoadedState()
+    ->schema([
+        TextEntry::make('reference'),
+        TextEntry::make('tracking_status')
+            ->lazyLoadedState(),
+    ])
+```
+
+Here, `DeliveryService::forCustomer()` should return delivery data keyed by stable delivery identifiers, with a `reference` and `tracking_status` for each delivery. The parent loads first; its lazy children start loading after their placeholders render. Child actions work normally.
+
+When a later request needs a child, Filament runs the necessary lazy parent loaders again to reconstruct the child using current server-side data. Unrelated lazy parents remain deferred. Grouped parents use their group loader, with only the parent being reconstructed included in `$components` and `$records`. Keep these loaders read-only, and consider application-level caching if reconstructing the parent is expensive. Preserve stable item keys so an action cannot refer to a different item after reordering.
+
+## Limiting item processing
+
+An unexpectedly large item collection can take a long time to build and render. You can opt in to a processing limit using `maxItemsForProcessing()`:
+
+```php
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+
+RepeatableEntry::make('comments')
+    ->schema([
+        TextEntry::make('content'),
+    ])
+    ->maxItemsForProcessing(100)
+```
+
+If the entry has more than 100 items, Filament aborts with an HTTP 413 response before building its item schemas, without truncating the data. This also applies to the table layout. The limit is disabled by default and accepts an integer, or `null` to disable it.
+
+> [!CAUTION]
+> The processing limit also applies to existing data loaded from your database. A record above the limit cannot be displayed through that infolist until you raise the limit or correct its data elsewhere. Choose a limit that accommodates existing records you need to display.
+
+### Applying processing limits globally
+
+Use `configureUsing()` in a service provider's `boot()` method to set a global default:
+
+```php
+use Filament\Infolists\Components\RepeatableEntry;
+
+RepeatableEntry::configureUsing(static function (RepeatableEntry $entry): void {
+    $entry->maxItemsForProcessing(100);
+});
+```
+
+You can override this default on individual entries using `maxItemsForProcessing(200)` to increase it, `maxItemsForProcessing(50)` to decrease it, or `maxItemsForProcessing(null)` to disable it. Repeaters and builders have independent defaults; see the [shared configuration guidance](../forms/repeater#applying-processing-limits-globally) to configure all three component types.
+
+This is an opt-in performance safeguard, not a security boundary or a guarantee of request duration. The limit applies to each repeatable entry separately, not to the total number of nested items or fields in a request. A parent's processing limit does not limit the number of items in its nested components.
+
+Filament counts the normalized items before building their schemas. Database loading, state callbacks, and materializing generators or other iterables can still take place before this check. The limit does not bound that earlier work or the cost of rendering individual items.

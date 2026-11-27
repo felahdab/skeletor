@@ -6,12 +6,14 @@ use Illuminate\Support\Str;
 use Nwidart\Modules\Support\Config\GenerateConfigReader;
 use Nwidart\Modules\Support\Stub;
 use Nwidart\Modules\Traits\ModuleCommandTrait;
+use Nwidart\Modules\Traits\ResolvesInertiaFrontend;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class InertiaComponentMakeCommand extends GeneratorCommand
 {
     use ModuleCommandTrait;
+    use ResolvesInertiaFrontend;
 
     protected $argumentName = 'name';
 
@@ -30,8 +32,22 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     protected $description = 'Create a new Inertia component for the specified module.';
 
     /**
+     * Execute the console command.
+     */
+    #[\Override]
+    public function handle(): int
+    {
+        if ($this->reportConflictingInertiaFrontends()) {
+            return E_ERROR;
+        }
+
+        return parent::handle();
+    }
+
+    /**
      * Get the console command arguments.
      */
+    #[\Override]
     protected function getArguments(): array
     {
         return [
@@ -43,6 +59,7 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     /**
      * Get the console command options.
      */
+    #[\Override]
     protected function getOptions(): array
     {
         return [
@@ -55,9 +72,10 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     /**
      * Get template contents.
      */
+    #[\Override]
     protected function getTemplateContents(): string
     {
-        $module = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $module = $this->moduleRepository()->findOrFail($this->getModuleName());
 
         return (new Stub($this->getStubName(), [
             'STUDLY_NAME' => $module->getStudlyName(),
@@ -68,9 +86,10 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     /**
      * Get the destination file path.
      */
+    #[\Override]
     protected function getDestinationFilePath(): string
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
         $componentsPath = GenerateConfigReader::read('inertia-components')->getPath() ?? 'resources/js/Components';
         $subDirectory = $this->getSubDirectory();
 
@@ -111,24 +130,6 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     }
 
     /**
-     * Get the active Inertia frontend, respecting flags then config default.
-     */
-    private function getInertiaFrontend(): string
-    {
-        if ($this->option('react')) {
-            return 'react';
-        }
-        if ($this->option('svelte')) {
-            return 'svelte';
-        }
-        if ($this->option('vue')) {
-            return 'vue';
-        }
-
-        return config('modules.inertia.frontend', 'vue');
-    }
-
-    /**
      * Get the stub file name based on the options.
      */
     protected function getStubName(): string
@@ -143,9 +144,10 @@ class InertiaComponentMakeCommand extends GeneratorCommand
     /**
      * Get default namespace.
      */
+    #[\Override]
     public function getDefaultNamespace(): string
     {
         return config('modules.paths.generator.inertia-components.namespace')
-            ?? ltrim(config('modules.paths.generator.inertia-components.path', 'resources/js/Components'), config('modules.paths.app_folder', ''));
+            ?? $this->strip_app_folder(config('modules.paths.generator.inertia-components.path', 'resources/js/Components'));
     }
 }

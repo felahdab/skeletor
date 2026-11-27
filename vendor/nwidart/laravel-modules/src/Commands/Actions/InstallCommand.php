@@ -3,13 +3,17 @@
 namespace Nwidart\Modules\Commands\Actions;
 
 use Illuminate\Console\Command;
+use InvalidArgumentException;
 use Nwidart\Modules\Json;
 use Nwidart\Modules\Process\Installer;
+use Nwidart\Modules\Traits\InteractsWithModuleRepository;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class InstallCommand extends Command
 {
+    use InteractsWithModuleRepository;
+
     /**
      * The console command name.
      *
@@ -41,14 +45,14 @@ class InstallCommand extends Command
             return $this->installFromFile();
         }
 
-        $this->install(
+        $installed = $this->install(
             $this->argument('name'),
             $this->argument('version'),
             $this->option('type'),
             $this->option('tree')
         );
 
-        return 0;
+        return $installed ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -64,30 +68,84 @@ class InstallCommand extends Command
 
         $modules = Json::make($path);
 
+        // Each entry of the modules.json "require" list holds the name, version, type and optional path of a module.
         $dependencies = $modules->get('require', []);
 
-        foreach ($dependencies as $module) {
-            $module = collect($module);
+        if (! is_array($dependencies)) {
+            $this->error('The "require" key of modules.json must be a list of entries such as {"name": "vendor/module"}.');
 
-            $this->install(
-                $module->get('name'),
-                $module->get('version'),
-                $module->get('type')
-            );
+            return self::FAILURE;
         }
 
-        return 0;
+        // --path is the folder of one module: applied to several, every module would go into the same folder.
+        if ($this->option('path') && count($dependencies) > 1) {
+            $this->error('The --path option sets the folder of a single module, but modules.json lists '.count($dependencies).' modules. Remove --path and set a "path" on each entry of modules.json instead.');
+
+            return self::FAILURE;
+        }
+
+        $failed = false;
+        $position = 0;
+
+        foreach ($dependencies as $module) {
+            $position++;
+
+            if (($problem = $this->invalidEntryProblem($module)) !== null) {
+                $this->error("Skipping entry #{$position} of the modules.json \"require\" list: {$problem}");
+                $failed = true;
+
+                continue;
+            }
+
+            /** @var array<string, mixed> $module Checked by invalidEntryProblem(). */
+            $path = $module['path'] ?? null;
+
+            $installed = $this->install(
+                $module['name'],
+                $module['version'] ?? null,
+                $module['type'] ?? null,
+                path: is_string($path) && $path !== '' ? $path : null
+            );
+
+            $failed = $failed || ! $installed;
+        }
+
+        return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Get why a modules.json "require" entry cannot be installed, null when it can.
+     */
+    protected function invalidEntryProblem(mixed $module): ?string
+    {
+        if (! is_array($module) || ($module !== [] && array_is_list($module))) {
+            return 'expected an object such as {"name": "vendor/module"}, got '.(is_array($module) ? 'a list' : get_debug_type($module)).'.';
+        }
+
+        if (! is_string($module['name'] ?? null) || $module['name'] === '') {
+            return '"name" must be a package name such as "vendor/module".';
+        }
+
+        foreach (['version', 'type'] as $key) {
+            if (isset($module[$key]) && ! is_scalar($module[$key])) {
+                return "\"{$key}\" of [{$module['name']}] must be a string.";
+            }
+        }
+
+        return null;
     }
 
     /**
      * Install the specified module.
      *
      * @param  string  $name
-     * @param  string  $version
-     * @param  string  $type
+     * @param  string|null  $version  Null installs the Installer default.
+     * @param  string|null  $type
      * @param  bool  $tree
+     * @param  string|null  $path  The destination folder, null for the --path option or else the repository module path.
+     * @return bool Whether the installation succeeded.
      */
-    protected function install($name, $version = 'dev-master', $type = 'composer', $tree = false)
+    protected function install($name, $version = null, $type = null, $tree = false, ?string $path = null): bool
     {
         $installer = new Installer(
             $name,
@@ -96,7 +154,7 @@ class InstallCommand extends Command
             $tree ?: $this->option('tree')
         );
 
-        $installer->setRepository($this->laravel['modules']);
+        $installer->setRepository($this->moduleRepository());
 
         $installer->setConsole($this);
 
@@ -104,24 +162,61 @@ class InstallCommand extends Command
             $installer->setTimeout($timeout);
         }
 
-        if ($path = $this->option('path')) {
+        if ($path = $path ?: $this->option('path')) {
             $installer->setPath($path);
         }
 
-        $installer->run();
+        try {
+            $process = $installer->run();
+        } catch (InvalidArgumentException $e) {
+            $this->error("Failed to install module [{$name}]: {$e->getMessage()}");
 
-        if (! $this->option('no-update')) {
-            $this->call('module:update', [
-                'module' => $installer->getModuleName(),
-            ]);
+            return false;
         }
+
+        if (! $process->isSuccessful()) {
+            $this->error("Failed to install module [{$name}] (exit code {$process->getExitCode()}).");
+
+            return false;
+        }
+
+        if ($this->option('no-update')) {
+            return true;
+        }
+
+        $module = $installer->getInstalledModuleName();
+        $repository = $this->moduleRepository();
+
+        // The repository caches its scan outside of tests: rescan to see the new module.
+        if (method_exists($repository, 'resetModules')) {
+            $repository->resetModules();
+        }
+
+        if ($repository->find($module) === null) {
+            $this->error("Module [{$module}] was installed, but the modules repository cannot find it, so module:update was skipped. Make sure its folder is in a scanned modules path, then run: php artisan module:update {$module}");
+
+            return false;
+        }
+
+        $code = $this->call('module:update', [
+            'module' => $module,
+        ]);
+
+        if ($code !== self::SUCCESS) {
+            $this->error("Module [{$module}] was installed, but module:update failed (exit code {$code}).");
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
      * Get the console command arguments.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getArguments()
     {
         return [
@@ -133,8 +228,9 @@ class InstallCommand extends Command
     /**
      * Get the console command options.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getOptions()
     {
         return [

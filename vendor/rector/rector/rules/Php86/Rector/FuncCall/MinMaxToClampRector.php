@@ -9,10 +9,10 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Identifier;
 use Rector\Rector\AbstractRector;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\Php86\Rector\FuncCall\MinMaxToClampRector\MinMaxToClampRectorTest
  */
@@ -50,7 +50,7 @@ CODE_SAMPLE
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::CLAMP;
+        return PhpVersion::PHP_86;
     }
     private function matchClampFuncCall(FuncCall $outerFuncCall, string $expectedInnerFuncName): ?FuncCall
     {
@@ -92,9 +92,38 @@ CODE_SAMPLE
         }
         [$valueExpr, $innerBoundExpr] = $valueAndBound;
         if ($this->isName($outerFuncCall, 'max')) {
-            return $this->nodeFactory->createFuncCall('clamp', [$valueExpr, $outerBoundExpr, $innerBoundExpr]);
+            [$minExpr, $maxExpr] = [$outerBoundExpr, $innerBoundExpr];
+        } else {
+            [$minExpr, $maxExpr] = [$innerBoundExpr, $outerBoundExpr];
         }
-        return $this->nodeFactory->createFuncCall('clamp', [$valueExpr, $innerBoundExpr, $outerBoundExpr]);
+        // clamp() throws ValueError when min > max, while nested min()/max() returns a value
+        if (!$this->isProvenMinLowerOrEqualMax($minExpr, $maxExpr)) {
+            return null;
+        }
+        return $this->nodeFactory->createFuncCall('clamp', [$valueExpr, $minExpr, $maxExpr]);
+    }
+    private function isProvenMinLowerOrEqualMax(Expr $minExpr, Expr $maxExpr): bool
+    {
+        $minValues = $this->getNativeType($minExpr)->getConstantScalarValues();
+        $maxValues = $this->getNativeType($maxExpr)->getConstantScalarValues();
+        if ($minValues === [] || $maxValues === []) {
+            return \false;
+        }
+        // clamp() throws ValueError on NAN bounds as well
+        foreach (array_merge($minValues, $maxValues) as $boundValue) {
+            if (is_float($boundValue) && is_nan($boundValue)) {
+                return \false;
+            }
+        }
+        // constants like PHP_INT_MAX resolve to several platform values, all of them must hold
+        foreach ($minValues as $minValue) {
+            foreach ($maxValues as $maxValue) {
+                if ($minValue > $maxValue) {
+                    return \false;
+                }
+            }
+        }
+        return \true;
     }
     private function isSupportedArg(Arg $arg): bool
     {

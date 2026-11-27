@@ -3,7 +3,7 @@
 declare (strict_types=1);
 namespace Rector\Testing\TestingParser;
 
-use RectorPrefix202608\Nette\Utils\FileSystem;
+use RectorPrefix202611\Nette\Utils\FileSystem;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
@@ -15,7 +15,7 @@ use Rector\PhpParser\Node\FileNode;
 use Rector\PhpParser\Parser\RectorParser;
 use Rector\ValueObject\Application\File;
 /**
- * @api
+ * @api used in tests
  */
 final class TestingParser
 {

@@ -1,7 +1,6 @@
 ---
 title: Toggle column
 ---
-import AutoScreenshot from "@components/AutoScreenshot.astro"
 
 ## Introduction
 
@@ -13,14 +12,16 @@ use Filament\Tables\Columns\ToggleColumn;
 ToggleColumn::make('is_admin')
 ```
 
-<AutoScreenshot name="tables/columns/toggle/simple" alt="Toggle column" version="5.x" />
+<AutoScreenshot name="tables/columns/toggle/simple" alt="Toggle column" />
 
 ## Lifecycle hooks
 
 Hooks may be used to execute code at various points within the toggle's lifecycle:
 
 ```php
-ToggleColumn::make()
+use Filament\Tables\Columns\ToggleColumn;
+
+ToggleColumn::make('is_admin')
     ->beforeStateUpdated(function ($record, $state) {
         // Runs before the state is saved to the database.
     })
@@ -29,8 +30,25 @@ ToggleColumn::make()
     })
 ```
 
+## Rendering only the updated cells
+
+By default, the whole table re-renders after a toggle column is updated. You may [re-render only the updated cells](overview#rendering-only-the-updated-cells-of-editable-columns) using `partiallyRenderAfterStateUpdated()` or `partiallyRenderColumnsAfterStateUpdated()`.
+
 ## Security
 
 ### Authorization
 
-The toggle column does not automatically check Laravel Model Policies before saving changes. When a user updates a value via the toggle column, Filament checks whether the column is `disabled()` but does not run any `update` policy gate check. This means that if a user can see a record in the table and the column is not disabled, they can update that column's value regardless of any `update` policy you have defined. If you need to restrict who can edit this column, you should use the `disabled()` method to conditionally prevent editing based on your own authorization logic, for example `disabled(fn ($record) => $record->user_id !== auth()->id())`. Alternatively, consider using a full edit page or modal action where Filament's resource authorization is enforced.
+By default, toggle columns do not check model policies. Without an authorization check, users can update the column for records accessible through the table query, even if the record's `update()` policy denies access to its edit page.
+
+Use `authorize()` to check the record's `update()` policy. Denied columns are disabled, and changes are rejected on the server:
+
+```php
+use Filament\Tables\Columns\ToggleColumn;
+
+ToggleColumn::make('is_admin')
+    ->authorize()
+```
+
+You may pass a different ability, such as `authorize('updateAdminStatus')`, or a custom callback. See [authorizing editable columns](overview#authorizing-editable-columns) for callbacks and global configuration.
+
+Check permission for the specific attribute being changed, especially sensitive attributes such as administrator access. If the column updates a related model or pivot, authorize that operation too. Alternatively, use a resource edit page or a policy-backed `EditAction` to apply the resource's edit authorization.

@@ -4,11 +4,13 @@ namespace Filament\Forms\Components;
 
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use Filament\Schemas\Components\StateCasts\OptionsArrayStateCast;
 use Filament\Schemas\Components\StateCasts\OptionStateCast;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Enums\IconPosition;
+use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\Services\RelationshipJoiner;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
@@ -31,13 +33,17 @@ use Znck\Eloquent\Relations\BelongsToThrough;
 
 class ModalTableSelect extends Field implements HasEmbeddedView
 {
-    use Concerns\CanLimitItemsLength;
+    use Concerns\CanLimitItemsCount;
     use Concerns\HasPivotData;
     use Concerns\HasPlaceholder;
 
     protected ?string $publishedViewOverrideCheckPath = 'filament-forms::components.modal-table-select';
 
     protected ?Model $cachedSelectedRecord = null;
+
+    protected mixed $cachedSelectedRecordState = null;
+
+    protected ?string $cachedSelectedRecordStatePath = null;
 
     protected bool | Closure $isMultiple = false;
 
@@ -54,6 +60,8 @@ class ModalTableSelect extends Field implements HasEmbeddedView
     protected string | Closure | null $relationship = null;
 
     protected ?Closure $modifyRelationshipQueryUsing = null;
+
+    protected bool $shouldUseLoadedRelationshipForSelectedRecords = true;
 
     protected string | Closure | null $tableConfiguration = null;
 
@@ -110,7 +118,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             ->slideOver()
             ->modalHeading($this->getLabel())
             ->modalSubmitActionLabel(__('filament-forms::components.modal_table_select.actions.select.actions.select.label'))
-            ->icon(Heroicon::PencilSquare)
+            ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_MODAL_TABLE_SELECT_ACTIONS_SELECT) ?? Heroicon::PencilSquare)
             ->iconPosition(IconPosition::After)
             ->fillForm(['selection' => $this->getState()])
             ->schema([$this->getTableSelect()])
@@ -128,7 +136,10 @@ class ModalTableSelect extends Field implements HasEmbeddedView
             ]) ?? $action;
         }
 
-        return $action;
+        return $action->extraAttributes(
+            fn (): array => ['aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby']],
+            merge: true,
+        );
     }
 
     public function getTableSelect(): TableSelect
@@ -291,6 +302,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
+            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($relationship instanceof BelongsTo)
         ) {
             $record = $this->getRecord();
@@ -338,6 +350,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
+            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($record instanceof Model) &&
             $record->relationLoaded($relationshipName) &&
             (
@@ -772,15 +785,26 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
     public function getSelectedRecord(): ?Model
     {
-        if ($this->cachedSelectedRecord) {
+        $state = $this->getState();
+        $statePath = $this->getStatePath();
+
+        if (
+            $this->cachedSelectedRecord &&
+            ($this->cachedSelectedRecordState === $state) &&
+            ($this->cachedSelectedRecordStatePath === $statePath)
+        ) {
             return $this->cachedSelectedRecord;
         }
 
-        if (blank($this->getState())) {
-            return null;
+        if (blank($state)) {
+            return $this->cachedSelectedRecord = null;
         }
 
-        return $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
+        $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
+        $this->cachedSelectedRecordState = $state;
+        $this->cachedSelectedRecordStatePath = $statePath;
+
+        return $this->cachedSelectedRecord;
     }
 
     public function hasRelationship(): bool
@@ -828,10 +852,28 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         }
 
         if ($this->isMultiple()) {
-            return array_keys($this->getOptionLabels(withDefaults: false));
+            $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
+            $this->shouldUseLoadedRelationshipForSelectedRecords = false;
+
+            try {
+                return array_keys($this->getOptionLabels(withDefaults: false));
+            } finally {
+                $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
+            }
         }
 
-        return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
+        $this->cachedSelectedRecord = null;
+        $this->cachedSelectedRecordState = null;
+        $this->cachedSelectedRecordStatePath = null;
+
+        $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
+        $this->shouldUseLoadedRelationshipForSelectedRecords = false;
+
+        try {
+            return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
+        } finally {
+            $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
+        }
     }
 
     public function hasInValidationOnMultipleValues(): bool
@@ -919,6 +961,7 @@ class ModalTableSelect extends Field implements HasEmbeddedView
                 'role' => 'group',
             ], escape: false)
             ->merge($extraAttributes, escape: false)
+            ->merge(['aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'] ?? null], escape: false)
             ->class([
                 'fi-fo-modal-table-select',
                 'fi-fo-modal-table-select-disabled' => $isDisabled,
@@ -967,6 +1010,9 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
     }
 
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
     protected function generateBadgeHtml(string | Htmlable $label, ?string $color): string
     {
         $attributes = (new FilamentComponentAttributeBag)

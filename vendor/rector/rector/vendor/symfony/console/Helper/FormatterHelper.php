@@ -8,9 +8,9 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
 /**
  * The Formatter class provides helpers to format messages.
  *
@@ -27,7 +27,7 @@ class FormatterHelper extends Helper
     }
     /**
      * Formats a message as a block of text.
-     * @param string|mixed[] $messages
+     * @param mixed[]|string $messages
      */
     public function formatBlock($messages, string $style, bool $large = \false): string
     {

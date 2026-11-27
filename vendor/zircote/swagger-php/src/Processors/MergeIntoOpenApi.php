@@ -14,6 +14,8 @@ use OpenApi\Undefined;
 
 /**
  * Merge all <code>@OA\OpenApi</code> annotations into one.
+ *
+ * @deprecated since 7.0, removed in 8.0 - write an augmenter instead, see `OpenApi\Builder::withAugmenters()`
  */
 class MergeIntoOpenApi
 {
@@ -76,7 +78,8 @@ class MergeIntoOpenApi
 
                 foreach ($componentsList as $components) {
                     foreach (OA\Components::$_nested as $nested) {
-                        if (2 == count($nested)) {
+                        // the [property, key] form; a bare string names a single-value slot
+                        if (is_array($nested) && 2 === count($nested)) {
                             $property = $nested[0];
                             if (!Undefined::isDefault($components->{$property})) {
                                 $firstComponents->merge($components->{$property});
@@ -87,7 +90,7 @@ class MergeIntoOpenApi
                     $analysis->removeAnnotation($components);
                 }
 
-                $merge = array_filter($merge, static fn (OA\AbstractAnnotation $annotation): bool => !$annotation instanceof OA\Components);
+                $merge = array_values(array_filter($merge, static fn (OA\AbstractAnnotation $annotation): bool => !$annotation instanceof OA\Components));
                 $merge[] = $firstComponents;
             }
         }

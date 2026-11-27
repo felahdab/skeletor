@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\String;
+namespace RectorPrefix202611\Symfony\Component\String;
 
-use RectorPrefix202608\Symfony\Component\String\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\String\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\String\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\String\Exception\InvalidArgumentException;
 /**
  * Represents a string of Unicode grapheme clusters encoded as UTF-8.
  *
@@ -64,6 +64,9 @@ class UnicodeString extends AbstractUnicodeString
         if ('' === $this->string) {
             return [];
         }
+        if (\strlen($this->string) <= $length) {
+            return [clone $this];
+        }
         $rx = '/(';
         while (65535 < $length) {
             $rx .= '\X{65535}';
@@ -79,7 +82,7 @@ class UnicodeString extends AbstractUnicodeString
         return $chunks;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $suffix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $suffix
      */
     public function endsWith($suffix): bool
     {
@@ -102,7 +105,7 @@ class UnicodeString extends AbstractUnicodeString
         return $suffix === $grapheme;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $string
+     * @param iterable|string|\Symfony\Component\String\AbstractString $string
      */
     public function equalsTo($string): bool
     {
@@ -119,7 +122,7 @@ class UnicodeString extends AbstractUnicodeString
         return $string === $this->string;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOf($needle, int $offset = 0): ?int
     {
@@ -141,7 +144,7 @@ class UnicodeString extends AbstractUnicodeString
         return \false === $i ? null : $i;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOfLast($needle, int $offset = 0): ?int
     {
@@ -159,7 +162,7 @@ class UnicodeString extends AbstractUnicodeString
         if (0 > $offset) {
             // workaround https://bugs.php.net/74264
             if (0 > $offset += grapheme_strlen($needle)) {
-                $string = grapheme_substr($string, 0, $offset);
+                $string = grapheme_substr($string, 0, max(-2147483648, $offset));
             }
             $offset = 0;
         }
@@ -225,11 +228,9 @@ class UnicodeString extends AbstractUnicodeString
         if ('' !== $from && \false !== $from) {
             $tail = $str->string;
             $result = '';
-            $indexOf = $this->ignoreCase ? 'grapheme_stripos' : 'grapheme_strpos';
-            while ('' !== $tail && \false !== $i = $indexOf($tail, $from)) {
-                $slice = grapheme_substr($tail, 0, $i);
-                $result .= $slice . $to;
-                $tail = (string) substr($tail, \strlen($slice) + \strlen($from));
+            while ('' !== $tail && \false !== $i = $this->search($tail, $from, $length)) {
+                $result .= substr($tail, 0, $i) . $to;
+                $tail = (string) substr($tail, $i + $length);
             }
             $str->string = $result . $tail;
             if (normalizer_is_normalized($str->string)) {
@@ -243,7 +244,7 @@ class UnicodeString extends AbstractUnicodeString
         return $str;
     }
     /**
-     * @param string|callable $to
+     * @param callable|string $to
      * @return static
      */
     public function replaceMatches(string $fromRegexp, $to)
@@ -258,7 +259,10 @@ class UnicodeString extends AbstractUnicodeString
     public function slice(int $start = 0, ?int $length = null)
     {
         $str = clone $this;
-        $str->string = (string) grapheme_substr($this->string, $start, $length ?? 2147483647);
+        // grapheme_substr() accepts only 32-bit offsets and lengths
+        $start = max(-2147483648, min($start, 2147483647));
+        $length = max(-2147483648, min($length ?? 2147483647, 2147483647));
+        $str->string = (string) grapheme_substr($this->string, $start, $length);
         return $str;
     }
     /**
@@ -267,8 +271,8 @@ class UnicodeString extends AbstractUnicodeString
     public function splice(string $replacement, int $start = 0, ?int $length = null)
     {
         $str = clone $this;
-        $start = $start ? \strlen(grapheme_substr($this->string, 0, $start)) : 0;
-        $length = $length ? \strlen(grapheme_substr((string) substr($this->string, $start), 0, $length)) : $length;
+        $start = $start ? \strlen(grapheme_substr($this->string, 0, max(-2147483648, min($start, 2147483647)))) : 0;
+        $length = $length ? \strlen(grapheme_substr((string) substr($this->string, $start), 0, max(-2147483648, min($length, 2147483647)))) : $length;
         $str->string = substr_replace($this->string, $replacement, $start, $length ?? 2147483647);
         if (normalizer_is_normalized($str->string)) {
             return $str;
@@ -297,11 +301,10 @@ class UnicodeString extends AbstractUnicodeString
         $str = clone $this;
         $tail = $this->string;
         $chunks = [];
-        $indexOf = $this->ignoreCase ? 'grapheme_stripos' : 'grapheme_strpos';
-        while (1 < $limit && \false !== $i = $indexOf($tail, $delimiter)) {
-            $str->string = grapheme_substr($tail, 0, $i);
+        while (1 < $limit && \false !== $i = $this->search($tail, $delimiter, $length)) {
+            $str->string = (string) substr($tail, 0, $i);
             $chunks[] = clone $str;
-            $tail = (string) substr($tail, \strlen($str->string) + \strlen($delimiter));
+            $tail = (string) substr($tail, $i + $length);
             --$limit;
         }
         $str->string = $tail;
@@ -309,7 +312,7 @@ class UnicodeString extends AbstractUnicodeString
         return $chunks;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $prefix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $prefix
      */
     public function startsWith($prefix): bool
     {
@@ -415,5 +418,38 @@ class UnicodeString extends AbstractUnicodeString
             normalizer_is_normalized($this->string) ?: $this->string = normalizer_normalize($this->string);
         }
         $this->ignoreCase = \false;
+    }
+    /**
+     * Returns the byte offset of the first occurrence of $needle in $haystack and sets $length to its length in bytes.
+     * @return int|false
+     */
+    private function search(string $haystack, string $needle, ?int &$length = null)
+    {
+        if (\false === $i = $this->ignoreCase ? grapheme_stripos($haystack, $needle) : grapheme_strpos($haystack, $needle)) {
+            return \false;
+        }
+        $offset = \strlen(grapheme_substr($haystack, 0, $i));
+        $length = \strlen($needle);
+        $match = (string) substr($haystack, $offset, $length);
+        // On non-ASCII strings, grapheme_strpos() ignores characters like U+200B.
+        // Its match can then differ from $needle, or start after the first characters of $needle.
+        // Without ext-intl, a match that starts inside a grapheme is reported at the next grapheme.
+        if (!$this->ignoreCase) {
+            if ($needle === $match) {
+                return $offset;
+            }
+            $previous = $i ? \strlen(grapheme_substr($haystack, 0, $i - 1)) : 0;
+            return strpos($haystack, $needle, max(0, min($offset + 1 - $length, $previous + 1)));
+        }
+        if (0 === strcasecmp($needle, $match) || preg_match('//u', $match) && (mb_convert_case($needle, \MB_CASE_FOLD_SIMPLE, 'UTF-8') === mb_convert_case($match, \MB_CASE_FOLD_SIMPLE, 'UTF-8') || 0 === grapheme_stripos($needle, $match) && 0 === grapheme_stripos($match, $needle))) {
+            return $offset;
+        }
+        $previous = $i ? mb_strlen(grapheme_substr($haystack, 0, $i - 1), 'UTF-8') : 0;
+        $i = mb_strlen((string) substr($haystack, 0, $offset), 'UTF-8');
+        if (\false === $i = mb_stripos($haystack, $needle, max(0, min($i + 1 - mb_strlen($needle, 'UTF-8'), $previous + 1)), 'UTF-8')) {
+            return \false;
+        }
+        $length = \strlen(mb_substr($haystack, $i, mb_strlen($needle, 'UTF-8'), 'UTF-8'));
+        return \strlen(mb_substr($haystack, 0, $i, 'UTF-8'));
     }
 }

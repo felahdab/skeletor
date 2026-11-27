@@ -7,8 +7,10 @@ use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Attribute;
+use PhpParser\Node\ComplexType;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrayDimFetch;
+use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\Isset_;
@@ -20,43 +22,77 @@ use PhpParser\Node\Expr\PreInc;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\StaticPropertyFetch;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\FunctionLike;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
+use PhpParser\Node\NullableType;
 use PhpParser\Node\Param;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Break_;
+use PhpParser\Node\Stmt\Catch_;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Do_;
 use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\ElseIf_;
+use PhpParser\Node\Stmt\Finally_;
 use PhpParser\Node\Stmt\For_;
 use PhpParser\Node\Stmt\Foreach_;
-use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\If_;
+use PhpParser\Node\Stmt\Return_;
 use PhpParser\Node\Stmt\Switch_;
 use PhpParser\Node\Stmt\TryCatch;
 use PhpParser\Node\Stmt\Unset_;
 use PhpParser\Node\Stmt\While_;
-use PhpParser\NodeVisitor;
+use PhpParser\Node\UnionType;
 use PhpParser\NodeVisitorAbstract;
 use Rector\Contract\PhpParser\DecoratingNodeVisitorInterface;
 use Rector\NodeTypeResolver\Node\AttributeKey;
-use Rector\PhpDocParser\NodeTraverser\SimpleCallableNodeTraverser;
-use Rector\PhpParser\NodeTraverser\SimpleNodeTraverser;
 final class ContextNodeVisitor extends NodeVisitorAbstract implements DecoratingNodeVisitorInterface
 {
     /**
-     * @readonly
+     * Context is tracked by depth during the main traversal, instead of traversing
+     * the loop, try and attribute children again on every enter
      */
-    private SimpleCallableNodeTraverser $simpleCallableNodeTraverser;
-    public function __construct(SimpleCallableNodeTraverser $simpleCallableNodeTraverser)
+    private int $loopDepth = 0;
+    private int $tryDepth = 0;
+    private int $attributeDepth = 0;
+    /**
+     * @var array<array{int, int}>
+     */
+    private array $outerLoopAndTryDepths = [];
+    /**
+     * Whether the enclosing function-like declares a native return type not accepting a Closure
+     *
+     * @var bool[]
+     */
+    private array $returnsArrayStack = [];
+    /**
+     * @param Node[] $nodes
+     * @return null
+     */
+    public function beforeTraverse(array $nodes)
     {
-        $this->simpleCallableNodeTraverser = $simpleCallableNodeTraverser;
+        $this->loopDepth = 0;
+        $this->tryDepth = 0;
+        $this->attributeDepth = 0;
+        $this->outerLoopAndTryDepths = [];
+        $this->returnsArrayStack = [];
+        return null;
     }
     public function enterNode(Node $node): ?Node
     {
+        $this->decorateEnclosingContext($node);
         if ($node instanceof For_ || $node instanceof Foreach_ || $node instanceof While_ || $node instanceof Do_ || $node instanceof Switch_) {
             $this->processContextInLoop($node);
+            ++$this->loopDepth;
+            return null;
+        }
+        if ($node instanceof FunctionLike) {
+            $this->processReturnTypeArray($node);
+        }
+        if ($node instanceof Return_ && $node->expr instanceof Array_ && end($this->returnsArrayStack)) {
+            $node->expr->setAttribute(AttributeKey::IS_RETURN_NOT_ACCEPTING_CLOSURE, \true);
             return null;
         }
         if ($node instanceof ArrayDimFetch) {
@@ -70,7 +106,7 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
             return null;
         }
         if ($node instanceof TryCatch) {
-            SimpleNodeTraverser::decorateWithAttributeValue($node->stmts, AttributeKey::IS_IN_TRY_BLOCK, \true);
+            ++$this->tryDepth;
             return null;
         }
         if ($node instanceof Isset_) {
@@ -80,7 +116,7 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
             return null;
         }
         if ($node instanceof Attribute) {
-            $this->processContextInAttribute($node);
+            ++$this->attributeDepth;
             return null;
         }
         if ($node instanceof Array_) {
@@ -116,6 +152,91 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
         }
         $this->processContextInClass($node);
         return null;
+    }
+    /**
+     * @return null
+     */
+    public function leaveNode(Node $node)
+    {
+        if ($node instanceof For_ || $node instanceof Foreach_ || $node instanceof While_ || $node instanceof Do_ || $node instanceof Switch_) {
+            --$this->loopDepth;
+            return null;
+        }
+        if ($node instanceof TryCatch) {
+            --$this->tryDepth;
+            return null;
+        }
+        // back to the try stmts of the parent TryCatch, see decorateEnclosingContext()
+        if ($node instanceof Catch_ || $node instanceof Finally_) {
+            ++$this->tryDepth;
+            return null;
+        }
+        if ($node instanceof Attribute) {
+            --$this->attributeDepth;
+            return null;
+        }
+        if ($node instanceof FunctionLike) {
+            array_pop($this->returnsArrayStack);
+        }
+        if ($node instanceof Class_ || $node instanceof FunctionLike) {
+            [$this->loopDepth, $this->tryDepth] = array_pop($this->outerLoopAndTryDepths) ?? [0, 0];
+        }
+        return null;
+    }
+    private function decorateEnclosingContext(Node $node): void
+    {
+        // catch and finally are not part of the try block of their parent TryCatch
+        if ($node instanceof Catch_ || $node instanceof Finally_) {
+            --$this->tryDepth;
+        }
+        // nested class or function-like does not belong to outer loop or try block
+        if ($node instanceof Class_ || $node instanceof FunctionLike) {
+            $this->outerLoopAndTryDepths[] = [$this->loopDepth, $this->tryDepth];
+            $this->loopDepth = 0;
+            $this->tryDepth = 0;
+        } elseif ($this->tryDepth > 0) {
+            $node->setAttribute(AttributeKey::IS_IN_TRY_BLOCK, \true);
+        }
+        if ($this->loopDepth > 0 && ($node instanceof If_ || $node instanceof Break_)) {
+            $node->setAttribute(AttributeKey::IS_IN_LOOP_OR_SWITCH, \true);
+        }
+        if ($this->attributeDepth > 0) {
+            if ($node instanceof Array_) {
+                $node->setAttribute(AttributeKey::IS_ARRAY_IN_ATTRIBUTE, \true);
+            }
+            if ($node instanceof Closure) {
+                $node->setAttribute(AttributeKey::IS_CLOSURE_IN_ATTRIBUTE, \true);
+            }
+        }
+    }
+    private function processReturnTypeArray(FunctionLike $functionLike): void
+    {
+        $returnsArray = $this->isArrayNotAcceptingClosureType($functionLike->getReturnType());
+        $this->returnsArrayStack[] = $returnsArray;
+        if ($returnsArray && $functionLike instanceof ArrowFunction && $functionLike->expr instanceof Array_) {
+            $functionLike->expr->setAttribute(AttributeKey::IS_RETURN_NOT_ACCEPTING_CLOSURE, \true);
+        }
+    }
+    /**
+     * @param \PhpParser\Node\ComplexType|\PhpParser\Node\Identifier|\PhpParser\Node\Name|null $type
+     */
+    private function isArrayNotAcceptingClosureType($type): bool
+    {
+        if ($type instanceof NullableType) {
+            $type = $type->type;
+        }
+        $types = $type instanceof UnionType ? $type->types : [$type];
+        $typeNames = [];
+        foreach ($types as $singleType) {
+            if (!$singleType instanceof Identifier && !$singleType instanceof Name) {
+                return \false;
+            }
+            $typeNames[] = strtolower($singleType->toString());
+        }
+        if (array_intersect($typeNames, ['callable', 'closure', 'mixed', 'object']) !== []) {
+            return \false;
+        }
+        return array_intersect($typeNames, ['array', 'iterable']) !== [];
     }
     private function processInsideArrayDimFetch(ArrayDimFetch $arrayDimFetch): void
     {
@@ -175,20 +296,8 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
             $firstArg->value->setAttribute(AttributeKey::IS_ARRAY_AS_STRING_CALLABLE, \true);
         }
     }
-    private function processContextInAttribute(Attribute $attribute): void
-    {
-        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($attribute->args, static function (Node $subNode) {
-            if ($subNode instanceof Array_) {
-                $subNode->setAttribute(AttributeKey::IS_ARRAY_IN_ATTRIBUTE, \true);
-            }
-            if ($subNode instanceof Closure) {
-                $subNode->setAttribute(AttributeKey::IS_CLOSURE_IN_ATTRIBUTE, \true);
-            }
-            return null;
-        });
-    }
     /**
-     * @param \PhpParser\Node\Stmt\If_|\PhpParser\Node\Stmt\Else_|\PhpParser\Node\Stmt\ElseIf_ $node
+     * @param \PhpParser\Node\Stmt\Else_|\PhpParser\Node\Stmt\ElseIf_|\PhpParser\Node\Stmt\If_ $node
      */
     private function processContextInIf($node): void
     {
@@ -199,7 +308,7 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
         }
     }
     /**
-     * @param \PhpParser\Node\Stmt\For_|\PhpParser\Node\Stmt\Foreach_|\PhpParser\Node\Stmt\While_|\PhpParser\Node\Stmt\Do_|\PhpParser\Node\Stmt\Switch_ $node
+     * @param \PhpParser\Node\Stmt\Do_|\PhpParser\Node\Stmt\For_|\PhpParser\Node\Stmt\Foreach_|\PhpParser\Node\Stmt\Switch_|\PhpParser\Node\Stmt\While_ $node
      */
     private function processContextInLoop($node): void
     {
@@ -209,15 +318,5 @@ final class ContextNodeVisitor extends NodeVisitorAbstract implements Decorating
             }
             $node->valueVar->setAttribute(AttributeKey::IS_VARIABLE_LOOP, \true);
         }
-        $stmts = $node instanceof Switch_ ? $node->cases : $node->stmts;
-        $this->simpleCallableNodeTraverser->traverseNodesWithCallable($stmts, static function (Node $subNode): ?int {
-            if ($subNode instanceof Class_ || $subNode instanceof Function_ || $subNode instanceof Closure) {
-                return NodeVisitor::DONT_TRAVERSE_CURRENT_AND_CHILDREN;
-            }
-            if ($subNode instanceof If_ || $subNode instanceof Break_) {
-                $subNode->setAttribute(AttributeKey::IS_IN_LOOP_OR_SWITCH, \true);
-            }
-            return null;
-        });
     }
 }

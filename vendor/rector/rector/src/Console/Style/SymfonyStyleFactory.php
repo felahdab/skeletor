@@ -3,11 +3,12 @@
 declare (strict_types=1);
 namespace Rector\Console\Style;
 
+use Rector\Agentic\TerminalDetector;
 use Rector\Util\Reflection\PrivatesAccessor;
-use RectorPrefix202608\Symfony\Component\Console\Application;
-use RectorPrefix202608\Symfony\Component\Console\Input\ArgvInput;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutput;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Application;
+use RectorPrefix202611\Symfony\Component\Console\Input\ArgvInput;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutput;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
 final class SymfonyStyleFactory
 {
     /**
@@ -18,15 +19,9 @@ final class SymfonyStyleFactory
     {
         $this->privatesAccessor = $privatesAccessor;
     }
-    /**
-     * @api
-     */
     public function create(): \Rector\Console\Style\RectorStyle
     {
-        // to prevent missing argv indexes
-        if (!isset($_SERVER['argv'])) {
-            $_SERVER['argv'] = [];
-        }
+        $_SERVER['argv'] ??= [];
         $argvInput = new ArgvInput();
         $consoleOutput = new ConsoleOutput();
         // to configure all -v, -vv, -vvv options without memory-lock to Application run() arguments
@@ -38,6 +33,10 @@ final class SymfonyStyleFactory
         // disable output for tests
         if ($this->isPHPUnitRun()) {
             $consoleOutput->setVerbosity(OutputInterface::VERBOSITY_QUIET);
+        }
+        // no interactive terminal, e.g. piped output, CI or an agent - never emit ANSI, even if forced via --ansi
+        if (!TerminalDetector::isOutputTty()) {
+            $consoleOutput->setDecorated(\false);
         }
         return new \Rector\Console\Style\RectorStyle($argvInput, $consoleOutput);
     }

@@ -3,23 +3,17 @@
 declare (strict_types=1);
 namespace Rector\CodingStyle\NodeAnalyzer;
 
-use RectorPrefix202608\Nette\Utils\Strings;
+use RectorPrefix202611\Nette\Utils\Strings;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\Use_;
 use PhpParser\Node\UseItem;
 use Rector\Exception\ShouldNotHappenException;
 use Rector\Naming\Naming\UseImportsResolver;
 use Rector\NodeTypeResolver\Node\AttributeKey;
-use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\Util\StringUtils;
 final class UseImportNameMatcher
 {
-    /**
-     * @readonly
-     */
-    private BetterNodeFinder $betterNodeFinder;
     /**
      * @readonly
      */
@@ -30,19 +24,9 @@ final class UseImportNameMatcher
      * @var string
      */
     private const SHORT_NAME_REGEX = '#^%s(\\\\[\w]+)?$#i';
-    public function __construct(BetterNodeFinder $betterNodeFinder, UseImportsResolver $useImportsResolver)
+    public function __construct(UseImportsResolver $useImportsResolver)
     {
-        $this->betterNodeFinder = $betterNodeFinder;
         $this->useImportsResolver = $useImportsResolver;
-    }
-    /**
-     * @param Stmt[] $stmts
-     */
-    public function matchNameWithStmts(string $tag, array $stmts): ?string
-    {
-        /** @var Use_[] $uses */
-        $uses = $this->betterNodeFinder->findInstanceOf($stmts, Use_::class);
-        return $this->matchNameWithUses($tag, $uses);
     }
     /**
      * @param array<Use_|GroupUse> $uses
@@ -71,19 +55,19 @@ final class UseImportNameMatcher
         if (!$originalUseUseNode instanceof UseItem) {
             throw new ShouldNotHappenException();
         }
+        $fullyQualifiedName = $prefix . $originalUseUseNode->name->toString();
         if (!$originalUseUseNode->alias instanceof Identifier) {
             $lastName = $originalUseUseNode->name->getLast();
             if (strncmp($tag, $lastName . '\\', strlen($lastName . '\\')) === 0) {
-                $tagName = Strings::after($tag, '\\');
-                return $prefix . $originalUseUseNode->name->toString() . '\\' . $tagName;
+                return $fullyQualifiedName . '\\' . Strings::after($tag, '\\');
             }
-            return $prefix . $originalUseUseNode->name->toString();
+            return $fullyQualifiedName;
         }
         $unaliasedShortClass = Strings::substring($tag, strlen($originalUseUseNode->alias->toString()));
         if (strncmp($unaliasedShortClass, '\\', strlen('\\')) === 0) {
-            return $prefix . $originalUseUseNode->name . $unaliasedShortClass;
+            return $fullyQualifiedName . $unaliasedShortClass;
         }
-        return $prefix . $originalUseUseNode->name . '\\' . $unaliasedShortClass;
+        return $fullyQualifiedName . '\\' . $unaliasedShortClass;
     }
     private function isUseMatchingName(string $tag, UseItem $useItem): bool
     {

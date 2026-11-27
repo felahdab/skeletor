@@ -3,7 +3,7 @@
 declare (strict_types=1);
 namespace Rector\PhpParser\Parser;
 
-use RectorPrefix202608\Nette\Utils\FileSystem;
+use RectorPrefix202611\Nette\Utils\FileSystem;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Expression;
 use PhpParser\NodeTraverser;
@@ -28,7 +28,6 @@ final class SimplePhpParser
         $this->nodeTraverser = new NodeTraverser(new AssignedToNodeVisitor());
     }
     /**
-     * @api tests
      * @return Node[]
      */
     public function parseFile(string $filePath): array

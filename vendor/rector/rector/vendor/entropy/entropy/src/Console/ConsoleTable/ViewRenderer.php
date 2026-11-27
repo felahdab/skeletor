@@ -1,27 +1,24 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\ConsoleTable;
+namespace RectorPrefix202611\Entropy\Console\ConsoleTable;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\Console\ConsoleTable\ValueObject\TableRow;
-use RectorPrefix202608\Entropy\Console\ConsoleTable\ValueObject\TableView;
-use RectorPrefix202608\Entropy\Console\Output\OutputPrinter;
-use RectorPrefix202608\Entropy\Tests\Console\ConsoleTable\ViewRendererTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\Console\ConsoleTable\ValueObject\TableRow;
+use RectorPrefix202611\Entropy\Console\ConsoleTable\ValueObject\TableView;
+use RectorPrefix202611\Entropy\Console\Output\OutputPrinter;
+use RectorPrefix202611\Entropy\Tests\Console\ConsoleTable\ViewRendererTest;
+/**
+ * @see \Entropy\Tests\Console\ConsoleTable\ViewRendererTest
+ */
 final class ViewRenderer
 {
-    /**
-     * @readonly
-     */
-    private OutputPrinter $outputPrinter;
-    /**
-     * @readonly
-     */
-    private ConsoleTable $consoleTable;
     /**
      * @var int Tables span at least this many characters wide
      */
     private const MIN_WIDTH = 60;
+    private OutputPrinter $outputPrinter;
+    private ConsoleTable $consoleTable;
     public function __construct(OutputPrinter $outputPrinter, ConsoleTable $consoleTable)
     {
         $this->outputPrinter = $outputPrinter;

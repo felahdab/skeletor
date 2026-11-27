@@ -8,11 +8,11 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Filesystem;
+namespace RectorPrefix202611\Symfony\Component\Filesystem;
 
-use RectorPrefix202608\Symfony\Component\Filesystem\Exception\FileNotFoundException;
-use RectorPrefix202608\Symfony\Component\Filesystem\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\Filesystem\Exception\IOException;
+use RectorPrefix202611\Symfony\Component\Filesystem\Exception\FileNotFoundException;
+use RectorPrefix202611\Symfony\Component\Filesystem\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Filesystem\Exception\IOException;
 /**
  * Provides basic utility to manipulate the file system.
  *
@@ -73,7 +73,7 @@ class Filesystem
      * Creates a directory recursively.
      *
      * @throws IOException On any directory creation failure
-     * @param string|iterable $dirs
+     * @param iterable|string $dirs
      */
     public function mkdir($dirs, int $mode = 0777): void
     {
@@ -88,7 +88,7 @@ class Filesystem
     }
     /**
      * Checks the existence of files or directories.
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function exists($files): bool
     {
@@ -110,12 +110,12 @@ class Filesystem
      * @param int|null $atime The access time as a Unix timestamp, if not supplied the current system time is used
      *
      * @throws IOException When touch fails
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function touch($files, ?int $time = null, ?int $atime = null): void
     {
         foreach ($this->toIterable($files) as $file) {
-            if (!($time ? self::box('touch', $file, $time, $atime) : self::box('touch', $file))) {
+            if (!(null !== $time ? self::box('touch', $file, $time, $atime) : self::box('touch', $file))) {
                 throw new IOException(\sprintf('Failed to touch "%s": ', $file) . self::$lastError, 0, null, $file);
             }
         }
@@ -124,7 +124,7 @@ class Filesystem
      * Removes files or directories.
      *
      * @throws IOException When removal fails
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function remove($files): void
     {
@@ -145,29 +145,45 @@ class Filesystem
                     throw new IOException(\sprintf('Failed to remove symlink "%s": ', $file) . self::$lastError);
                 }
             } elseif (is_dir($file)) {
-                if (!$isRecursive) {
-                    $tmpName = \dirname(realpath($file)) . '/.!' . strrev(strtr(base64_encode(random_bytes(2)), '/=', '-!'));
-                    if (file_exists($tmpName)) {
-                        try {
-                            self::doRemove([$tmpName], \true);
-                        } catch (IOException $exception) {
+                $tmpDir = null;
+                $origFile = null;
+                try {
+                    if (!$isRecursive && \false !== $realPath = realpath($file)) {
+                        for ($i = 0; $i < 10; ++$i) {
+                            // Keep the temporary suffix within six characters to preserve room for descendant paths.
+                            $tmpName = \dirname($realPath) . '/.' . strtr(base64_encode(random_bytes(2)), ['/' => '-', '+' => '_', '=' => '']);
+                            if (!self::box('mkdir', $tmpName, 0700)) {
+                                continue;
+                            }
+                            $tmpDir = $tmpName;
+                            if (self::box('rename', $file, $tmpDir . '/d')) {
+                                $origFile = $file;
+                                $file = $tmpDir . '/d';
+                            }
+                            break;
                         }
                     }
-                    if (!file_exists($tmpName) && self::box('rename', $file, $tmpName)) {
-                        $origFile = $file;
-                        $file = $tmpName;
-                    } else {
-                        $origFile = null;
+                    try {
+                        $filesystemIterator = new \FilesystemIterator($file, \FilesystemIterator::CURRENT_AS_PATHNAME | \FilesystemIterator::SKIP_DOTS);
+                    } catch (\UnexpectedValueException $e) {
+                        if (!file_exists($file)) {
+                            continue;
+                        }
+                        throw new IOException(\sprintf('Failed to remove directory "%s": ', $file) . $e->getMessage(), 0, $e);
                     }
-                }
-                $filesystemIterator = new \FilesystemIterator($file, \FilesystemIterator::CURRENT_AS_PATHNAME | \FilesystemIterator::SKIP_DOTS);
-                self::doRemove(iterator_to_array($filesystemIterator, \true), \true);
-                if (!self::box('rmdir', $file) && file_exists($file) && !$isRecursive) {
-                    $lastError = self::$lastError;
-                    if (null !== $origFile && self::box('rename', $file, $origFile)) {
-                        $file = $origFile;
+                    self::doRemove(iterator_to_array($filesystemIterator, \true), \true);
+                    if (!self::box('rmdir', $file) && file_exists($file) && !$isRecursive) {
+                        throw new IOException(\sprintf('Failed to remove directory "%s": ', $file) . self::$lastError);
                     }
-                    throw new IOException(\sprintf('Failed to remove directory "%s": ', $file) . $lastError);
+                } catch (IOException $e) {
+                    if (null === $origFile || !self::box('rename', $file, $origFile)) {
+                        throw $e;
+                    }
+                    throw new IOException(str_replace($file, $origFile, $e->getMessage()), 0, $e);
+                } finally {
+                    if (null !== $tmpDir) {
+                        self::box('rmdir', $tmpDir);
+                    }
                 }
             } elseif (!self::box('unlink', $file) && (self::$lastError && strpos(self::$lastError, 'Permission denied') !== \false || file_exists($file))) {
                 throw new IOException(\sprintf('Failed to remove file "%s": ', $file) . self::$lastError);
@@ -182,7 +198,7 @@ class Filesystem
      * @param bool $recursive Whether change the mod recursively or not
      *
      * @throws IOException When the change fails
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function chmod($files, int $mode, int $umask = 00, bool $recursive = \false): void
     {
@@ -206,7 +222,7 @@ class Filesystem
      * @param bool       $recursive Whether change the owner recursively or not
      *
      * @throws IOException When the change fails
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function chown($files, $user, bool $recursive = \false): void
     {
@@ -234,7 +250,7 @@ class Filesystem
      * @param bool       $recursive Whether change the group recursively or not
      *
      * @throws IOException When the change fails
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     public function chgrp($files, $group, bool $recursive = \false): void
     {
@@ -469,11 +485,7 @@ class Filesystem
         }
         // Iterate in destination folder to remove obsolete entries
         if ($this->exists($targetDir) && isset($options['delete']) && $options['delete']) {
-            $deleteIterator = $iterator;
-            if (null === $deleteIterator) {
-                $flags = \FilesystemIterator::SKIP_DOTS;
-                $deleteIterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($targetDir, $flags), \RecursiveIteratorIterator::CHILD_FIRST);
-            }
+            $deleteIterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($targetDir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             $targetDirLen = \strlen($targetDir);
             foreach ($deleteIterator as $file) {
                 $origin = $originDir . substr($file->getPathname(), $targetDirLen);
@@ -544,7 +556,14 @@ class Filesystem
             $tmpFile = $dir . '/' . $prefix . bin2hex(random_bytes(4)) . $suffix;
             // Use fopen instead of file_exists as some streams do not support stat
             // Use mode 'x+' to atomically check existence and create to avoid a TOCTOU vulnerability
-            if (!$handle = self::box('fopen', $tmpFile, 'x+')) {
+            // Force the umask so that the file is created private, as PHP's tempnam() does
+            $umask = umask(077);
+            try {
+                $handle = self::box('fopen', $tmpFile, 'x+');
+            } finally {
+                umask($umask);
+            }
+            if (!$handle) {
                 continue;
             }
             // Close the file if it was successfully opened
@@ -629,7 +648,7 @@ class Filesystem
         return $content;
     }
     /**
-     * @param string|iterable $files
+     * @param iterable|string $files
      */
     private function toIterable($files): iterable
     {

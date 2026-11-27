@@ -22,10 +22,10 @@ use PhpParser\NodeVisitor;
 use PHPStan\Type\Constant\ConstantIntegerType;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\Rector\AbstractRector;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\Php52\Rector\Switch_\ContinueToBreakInSwitchRector\ContinueToBreakInSwitchRectorTest
  */
@@ -42,7 +42,7 @@ final class ContinueToBreakInSwitchRector extends AbstractRector implements MinP
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::CONTINUE_TO_BREAK;
+        return PhpVersion::PHP_52;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -132,7 +132,7 @@ CODE_SAMPLE
         });
     }
     /**
-     * @return \PhpParser\Node\Stmt\Continue_|\PhpParser\Node\Stmt\Break_
+     * @return \PhpParser\Node\Stmt\Break_|\PhpParser\Node\Stmt\Continue_
      */
     private function processVariableNum(Continue_ $continue, Variable $numVariable)
     {

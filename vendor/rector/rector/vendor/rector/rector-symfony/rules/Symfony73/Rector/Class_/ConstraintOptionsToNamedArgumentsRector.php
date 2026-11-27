@@ -14,11 +14,11 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\Symfony\Enum\SymfonyClass;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Symfony\Tests\Symfony73\Rector\Class_\ConstraintOptionsToNamedArgumentsRector\ConstraintOptionsToNamedArgumentsRectorTest
  */
@@ -142,6 +142,17 @@ CODE_SAMPLE
         }
         if ($namedArgs === []) {
             return null;
+        }
+        // keep named arguments passed next to the options array
+        $namedArgNames = array_map(static fn(Arg $arg): string => (string) $arg->name, $namedArgs);
+        foreach (array_slice($args, 1) as $arg) {
+            if (!$arg->name instanceof Identifier || $arg->unpack) {
+                return null;
+            }
+            if (in_array($arg->name->toString(), $namedArgNames, \true)) {
+                return null;
+            }
+            $namedArgs[] = $arg;
         }
         $node->args = $namedArgs;
         return $node;

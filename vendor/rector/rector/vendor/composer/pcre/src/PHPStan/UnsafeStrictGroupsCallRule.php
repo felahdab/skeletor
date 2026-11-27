@@ -1,10 +1,10 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Composer\Pcre\PHPStan;
+namespace RectorPrefix202611\Composer\Pcre\PHPStan;
 
-use RectorPrefix202608\Composer\Pcre\Preg;
-use RectorPrefix202608\Composer\Pcre\Regex;
+use RectorPrefix202611\Composer\Pcre\Preg;
+use RectorPrefix202611\Composer\Pcre\Regex;
 use PhpParser\Node;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Name\FullyQualified;

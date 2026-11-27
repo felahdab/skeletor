@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatterInterface;
-use RectorPrefix202608\Symfony\Component\String\UnicodeString;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatterInterface;
+use RectorPrefix202611\Symfony\Component\String\UnicodeString;
 /**
  * Helper is the base class for all helper classes.
  *
@@ -81,7 +81,7 @@ abstract class Helper implements HelperInterface
     }
     /**
      * @return string
-     * @param int|float $secs
+     * @param float|int $secs
      */
     public static function formatTime($secs, int $precision = 1)
     {

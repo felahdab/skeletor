@@ -1,14 +1,12 @@
 ---
 title: Overview
 ---
-import Aside from "@components/Aside.astro"
-import AutoScreenshot from "@components/AutoScreenshot.astro"
 
 ## Introduction
 
 Tables are a common UI pattern for displaying lists of records in web applications. Filament provides a PHP-based API for defining tables with many features, while also being incredibly customizable.
 
-<AutoScreenshot name="tables/example" alt="Table" version="5.x" />
+<AutoScreenshot name="tables/example" alt="Table" />
 
 ### Defining table columns
 
@@ -35,7 +33,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/overview/columns" alt="Table with columns" version="5.x" />
+<AutoScreenshot name="tables/overview/columns" alt="Table with columns" />
 
 In this example, there are 3 columns in the table. The first two display [text](columns/text) - the title and slug of each row in the table. The third column displays an [icon](columns/icon), either a green check or a red cross depending on if the row is featured or not.
 
@@ -50,7 +48,7 @@ TextColumn::make('title')
     ->searchable()
 ```
 
-<AutoScreenshot name="tables/overview/searchable-columns" alt="Table with searchable column" version="5.x" />
+<AutoScreenshot name="tables/overview/searchable-columns" alt="Table with searchable column" />
 
 You can make multiple columns searchable, and Filament will be able to search for matches within any of them, all at once.
 
@@ -63,7 +61,7 @@ TextColumn::make('title')
     ->sortable()
 ```
 
-<AutoScreenshot name="tables/overview/sortable-columns" alt="Table with sortable column" version="5.x" />
+<AutoScreenshot name="tables/overview/sortable-columns" alt="Table with sortable column" />
 
 #### Accessing related data from columns
 
@@ -75,7 +73,7 @@ use Filament\Tables\Columns\TextColumn;
 TextColumn::make('author.name')
 ```
 
-<AutoScreenshot name="tables/overview/relationship-columns" alt="Table with relationship column" version="5.x" />
+<AutoScreenshot name="tables/overview/relationship-columns" alt="Table with relationship column" />
 
 In this case, Filament will search for an `author` relationship on the `Post` model, and then display the `name` attribute of that relationship. We call this "dot notation", and you can use it to display any attribute of any relationship, even nested relationships. Filament uses this dot notation to eager-load the results of that relationship for you.
 
@@ -138,7 +136,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/overview/filters" alt="Table with filters" version="5.x" />
+<AutoScreenshot name="tables/overview/filters" alt="Table with filters" />
 
 In this example, we have defined 2 table filters. On the table, there is now a "filter" icon button in the top corner. Clicking it will open a dropdown with the 2 filters we have defined.
 
@@ -157,6 +155,7 @@ use App\Models\Post;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Tables\Table;
 
 public function table(Table $table): Table
 {
@@ -186,13 +185,15 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/overview/actions" alt="Table with actions" version="5.x" />
+<AutoScreenshot name="tables/overview/actions" alt="Table with actions" />
 
-In this example, we define 2 actions for table rows. The first action is a "feature" action. When clicked, it will set the `is_featured` attribute on the record to `true` - which is written within the `action()` method. Using the `hidden()` method, the action will be hidden if the record is already featured. The second action is an "unfeature" action. When clicked, it will set the `is_featured` attribute on the record to `false`. Using the `visible()` method, the action will be hidden if the record is not featured.
+The `feature` and `unfeature` actions update the row's record. Their `hidden()` and `visible()` conditions show the appropriate action for its current state.
 
-We also define a bulk action. When bulk actions are defined, each row in the table will have a checkbox. This bulk action is [built-in to Filament](../actions/delete#bulk-delete), and it will delete all selected records. However, you can [write your own custom bulk actions](actions#bulk-actions) easily too.
+Custom actions need [explicit authorization](../actions/overview#authorization). Visibility based on a record's featured state does not replace authorization.
 
-<AutoScreenshot name="tables/overview/actions-modal" alt="Table with action modal open" version="5.x" />
+We also define a bulk action. When bulk actions are defined, each row in the table will have a checkbox. This bulk action is [built-in to Filament](../actions/delete), and it will delete all selected records. However, you can [write your own custom bulk actions](actions#bulk-actions) easily too.
+
+<AutoScreenshot name="tables/overview/actions-modal" alt="Table with action modal open" />
 
 Actions can also open modals to request confirmation from the user, as well as render forms inside to collect extra data. It's a good idea to read the [Actions documentation](../actions) to learn more about their extensive capabilities throughout Filament.
 
@@ -200,7 +201,7 @@ Actions can also open modals to request confirmation from the user, as well as r
 
 By default, Filament tables will be paginated. The user can choose between 5, 10, 25, and 50 records per page. If there are more records than the selected number, the user can navigate between pages using the pagination buttons.
 
-<AutoScreenshot name="tables/pagination/default" alt="Table with default pagination" version="5.x" />
+<AutoScreenshot name="tables/pagination/default" alt="Table with default pagination" />
 
 ### Customizing the pagination options
 
@@ -216,9 +217,8 @@ public function table(Table $table): Table
 }
 ```
 
-<Aside variant="warning">
-    Be aware when using very high numbers and `all` as large number of records can cause performance issues.
-</Aside>
+> [!WARNING]
+> Be aware when using very high numbers and `all` as large number of records can cause performance issues.
 
 ### Customizing the default pagination page option
 
@@ -234,9 +234,68 @@ public function table(Table $table): Table
 }
 ```
 
-<Aside variant="info">
-    Make sure that the default pagination page option is included in the [pagination options](#customizing-the-pagination-options).
-</Aside>
+> [!NOTE]
+> Make sure that the default pagination page option is included in the [pagination options](#customizing-the-pagination-options).
+
+### Enforcing the pagination options
+
+By default, pagination options control the choices displayed in the page-size selector, not the values accepted from a client request. You can use `enforcePaginationPageOptions()` to restrict the page size to the configured options:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->paginated([10, 25, 50])
+        ->enforcePaginationPageOptions();
+}
+```
+
+This can be useful for large tables where you want to prevent a modified client request from loading more records per page than you offer in the selector. An invalid page size falls back to a valid saved selection or the default pagination option. If the saved selection is no longer listed, Filament discards it and uses the first option. Numeric strings submitted by the selector are accepted.
+
+> [!WARNING]
+> Enforcement does not impose an additional limit on the options you configure. If you include `'all'` or a very large number, users can still request that many records. Choose options appropriate for your data and server capacity. Enforcement also does not enable pagination for a table configured with `paginated(false)`.
+
+You can enable enforcement for all tables in the `boot()` method of a service provider:
+
+```php
+use Filament\Tables\Table;
+
+Table::configureUsing(function (Table $table): void {
+    $table->enforcePaginationPageOptions();
+});
+```
+
+Before enabling it globally, check tables that set their page size directly in PHP: when options are listed, the size must be included in that list. You can opt an individual table out using `enforcePaginationPageOptions(false)`.
+
+For a fixed page size without a page-size selector, you can provide a single option, such as `paginated([25])`. If you instead provide an empty options list, enforcement uses the configured `defaultPaginationPageOption()`, or the size initialized in the Livewire `$tableRecordsPerPage` property when the component first mounts. Saved or client-selected sizes do not replace that initial value. If neither is specified, it uses 10:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->paginationPageOptions([])
+        ->defaultPaginationPageOption(25)
+        ->enforcePaginationPageOptions();
+}
+```
+
+### Disabling records per page persistence in the user's session
+
+By default, the selected number of records per page is persisted in the user's session. To disable this behavior, use the `persistRecordsPerPageInSession()` method:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->persistRecordsPerPageInSession(false);
+}
+```
 
 ### Displaying links to the first and the last pagination page
 
@@ -252,7 +311,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/pagination/extreme" alt="Table with extreme pagination links" version="5.x" />
+<AutoScreenshot name="tables/pagination/extreme" alt="Table with extreme pagination links" />
 
 ### Using simple pagination
 
@@ -269,7 +328,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/pagination/simple" alt="Table with simple pagination" version="5.x" />
+<AutoScreenshot name="tables/pagination/simple" alt="Table with simple pagination" />
 
 ### Using cursor pagination
 
@@ -286,13 +345,13 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/pagination/cursor" alt="Table with cursor pagination" version="5.x" />
+<AutoScreenshot name="tables/pagination/cursor" alt="Table with cursor pagination" />
 
-### Preventing query string conflicts with the pagination page
+### Identifying tables
 
 By default, Livewire stores the pagination state in a `page` parameter of the URL query string. If you have multiple tables on the same page, this will mean that the pagination state of one table may be overwritten by the state of another table.
 
-To fix this, you may define a `$table->queryStringIdentifier()`, to return a unique query string identifier for that table:
+To fix this, you may define a unique `$table->identifier()` for each table:
 
 ```php
 use Filament\Tables\Table;
@@ -300,9 +359,26 @@ use Filament\Tables\Table;
 public function table(Table $table): Table
 {
     return $table
-        ->queryStringIdentifier('users');
+        ->identifier('users');
 }
 ```
+
+The identifier also distinguishes the table's [persisted session state](#persisting-the-table-state-in-the-users-session) from other tables that use the same Livewire component class. Tables without an identifier continue to share the component class's default persisted state. When you add an identifier to an existing table, it starts with fresh persisted state instead of importing the state previously shared by the component class.
+
+By default, the identifier is also used to identify the table's pagination query string parameter. To use a different identifier for the pagination query string, you may pass it to `queryStringIdentifier()`:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->identifier('users')
+        ->queryStringIdentifier('table');
+}
+```
+
+The `queryStringIdentifier()` only changes the pagination query string parameter, not the table's persisted session state.
 
 ### Disabling pagination
 
@@ -337,9 +413,11 @@ public function table(Table $table): Table
 
 When using a [resource](../resources) table, the URL for each row is usually already set up for you, but this method can be called to override the default URL for each row.
 
-<Aside variant="tip">
-    You can also [override the URL](columns/overview#opening-urls) for a specific column, or [trigger an action](columns/overview#triggering-actions) when a column is clicked.
-</Aside>
+> [!CAUTION]
+> If you are passing user-controlled data to the `recordUrl()` method, you should validate that the URL does not use a dangerous scheme such as `javascript:` or `data:`. Failing to do so could expose your application to XSS attacks. The simplest way to guard against this is to wrap the value in Filament's [`Str::sanitizeUrl()`](../advanced/security#validating-user-input) helper, which returns `null` for any URL that does not use `http`/`https` (or a relative path).
+
+> [!TIP]
+> You can also [override the URL](columns/overview#opening-urls) for a specific column, or [trigger an action](columns/overview#triggering-actions) when a column is clicked.
 
 You may also open the URL in a new tab:
 
@@ -371,7 +449,7 @@ The `sort` database column in this example will be used to store the order of re
 
 When making the table reorderable, a new button will be available on the table to toggle reordering.
 
-<AutoScreenshot name="tables/reordering" alt="Table with reorderable rows" version="5.x" />
+<AutoScreenshot name="tables/reordering" alt="Table with reorderable rows" />
 
 The `reorderable()` method accepts the name of a column to store the record order in. If you use something like [`spatie/eloquent-sortable`](https://github.com/spatie/eloquent-sortable) with an order column such as `order_column`, you may use this instead:
 
@@ -442,7 +520,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/reordering/custom-trigger-action" alt="Table with reorderable rows and a custom trigger action" version="5.x" />
+<AutoScreenshot name="tables/reordering/custom-trigger-action" alt="Table with reorderable rows and a custom trigger action" />
 
 ### Running code before and after reordering
 
@@ -478,6 +556,7 @@ public function table(Table $table): Table
         ->columns([
             // ...
         ]);
+}
 ```
 
 You can also add a description below the heading using the `$table->description()` method:
@@ -493,9 +572,10 @@ public function table(Table $table): Table
         ->columns([
             // ...
         ]);
+}
 ```
 
-<AutoScreenshot name="tables/heading" alt="Table with heading and description" version="5.x" />
+<AutoScreenshot name="tables/heading" alt="Table with heading and description" />
 
 You can pass a view to the `$table->header()` method to customize the entire header HTML:
 
@@ -511,6 +591,7 @@ public function table(Table $table): Table
         ->columns([
             // ...
         ]);
+}
 ```
 
 ## Polling table content
@@ -527,9 +608,9 @@ public function table(Table $table): Table
 }
 ```
 
-## Deferring loading
+## Lazy loading table data
 
-Tables with lots of data might take a while to load, in which case you can load the table data asynchronously using the `deferLoading()` method:
+Tables with lots of data might take a while to load, in which case you can load the table data asynchronously using the `lazyLoaded()` method. The data loads in a separate request when the table enters the viewport:
 
 ```php
 use Filament\Tables\Table;
@@ -537,9 +618,80 @@ use Filament\Tables\Table;
 public function table(Table $table): Table
 {
     return $table
-        ->deferLoading();
+        ->lazyLoaded();
 }
 ```
+
+### Customizing the initial loading placeholder
+
+You may replace the spinner and loading text shown before a lazy table's records have loaded using `loadingPlaceholder()`:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->lazyLoaded()
+        ->loadingPlaceholder(fn () => view('tables.loading-placeholder'));
+}
+```
+
+You may return a Blade view or an `Illuminate\Support\HtmlString` containing trusted HTML. Filament preserves the table shell and its accessible loading announcement. The custom content is decorative and hidden from assistive technologies, so it should not contain interactive controls.
+
+This placeholder is only shown during the initial lazy load. To show skeletons while already-loaded records are refreshed, use [`loadingSkeleton()`](#displaying-a-loading-skeleton) instead.
+
+To set the initial placeholder globally, call `Table::configureUsing()` in a service provider's `boot()` method:
+
+```php
+use Filament\Tables\Table;
+
+Table::configureUsing(function (Table $table): void {
+    $table->loadingPlaceholder(fn () => view('tables.loading-placeholder'));
+});
+```
+
+You may call `loadingPlaceholder(null)` on an individual table to restore the default spinner and loading text.
+
+## Displaying a loading skeleton
+
+You may display a skeleton over the current table records while pagination, sorting, filtering, or searching updates them using the `loadingSkeleton()` method:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->loadingSkeleton();
+}
+```
+
+<AutoScreenshot name="tables/loading-skeleton" alt="Table displaying loading skeletons" />
+
+To enable the loading skeleton for all tables, you may use `Table::configureUsing()` in the `boot()` method of a service provider:
+
+```php
+use Filament\Tables\Table;
+
+Table::configureUsing(function (Table $table): void {
+    $table->loadingSkeleton();
+});
+```
+
+### Customizing the loading skeleton styles
+
+The loading skeleton's background color, border radius, and animation are controlled by CSS variables on the `.fi-ta-content-loading` element. You may customize these variables in your [theme's CSS file](../styling/overview#creating-a-custom-theme):
+
+```css
+.fi-ta-content-loading {
+    --loading-skeleton-animation: var(--animate-pulse);
+    --loading-skeleton-bg: var(--primary-200);
+    --loading-skeleton-border-radius: var(--radius-lg);
+}
+```
+
+These variables are inherited by all loading skeletons in the table, including those that you add to [custom columns](columns/custom-columns#adding-a-loading-skeleton).
 
 ## Searching records with Laravel Scout
 
@@ -554,9 +706,10 @@ public function table(Table $table): Table
 {
     return $table
         ->searchUsing(fn (Builder $query, string $search) => $query->whereKey(Post::search($search)->keys()));
+}
 ```
 
-Under normal circumstances Scout uses the `whereKey()` (`whereIn()`) method to retrieve results internally, so there is no performance penalty for using it.
+This loads the matching IDs from Scout and filters the table's Eloquent query with them. Check performance with your search engine and dataset, especially when searches match many records.
 
 For the global search input to show, at least one column in the table needs to be `searchable()`. Alternatively, if you are using Scout to control which columns are searchable already, you can simply pass `searchable()` to the entire table instead:
 
@@ -569,6 +722,42 @@ public function table(Table $table): Table
         ->searchable();
 }
 ```
+
+## Persisting the table state in the user's session
+
+Filament can remember a table's [filters](filters#persisting-filters-in-the-users-session), [search](columns#persisting-the-search-in-the-users-session), [sort](columns#persisting-the-sort-in-the-users-session), [grouping](grouping#persisting-the-grouping-in-the-users-session), [column manager](columns#disabling-column-persistence-in-the-users-session), and [records per page](#disabling-records-per-page-persistence-in-the-users-session) state in the user's session, so it is restored when they return to the table. Each feature has its own method, but you can toggle all of them at once using the `persistInSession()` method:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->columns([
+            // ...
+        ])
+        ->persistInSession();
+}
+```
+
+Passing `false` disables every kind of session persistence, including the column manager, which is persisted by default:
+
+```php
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->columns([
+            // ...
+        ])
+        ->persistInSession(false);
+}
+```
+
+When using Filament tenancy, persisted filters, global searches, and individual column searches are isolated to the current tenant because they select tenant-specific records. Structural preferences such as sorting, grouping, column configuration, and records per page remain shared between tenants for the same table component and [identifier](#identifying-tables).
+
+In existing applications that use tenancy, persisted searches will start fresh for each tenant after upgrading. Existing search state remains available when no tenant is active. Other existing state keeps its current tenant-sharing behavior.
 
 ## Styling table rows
 
@@ -586,7 +775,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/striped" alt="Table with striped rows" version="5.x" />
+<AutoScreenshot name="tables/striped" alt="Table with striped rows" />
 
 ### Custom row classes
 
@@ -610,7 +799,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/custom-row-classes" alt="Table with custom row classes" version="5.x" />
+<AutoScreenshot name="tables/custom-row-classes" alt="Table with custom row classes" />
 
 ## Global settings
 

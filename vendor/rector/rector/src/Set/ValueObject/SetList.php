@@ -3,9 +3,6 @@
 declare (strict_types=1);
 namespace Rector\Set\ValueObject;
 
-/**
- * @api
- */
 final class SetList
 {
     /**
@@ -26,16 +23,6 @@ final class SetList
      */
     public const DEAD_CODE = __DIR__ . '/../../../config/set/dead-code.php';
     /**
-     * @deprecated Niche set for a rarely used extension, it is empty now and will be removed.
-     * Register RenameClassRector and RenameMethodRector with your own configuration instead.
-     * @var string
-     */
-    public const GMAGICK_TO_IMAGICK = __DIR__ . '/../../../config/set/gmagick-to-imagick.php';
-    /**
-     * @var string
-     */
-    public const NAMING = __DIR__ . '/../../../config/set/naming.php';
-    /**
      * @var string
      */
     public const NAMED_ARGS = __DIR__ . '/../../../config/set/named-args.php';
@@ -44,74 +31,6 @@ final class SetList
      * @var string
      */
     public const RECTOR_PRESET = __DIR__ . '/../../../config/set/rector-preset.php';
-    /**
-     * @var string
-     */
-    public const PHP_52 = __DIR__ . '/../../../config/set/php52.php';
-    /**
-     * @var string
-     */
-    public const PHP_53 = __DIR__ . '/../../../config/set/php53.php';
-    /**
-     * @var string
-     */
-    public const PHP_54 = __DIR__ . '/../../../config/set/php54.php';
-    /**
-     * @var string
-     */
-    public const PHP_55 = __DIR__ . '/../../../config/set/php55.php';
-    /**
-     * @var string
-     */
-    public const PHP_56 = __DIR__ . '/../../../config/set/php56.php';
-    /**
-     * @var string
-     */
-    public const PHP_70 = __DIR__ . '/../../../config/set/php70.php';
-    /**
-     * @var string
-     */
-    public const PHP_71 = __DIR__ . '/../../../config/set/php71.php';
-    /**
-     * @var string
-     */
-    public const PHP_72 = __DIR__ . '/../../../config/set/php72.php';
-    /**
-     * @var string
-     */
-    public const PHP_73 = __DIR__ . '/../../../config/set/php73.php';
-    /**
-     * @var string
-     */
-    public const PHP_74 = __DIR__ . '/../../../config/set/php74.php';
-    /**
-     * @var string
-     */
-    public const PHP_80 = __DIR__ . '/../../../config/set/php80.php';
-    /**
-     * @var string
-     */
-    public const PHP_81 = __DIR__ . '/../../../config/set/php81.php';
-    /**
-     * @var string
-     */
-    public const PHP_82 = __DIR__ . '/../../../config/set/php82.php';
-    /**
-     * @var string
-     */
-    public const PHP_83 = __DIR__ . '/../../../config/set/php83.php';
-    /**
-     * @var string
-     */
-    public const PHP_84 = __DIR__ . '/../../../config/set/php84.php';
-    /**
-     * @var string
-     */
-    public const PHP_85 = __DIR__ . '/../../../config/set/php85.php';
-    /**
-     * @var string
-     */
-    public const PHP_86 = __DIR__ . '/../../../config/set/php86.php';
     /**
      * @var string
      */
@@ -127,21 +46,14 @@ final class SetList
     /**
      * @var string
      */
-    public const EARLY_RETURN = __DIR__ . '/../../../config/set/early-return.php';
-    /**
-     * @var string
-     */
-    public const INSTANCEOF = __DIR__ . '/../../../config/set/instanceof.php';
-    /**
-     * @var string
-     */
-    public const IF = __DIR__ . '/../../../config/set/if.php';
-    /**
-     * @var string
-     */
     public const CARBON = __DIR__ . '/../../../config/set/datetime-to-carbon.php';
     /**
      * @var string
      */
     public const BEHAT_ANNOTATIONS_TO_ATTRIBUTES = __DIR__ . '/../../../config/set/behat-annotations-to-attributes.php';
+    /**
+     * All PHP version rules in one set; each rule gates itself by PHP version at runtime
+     * @var string
+     */
+    public const PHP_VERSION_BASED_SET = __DIR__ . '/../../../config/set/php-version-based.php';
 }

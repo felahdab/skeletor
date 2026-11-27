@@ -87,7 +87,7 @@ final class CollectionTypeResolver
         return null;
     }
     /**
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param $property
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property $property
      */
     public function hasIndexBy($property): bool
     {
@@ -142,7 +142,7 @@ final class CollectionTypeResolver
             return null;
         }
         $fullyQualifiedTargetEntity = $this->shortClassExpander->resolveFqnTargetEntity($targetEntityClass, $property);
-        return new FullyQualifiedObjectType($fullyQualifiedTargetEntity);
+        return new FullyQualifiedObjectType(ltrim($fullyQualifiedTargetEntity, '\\'));
     }
     /**
      * @param Arg[] $args

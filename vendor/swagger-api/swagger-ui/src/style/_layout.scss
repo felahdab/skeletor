@@ -47,6 +47,15 @@
   flex-direction: column;
 }
 
+.operations-virtual {
+  &__item {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+  }
+}
+
 .try-out.btn-group {
   padding: 0;
   display: flex;
@@ -421,6 +430,10 @@
 
   &.opblock-query {
     @include mixins.method($color-query);
+  }
+
+  &.opblock-custom {
+    @include mixins.method($color-custom-method);
   }
 
   &.opblock-deprecated {
@@ -953,7 +966,21 @@ a.nostyle {
       padding: 4px 4px 2px;
       white-space: pre;
     }
+
+    &--unsupported-dialect code {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   }
+
+  &__dialects {
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.wrapper.json-schema-document {
+  margin: 30px auto;
 }
 
 .opblock-link {

@@ -1,15 +1,15 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Container;
+namespace RectorPrefix202611\Entropy\Container;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\FileSystem\FileFinder;
-use RectorPrefix202608\Entropy\Reflection\ClassNameResolver;
-use RectorPrefix202608\Entropy\Tests\Container\Autodiscovery\AutodiscoveryTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\FileSystem\FileFinder;
+use RectorPrefix202611\Entropy\Reflection\ClassNameResolver;
+use RectorPrefix202611\Entropy\Tests\Container\Autodiscovery\AutodiscoveryTest;
+use RectorPrefix202611\Entropy\Validation\Assert;
 use ReflectionClass;
 use Throwable;
-use RectorPrefix202608\Webmozart\Assert\Assert;
 /**
  * Registers project classes to services automatically
  */
@@ -35,7 +35,8 @@ final class Autodiscovery
         if ($reflectionClass->isSubclassOf(Throwable::class)) {
             return \true;
         }
-        if (method_exists($reflectionClass, 'isEnum') ? $reflectionClass->isEnum() : \false) {
+        // isEnum() exists on PHP 8.1+; on older versions there are no enums to skip
+        if (\PHP_VERSION_ID >= 80100 && (method_exists($reflectionClass, 'isEnum') ? $reflectionClass->isEnum() : \false)) {
             return \true;
         }
         // no parent class/interface, nothing to register

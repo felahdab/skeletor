@@ -7,8 +7,8 @@ use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Identifier;
+use PHPStan\Reflection\ExtendedMethodReflection;
 use PHPStan\Reflection\FunctionReflection;
-use PHPStan\Reflection\MethodReflection;
 use PHPStan\Reflection\ParameterReflection;
 use Rector\NodeTypeResolver\PHPStan\ParametersAcceptorSelectorVariantsWrapper;
 use Rector\PHPStan\ScopeFetcher;
@@ -19,6 +19,13 @@ final class CallLikeArgumentNameAdder
      * @readonly
      */
     private ReflectionResolver $reflectionResolver;
+    /**
+     * Internal functions that reflection reports as named-argument capable,
+     * but reject named arguments at runtime due to alternate signatures.
+     *
+     * @var string[]
+     */
+    private const NO_NAMED_ARGUMENTS_FUNCTION_NAMES = ['session_set_save_handler'];
     public function __construct(ReflectionResolver $reflectionResolver)
     {
         $this->reflectionResolver = $reflectionResolver;
@@ -36,7 +43,13 @@ final class CallLikeArgumentNameAdder
             return null;
         }
         $reflection = $this->reflectionResolver->resolveFunctionLikeReflectionFromCall($callLike);
-        if (!$reflection instanceof FunctionReflection && !$reflection instanceof MethodReflection) {
+        if (!$reflection instanceof FunctionReflection && !$reflection instanceof ExtendedMethodReflection) {
+            return null;
+        }
+        if (!$reflection->acceptsNamedArguments()->yes()) {
+            return null;
+        }
+        if ($reflection instanceof FunctionReflection && in_array($reflection->getName(), self::NO_NAMED_ARGUMENTS_FUNCTION_NAMES, \true)) {
             return null;
         }
         $scope = ScopeFetcher::fetch($callLike);

@@ -3,13 +3,12 @@
 declare (strict_types=1);
 namespace Rector\Console\Style;
 
-use RectorPrefix202608\OndraM\CiDetector\CiDetector;
-use Override;
-use RectorPrefix202608\Symfony\Component\Console\Exception\RuntimeException;
-use RectorPrefix202608\Symfony\Component\Console\Helper\ProgressBar;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
+use RectorPrefix202611\OndraM\CiDetector\CiDetector;
+use RectorPrefix202611\Symfony\Component\Console\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\Console\Helper\ProgressBar;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Style\SymfonyStyle;
 final class RectorStyle extends SymfonyStyle
 {
     private ?ProgressBar $progressBar = null;
@@ -28,7 +27,6 @@ final class RectorStyle extends SymfonyStyle
     /**
      * @see https://github.com/phpstan/phpstan-src/commit/0993d180e5a15a17631d525909356081be59ffeb
      */
-    #[Override]
     public function createProgressBar(int $max = 0): ProgressBar
     {
         $progressBar = parent::createProgressBar($max);
@@ -50,7 +48,6 @@ final class RectorStyle extends SymfonyStyle
         $this->progressBar = $progressBar;
         return $progressBar;
     }
-    #[Override]
     public function progressAdvance(int $step = 1): void
     {
         // hide progress bar in tests

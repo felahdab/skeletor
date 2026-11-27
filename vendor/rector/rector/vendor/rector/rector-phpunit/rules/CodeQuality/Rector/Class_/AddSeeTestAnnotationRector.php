@@ -11,11 +11,12 @@ use PHPStan\PhpDocParser\Ast\PhpDoc\PhpDocTagNode;
 use PHPStan\Reflection\ReflectionProvider;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfo;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
+use Rector\BetterPhpDocParser\PhpDocParser\ClassAnnotationMatcher;
 use Rector\Comments\NodeDocBlock\DocBlockUpdater;
 use Rector\PHPUnit\Naming\TestClassNameResolver;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\PHPUnit\Tests\CodeQuality\Rector\Class_\AddSeeTestAnnotationRector\AddSeeTestAnnotationRectorTest
  */
@@ -38,15 +39,20 @@ final class AddSeeTestAnnotationRector extends AbstractRector
      */
     private PhpDocInfoFactory $phpDocInfoFactory;
     /**
+     * @readonly
+     */
+    private ClassAnnotationMatcher $classAnnotationMatcher;
+    /**
      * @var string
      */
     private const SEE = 'see';
-    public function __construct(ReflectionProvider $reflectionProvider, TestClassNameResolver $testClassNameResolver, DocBlockUpdater $docBlockUpdater, PhpDocInfoFactory $phpDocInfoFactory)
+    public function __construct(ReflectionProvider $reflectionProvider, TestClassNameResolver $testClassNameResolver, DocBlockUpdater $docBlockUpdater, PhpDocInfoFactory $phpDocInfoFactory, ClassAnnotationMatcher $classAnnotationMatcher)
     {
         $this->reflectionProvider = $reflectionProvider;
         $this->testClassNameResolver = $testClassNameResolver;
         $this->docBlockUpdater = $docBlockUpdater;
         $this->phpDocInfoFactory = $phpDocInfoFactory;
+        $this->classAnnotationMatcher = $classAnnotationMatcher;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -98,10 +104,10 @@ CODE_SAMPLE
         }
         $possibleTestClassNames = $this->testClassNameResolver->resolve($className);
         $matchingTestClassName = $this->matchExistingClassName($possibleTestClassNames);
-        $phpDocInfo = $this->phpDocInfoFactory->createFromNodeOrEmpty($node);
         if ($matchingTestClassName === null) {
             return null;
         }
+        $phpDocInfo = $this->phpDocInfoFactory->createFromNodeOrEmpty($node);
         if ($this->hasAlreadySeeAnnotation($phpDocInfo, $matchingTestClassName)) {
             return null;
         }
@@ -130,6 +136,11 @@ CODE_SAMPLE
             $genericTagValueNode = $seePhpDocTagNode->value;
             $seeTagClass = ltrim($genericTagValueNode->value, '\\');
             if ($this->reflectionProvider->hasClass($seeTagClass)) {
+                return \true;
+            }
+            // the @see value can be a short name, imported or in the current namespace
+            $resolvedSeeTagClass = $this->classAnnotationMatcher->resolveTagFullyQualifiedName($seeTagClass, $class);
+            if ($this->reflectionProvider->hasClass($resolvedSeeTagClass)) {
                 return \true;
             }
         }

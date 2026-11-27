@@ -13,12 +13,12 @@ use PhpParser\Node\Expr\Variable;
 use PHPStan\Type\ObjectType;
 use Rector\NodeAnalyzer\ArgsAnalyzer;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\Symfony\Enum\SymfonyClass;
 use Rector\Symfony\TypeAnalyzer\ControllerAnalyzer;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @changelog https://github.com/symfony/symfony/blob/4.4/UPGRADE-4.4.md#security
  *
@@ -96,7 +96,7 @@ CODE_SAMPLE
     }
     /**
      * @param MethodCall $node
-     * @return \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\BinaryOp\BooleanOr|null
+     * @return \PhpParser\Node\Expr\BinaryOp\BooleanOr|\PhpParser\Node\Expr\MethodCall|null
      */
     public function refactor(Node $node)
     {
@@ -107,6 +107,9 @@ CODE_SAMPLE
             }
             return null;
         }
+        if (!$this->isName($node->name, 'isGranted')) {
+            return null;
+        }
         $objectType = $this->nodeTypeResolver->getType($node->var);
         if (!$objectType instanceof ObjectType) {
             return null;
@@ -115,14 +118,11 @@ CODE_SAMPLE
         if (!$authorizationChecker->isSuperTypeOf($objectType)->yes()) {
             return null;
         }
-        if (!$this->isName($node->name, 'isGranted')) {
-            return null;
-        }
         return $this->handleIsGranted($node);
     }
     /**
      * @param Arg[] $args
-     * @return \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\BinaryOp\BooleanOr|null
+     * @return \PhpParser\Node\Expr\BinaryOp\BooleanOr|\PhpParser\Node\Expr\MethodCall|null
      */
     private function processExtractIsGranted(MethodCall $methodCall, Array_ $array, array $args)
     {
@@ -156,7 +156,7 @@ CODE_SAMPLE
         return $booleanOr;
     }
     /**
-     * @return \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\BinaryOp\BooleanOr|null
+     * @return \PhpParser\Node\Expr\BinaryOp\BooleanOr|\PhpParser\Node\Expr\MethodCall|null
      */
     private function processControllerMethods(MethodCall $methodCall)
     {
@@ -166,7 +166,7 @@ CODE_SAMPLE
         return null;
     }
     /**
-     * @return \PhpParser\Node\Expr\BinaryOp\BooleanOr|null|\PhpParser\Node\Expr\MethodCall
+     * @return \PhpParser\Node\Expr\BinaryOp\BooleanOr|\PhpParser\Node\Expr\MethodCall|null
      */
     private function handleIsGranted(MethodCall $methodCall)
     {

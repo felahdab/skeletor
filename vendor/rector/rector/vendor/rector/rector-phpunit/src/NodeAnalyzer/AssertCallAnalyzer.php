@@ -9,12 +9,17 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\ClassMethod;
+use PHPStan\Analyser\Scope;
+use PHPStan\Reflection\ClassReflection;
+use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Type\TypeWithClassName;
+use Rector\Enum\ObjectReference;
 use Rector\NodeNameResolver\NodeNameResolver;
+use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\NodeTypeResolver\NodeTypeResolver;
 use Rector\PhpParser\AstResolver;
 use Rector\PhpParser\Node\BetterNodeFinder;
-use Rector\PhpParser\Printer\BetterStandardPrinter;
+use Rector\PHPUnit\Enum\PHPUnitClassName;
 use Rector\StaticTypeMapper\ValueObject\Type\FullyQualifiedObjectType;
 final class AssertCallAnalyzer
 {
@@ -22,10 +27,6 @@ final class AssertCallAnalyzer
      * @readonly
      */
     private AstResolver $astResolver;
-    /**
-     * @readonly
-     */
-    private BetterStandardPrinter $betterStandardPrinter;
     /**
      * @readonly
      */
@@ -39,9 +40,17 @@ final class AssertCallAnalyzer
      */
     private NodeTypeResolver $nodeTypeResolver;
     /**
+     * @readonly
+     */
+    private ReflectionProvider $reflectionProvider;
+    /**
      * @var int
      */
     private const MAX_NESTED_METHOD_CALL_LEVEL = 5;
+    /**
+     * @var string
+     */
+    private const CONTAINS_ASSERT_CALL_ATTRIBUTE = 'contains_assert_call';
     /**
      * @see https://docs.phpunit.de/en/12.4/assertions.html
      * @var string
@@ -50,22 +59,18 @@ final class AssertCallAnalyzer
     /**
      * @var string[]
      */
-    private const ASSERT_METHOD_NAME_PREFIXES = ['expectNotToPerformAssertions', 'assert', 'expectException', 'setExpectedException', 'expectOutput', 'should'];
-    /**
-     * @var array<string, bool>
-     */
-    private array $containsAssertCallByClassMethod = [];
+    private const ASSERT_METHOD_NAME_PREFIXES = ['expectNotToPerformAssertions', 'assert', 'expectException', 'setExpectedException', 'expectOutput', 'expectUserDeprecationMessage', 'should'];
     /**
      * This should prevent segfaults while going too deep into to parsed code. Without it, it might end-up with segfault
      */
     private int $classMethodNestingLevel = 0;
-    public function __construct(AstResolver $astResolver, BetterStandardPrinter $betterStandardPrinter, BetterNodeFinder $betterNodeFinder, NodeNameResolver $nodeNameResolver, NodeTypeResolver $nodeTypeResolver)
+    public function __construct(AstResolver $astResolver, BetterNodeFinder $betterNodeFinder, NodeNameResolver $nodeNameResolver, NodeTypeResolver $nodeTypeResolver, ReflectionProvider $reflectionProvider)
     {
         $this->astResolver = $astResolver;
-        $this->betterStandardPrinter = $betterStandardPrinter;
         $this->betterNodeFinder = $betterNodeFinder;
         $this->nodeNameResolver = $nodeNameResolver;
         $this->nodeTypeResolver = $nodeTypeResolver;
+        $this->reflectionProvider = $reflectionProvider;
     }
     public function resetNesting(): void
     {
@@ -79,19 +84,20 @@ final class AssertCallAnalyzer
             if ($this->classMethodNestingLevel > self::MAX_NESTED_METHOD_CALL_LEVEL) {
                 return \false;
             }
-            $cacheHash = md5($this->betterStandardPrinter->prettyPrint([$classMethod]));
-            if (isset($this->containsAssertCallByClassMethod[$cacheHash])) {
-                return $this->containsAssertCallByClassMethod[$cacheHash];
+            // cached per node, as the same body means a different method per class, e.g. "$this->helper()"
+            $containsAssertCall = $classMethod->getAttribute(self::CONTAINS_ASSERT_CALL_ATTRIBUTE);
+            if (is_bool($containsAssertCall)) {
+                return $containsAssertCall;
             }
             // A. try "->assert" shallow search first for performance
             $hasDirectAssertOrMockCall = $this->hasDirectAssertOrMockCall($classMethod);
             if ($hasDirectAssertOrMockCall) {
-                $this->containsAssertCallByClassMethod[$cacheHash] = $hasDirectAssertOrMockCall;
+                $classMethod->setAttribute(self::CONTAINS_ASSERT_CALL_ATTRIBUTE, \true);
                 return \true;
             }
             // B. look for nested calls
             $hasNestedAssertOrMockCall = $this->hasNestedAssertCall($classMethod);
-            $this->containsAssertCallByClassMethod[$cacheHash] = $hasNestedAssertOrMockCall;
+            $classMethod->setAttribute(self::CONTAINS_ASSERT_CALL_ATTRIBUTE, $hasNestedAssertOrMockCall);
             return $hasNestedAssertOrMockCall;
         } finally {
             // restore depth so sibling calls in the same DFS keep their full budget
@@ -186,23 +192,61 @@ final class AssertCallAnalyzer
         });
     }
     /**
-     * @param \PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\MethodCall $call
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $call
      */
     private function resolveClassMethodFromCall($call): ?ClassMethod
     {
-        if ($call instanceof MethodCall) {
-            $objectType = $this->nodeTypeResolver->getType($call->var);
-        } else {
-            // StaticCall
-            $objectType = $this->nodeTypeResolver->getType($call->class);
-        }
-        if (!$objectType instanceof TypeWithClassName) {
-            return null;
-        }
         $methodName = $this->nodeNameResolver->getName($call->name);
         if ($methodName === null) {
             return null;
         }
-        return $this->astResolver->resolveClassMethod($objectType->getClassName(), $methodName);
+        $className = $this->resolveClassName($call);
+        if ($className === null) {
+            return null;
+        }
+        // e.g. "parent::setUp()" declared in PHPUnit or Symfony, no need to parse their huge classes
+        if ($this->isDeclaredInFrameworkTestCase($className, $methodName)) {
+            return null;
+        }
+        return $this->astResolver->resolveClassMethod($className, $methodName);
+    }
+    private function isDeclaredInFrameworkTestCase(string $className, string $methodName): bool
+    {
+        if (!$this->reflectionProvider->hasClass($className)) {
+            return \false;
+        }
+        $classReflection = $this->reflectionProvider->getClass($className);
+        if (!$classReflection->hasNativeMethod($methodName)) {
+            return \false;
+        }
+        $declaringClassName = $classReflection->getNativeMethod($methodName)->getDeclaringClass()->getName();
+        return in_array($declaringClassName, PHPUnitClassName::FRAMEWORK_TEST_CASES, \true);
+    }
+    /**
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $call
+     */
+    private function resolveClassName($call): ?string
+    {
+        if ($call instanceof StaticCall && $this->nodeNameResolver->isName($call->class, ObjectReference::PARENT)) {
+            // "parent" resolves to a union of all ancestors in type resolver, so use the direct parent class instead
+            $parentClassReflection = ($nullsafeVariable1 = $this->resolveClassReflection($call)) ? $nullsafeVariable1->getParentClass() : null;
+            if (!$parentClassReflection instanceof ClassReflection) {
+                return null;
+            }
+            return $parentClassReflection->getName();
+        }
+        $objectType = $call instanceof MethodCall ? $this->nodeTypeResolver->getType($call->var) : $this->nodeTypeResolver->getType($call->class);
+        if (!$objectType instanceof TypeWithClassName) {
+            return null;
+        }
+        return $objectType->getClassName();
+    }
+    private function resolveClassReflection(StaticCall $staticCall): ?ClassReflection
+    {
+        $scope = $staticCall->getAttribute(AttributeKey::SCOPE);
+        if (!$scope instanceof Scope) {
+            return null;
+        }
+        return $scope->getClassReflection();
     }
 }

@@ -43,7 +43,7 @@ final class CollectionTypeFactory
         $this->valueResolver = $valueResolver;
     }
     /**
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param $property
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property $property
      */
     public function createType(ObjectType $objectType, bool $withIndexBy, $property): GenericObjectType
     {
@@ -55,7 +55,7 @@ final class CollectionTypeFactory
         return new GenericObjectType(DoctrineClass::COLLECTION, $genericTypes);
     }
     /**
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param $property
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property $property
      * @return \PHPStan\Type\IntegerType|\PHPStan\Type\StringType
      */
     private function resolveKeyType($property, string $className)
@@ -73,11 +73,9 @@ final class CollectionTypeFactory
             // https://www.doctrine-project.org/projects/doctrine-orm/en/3.3/tutorials/working-with-indexed-associations.html#mapping-indexed-associations
             $annotations = $phpDocInfo->findByAnnotationClass(MappingClass::ONE_TO_MANY) !== [] ? $phpDocInfo->findByAnnotationClass(MappingClass::ONE_TO_MANY) : $phpDocInfo->findByAnnotationClass(MappingClass::MANY_TO_MANY);
             if (count($annotations) === 1 && $annotations[0] instanceof DoctrineAnnotationTagValueNode) {
-                foreach ($annotations[0]->getValues() as $arrayItemNode) {
-                    if ($arrayItemNode instanceof ArrayItemNode && $arrayItemNode->key instanceof StringNode && $arrayItemNode->key->value === 'indexBy' && $arrayItemNode->value instanceof StringNode) {
-                        $key = $arrayItemNode->value->value;
-                        break;
-                    }
+                $indexByArrayItemNode = $annotations[0]->getValue('indexBy');
+                if ($indexByArrayItemNode instanceof ArrayItemNode && $indexByArrayItemNode->value instanceof StringNode) {
+                    $key = $indexByArrayItemNode->value->value;
                 }
                 if ($key !== null) {
                     $type = $this->resolveKeyFromAnnotation($class, $key);
@@ -110,7 +108,7 @@ final class CollectionTypeFactory
         return new IntegerType();
     }
     /**
-     * @return null|\PHPStan\Type\IntegerType|\PHPStan\Type\StringType
+     * @return \PHPStan\Type\IntegerType|\PHPStan\Type\StringType|null
      */
     private function resolveKeyFromAnnotation(Class_ $class, string $key)
     {

@@ -18,6 +18,7 @@ use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\NodeVisitor;
+use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ClassReflection;
 use PHPStan\Type\IntersectionType;
 use Rector\DeadCode\NodeAnalyzer\SafeLeftTypeBooleanAndOrAnalyzer;
@@ -26,8 +27,8 @@ use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PHPStan\ScopeFetcher;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\DeadCode\Rector\If_\RemoveAlwaysTrueIfConditionRector\RemoveAlwaysTrueIfConditionRectorTest
  */
@@ -100,37 +101,41 @@ CODE_SAMPLE
      */
     public function refactor(Node $node)
     {
-        if ($node->cond instanceof BooleanAnd) {
-            return $this->refactorIfWithBooleanAnd($node);
-        }
         if ($node->else instanceof Else_) {
             return null;
         }
-        // just one if
+        // not just one if
         if ($node->elseifs !== []) {
+            return null;
+        }
+        if ($this->getFile()->containsHTML()) {
+            return null;
+        }
+        // types inside a trait are resolved without the class using it, so they are unreliable
+        $scope = ScopeFetcher::fetch($node);
+        $classReflection = $scope->getClassReflection();
+        if ($classReflection instanceof ClassReflection && $classReflection->isTrait()) {
+            return null;
+        }
+        if ($node->cond instanceof BooleanAnd) {
+            return $this->refactorIfWithBooleanAnd($node);
+        }
+        if ($this->shouldSkipExpr($node->cond)) {
             return null;
         }
         $conditionStaticType = $this->nodeTypeResolver->getNativeType($node->cond);
         if (!$conditionStaticType->isTrue()->yes()) {
             return null;
         }
-        if ($this->shouldSkipExpr($node->cond)) {
-            return null;
-        }
-        if ($this->shouldSkipFromVariable($node->cond)) {
+        if ($this->shouldSkipFromVariable($node->cond, $scope)) {
             return null;
         }
         $hasAssign = (bool) $this->betterNodeFinder->findFirstInstanceOf($node->cond, Assign::class);
         if ($hasAssign) {
             return null;
         }
-        $scope = ScopeFetcher::fetch($node);
         $type = $scope->getNativeType($node->cond);
         if (!$type->isTrue()->yes()) {
-            return null;
-        }
-        $classReflection = $scope->getClassReflection();
-        if ($classReflection instanceof ClassReflection && $classReflection->isTrait()) {
             return null;
         }
         if ($node->stmts === []) {
@@ -142,11 +147,16 @@ CODE_SAMPLE
         }
         return $node->stmts;
     }
-    private function shouldSkipFromVariable(Expr $expr): bool
+    private function shouldSkipFromVariable(Expr $expr, Scope $scope): bool
     {
         /** @var Variable[] $variables */
         $variables = $this->betterNodeFinder->findInstancesOf($expr, [Variable::class]);
         foreach ($variables as $variable) {
+            // maybe undefined variable is treated as null on some code paths, so the condition is not always true
+            $variableName = $this->getName($variable);
+            if (is_string($variableName) && !$scope->hasVariableType($variableName)->yes()) {
+                return \true;
+            }
             if ($this->exprAnalyzer->isNonTypedFromParam($variable)) {
                 return \true;
             }
@@ -163,18 +173,12 @@ CODE_SAMPLE
     }
     private function shouldSkipExpr(Expr $expr): bool
     {
-        $hasNonStaticNode = (bool) $this->betterNodeFinder->findInstancesOf($expr, [PropertyFetch::class, StaticPropertyFetch::class, ArrayDimFetch::class, MethodCall::class, StaticCall::class]);
-        if ($hasNonStaticNode) {
-            return \true;
-        }
-        /** @var FuncCall[] $funcCalls */
-        $funcCalls = $this->betterNodeFinder->findInstancesOf($expr, [FuncCall::class]);
-        foreach ($funcCalls as $funcCall) {
-            if ($this->isNames($funcCall, self::RUNTIME_STATE_FUNCTIONS)) {
+        return $this->betterNodeFinder->findFirst($expr, function (Node $node): bool {
+            if ($node instanceof PropertyFetch || $node instanceof StaticPropertyFetch || $node instanceof ArrayDimFetch || $node instanceof MethodCall || $node instanceof StaticCall) {
                 return \true;
             }
-        }
-        return \false;
+            return $node instanceof FuncCall && $this->isNames($node, self::RUNTIME_STATE_FUNCTIONS);
+        }) instanceof Node;
     }
     private function refactorIfWithBooleanAnd(If_ $if): ?If_
     {

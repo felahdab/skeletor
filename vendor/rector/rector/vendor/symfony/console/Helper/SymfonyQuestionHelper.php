@@ -8,14 +8,14 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatter;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Question\ChoiceQuestion;
-use RectorPrefix202608\Symfony\Component\Console\Question\ConfirmationQuestion;
-use RectorPrefix202608\Symfony\Component\Console\Question\Question;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Question\ChoiceQuestion;
+use RectorPrefix202611\Symfony\Component\Console\Question\ConfirmationQuestion;
+use RectorPrefix202611\Symfony\Component\Console\Question\Question;
+use RectorPrefix202611\Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Symfony Style Guide compliant question helper.
  *
@@ -46,11 +46,11 @@ class SymfonyQuestionHelper extends QuestionHelper
                 foreach ($default as $key => $value) {
                     $default[$key] = $choices[trim($value)];
                 }
-                $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, implode(', ', $default));
+                $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, OutputFormatter::escapeTrailingBackslash(implode(', ', $default)));
                 break;
             case $question instanceof ChoiceQuestion:
                 $choices = $question->getChoices();
-                $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, $choices[$default] ?? $default);
+                $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, OutputFormatter::escapeTrailingBackslash($choices[$default] ?? $default));
                 break;
             default:
                 $text = \sprintf(' <info>%s</info> [<comment>%s</comment>]:', $text, OutputFormatter::escape($default));

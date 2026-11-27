@@ -130,8 +130,9 @@
         }
     }
 
+    /* Like the modal itself, the window container does not show a focus outline when it receives focus from the focus trap, such as when the modal has no tabbable content. */
     & > .fi-modal-window-ctn {
-        @apply fixed inset-0 z-40 grid min-h-full grid-rows-[1fr_auto_1fr] justify-items-center sm:grid-rows-[1fr_auto_3fr];
+        @apply fixed inset-0 z-40 grid min-h-full grid-rows-[1fr_auto_1fr] justify-items-center outline-none sm:grid-rows-[1fr_auto_3fr];
 
         &.fi-clickable {
             @apply cursor-pointer;
@@ -174,6 +175,10 @@
             &.fi-vertical-align-center {
                 @apply items-center;
             }
+        }
+
+        & .fi-modal-eyebrow {
+            @apply mb-1 text-xs font-medium text-gray-500 dark:text-gray-400;
         }
 
         & .fi-modal-heading {
@@ -328,6 +333,7 @@
 
         &.fi-modal-window-has-close-btn {
             &.fi-align-center:not(.fi-modal-window-has-icon) {
+                & .fi-modal-eyebrow,
                 & .fi-modal-heading {
                     @apply ms-6;
                 }
@@ -336,6 +342,7 @@
             &:not(.fi-modal-window-has-icon),
             &.fi-align-start,
             &.fi-align-left {
+                & .fi-modal-eyebrow,
                 & .fi-modal-heading {
                     @apply me-6;
                 }
@@ -414,7 +421,7 @@
 
     &.fi-modal-has-sticky-footer {
         & > .fi-modal-window-ctn > .fi-modal-window > .fi-modal-footer {
-            @apply sticky bottom-0 border-t border-gray-200 bg-white py-5 dark:border-white/10 dark:bg-gray-900;
+            @apply sticky bottom-0 z-10 border-t border-gray-200 bg-white py-5 dark:border-white/10 dark:bg-gray-900;
         }
     }
 

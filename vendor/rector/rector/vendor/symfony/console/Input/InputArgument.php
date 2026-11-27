@@ -8,14 +8,14 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Input;
+namespace RectorPrefix202611\Symfony\Component\Console\Input;
 
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionInput;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionSuggestions;
-use RectorPrefix202608\Symfony\Component\Console\Completion\Suggestion;
-use RectorPrefix202608\Symfony\Component\Console\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\LogicException;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionInput;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionSuggestions;
+use RectorPrefix202611\Symfony\Component\Console\Completion\Suggestion;
+use RectorPrefix202611\Symfony\Component\Console\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\LogicException;
 /**
  * Represents a command line argument.
  *
@@ -29,7 +29,7 @@ class InputArgument
     private string $name;
     private int $mode;
     /**
-     * @var string|int|bool|mixed[]|float|null
+     * @var mixed[]|bool|float|int|string|null
      */
     private $default;
     /**
@@ -90,7 +90,7 @@ class InputArgument
      * @return void
      *
      * @throws LogicException When incorrect default value is given
-     * @param string|bool|int|float|mixed[]|null $default
+     * @param mixed[]|bool|float|int|string|null $default
      */
     public function setDefault($default = null)
     {
@@ -111,7 +111,7 @@ class InputArgument
     }
     /**
      * Returns the default value.
-     * @return string|bool|int|float|mixed[]|null
+     * @return mixed[]|bool|float|int|string|null
      */
     public function getDefault()
     {

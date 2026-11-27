@@ -8,51 +8,52 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console;
+namespace RectorPrefix202611\Symfony\Component\Console;
 
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Symfony\Component\Console\Command\CompleteCommand;
-use RectorPrefix202608\Symfony\Component\Console\Command\DumpCompletionCommand;
-use RectorPrefix202608\Symfony\Component\Console\Command\HelpCommand;
-use RectorPrefix202608\Symfony\Component\Console\Command\LazyCommand;
-use RectorPrefix202608\Symfony\Component\Console\Command\ListCommand;
-use RectorPrefix202608\Symfony\Component\Console\Command\SignalableCommandInterface;
-use RectorPrefix202608\Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionInput;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionSuggestions;
-use RectorPrefix202608\Symfony\Component\Console\Completion\Suggestion;
-use RectorPrefix202608\Symfony\Component\Console\Event\ConsoleCommandEvent;
-use RectorPrefix202608\Symfony\Component\Console\Event\ConsoleErrorEvent;
-use RectorPrefix202608\Symfony\Component\Console\Event\ConsoleSignalEvent;
-use RectorPrefix202608\Symfony\Component\Console\Event\ConsoleTerminateEvent;
-use RectorPrefix202608\Symfony\Component\Console\Exception\CommandNotFoundException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\Console\Exception\LogicException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\NamespaceNotFoundException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\RuntimeException;
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatter;
-use RectorPrefix202608\Symfony\Component\Console\Helper\DebugFormatterHelper;
-use RectorPrefix202608\Symfony\Component\Console\Helper\DescriptorHelper;
-use RectorPrefix202608\Symfony\Component\Console\Helper\FormatterHelper;
-use RectorPrefix202608\Symfony\Component\Console\Helper\Helper;
-use RectorPrefix202608\Symfony\Component\Console\Helper\HelperSet;
-use RectorPrefix202608\Symfony\Component\Console\Helper\ProcessHelper;
-use RectorPrefix202608\Symfony\Component\Console\Helper\QuestionHelper;
-use RectorPrefix202608\Symfony\Component\Console\Input\ArgvInput;
-use RectorPrefix202608\Symfony\Component\Console\Input\ArrayInput;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputArgument;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputAwareInterface;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputDefinition;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputOption;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutput;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\SignalRegistry\SignalRegistry;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
-use RectorPrefix202608\Symfony\Component\ErrorHandler\ErrorHandler;
-use RectorPrefix202608\Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
-use RectorPrefix202608\Symfony\Contracts\Service\ResetInterface;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Symfony\Component\Console\Command\CompleteCommand;
+use RectorPrefix202611\Symfony\Component\Console\Command\DumpCompletionCommand;
+use RectorPrefix202611\Symfony\Component\Console\Command\HelpCommand;
+use RectorPrefix202611\Symfony\Component\Console\Command\LazyCommand;
+use RectorPrefix202611\Symfony\Component\Console\Command\ListCommand;
+use RectorPrefix202611\Symfony\Component\Console\Command\SignalableCommandInterface;
+use RectorPrefix202611\Symfony\Component\Console\CommandLoader\CommandLoaderInterface;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionInput;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionSuggestions;
+use RectorPrefix202611\Symfony\Component\Console\Completion\Suggestion;
+use RectorPrefix202611\Symfony\Component\Console\Event\ConsoleCommandEvent;
+use RectorPrefix202611\Symfony\Component\Console\Event\ConsoleErrorEvent;
+use RectorPrefix202611\Symfony\Component\Console\Event\ConsoleSignalEvent;
+use RectorPrefix202611\Symfony\Component\Console\Event\ConsoleTerminateEvent;
+use RectorPrefix202611\Symfony\Component\Console\Exception\CommandNotFoundException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\Console\Exception\LogicException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\NamespaceNotFoundException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Helper\DebugFormatterHelper;
+use RectorPrefix202611\Symfony\Component\Console\Helper\DescriptorHelper;
+use RectorPrefix202611\Symfony\Component\Console\Helper\FormatterHelper;
+use RectorPrefix202611\Symfony\Component\Console\Helper\Helper;
+use RectorPrefix202611\Symfony\Component\Console\Helper\HelperSet;
+use RectorPrefix202611\Symfony\Component\Console\Helper\ProcessHelper;
+use RectorPrefix202611\Symfony\Component\Console\Helper\QuestionHelper;
+use RectorPrefix202611\Symfony\Component\Console\Input\ArgvInput;
+use RectorPrefix202611\Symfony\Component\Console\Input\ArrayInput;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputArgument;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputAwareInterface;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputDefinition;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputOption;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutput;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\SignalRegistry\SignalRegistry;
+use RectorPrefix202611\Symfony\Component\Console\Style\SymfonyStyle;
+use RectorPrefix202611\Symfony\Component\ErrorHandler\ErrorHandler;
+use RectorPrefix202611\Symfony\Component\EventDispatcher\EventDispatcherInterface as ComponentEventDispatcherInterface;
+use RectorPrefix202611\Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use RectorPrefix202611\Symfony\Contracts\Service\ResetInterface;
 /**
  * An Application is the container for a collection of commands.
  *
@@ -218,7 +219,7 @@ class Application implements ResetInterface
             // Errors must be ignored, full binding/validation happens later when the command is known.
         }
         $name = $this->getCommandName($input);
-        if (\true === $input->hasParameterOption(['--help', '-h'], \true)) {
+        if ($input->hasParameterOption(['--help', '-h'], \true)) {
             if (!$name) {
                 $name = 'help';
                 $input = new ArrayInput(['command_name' => $this->defaultCommand]);
@@ -867,9 +868,17 @@ class Application implements ResetInterface
             $registeredSignals = \true;
             $this->getSignalRegistry()->pushCurrentHandlers();
             if ($this->dispatcher) {
+                // Build the lazy listeners before a signal handler needs them: a signal can interrupt the autoloading of a class they use, which cannot be loaded again from the handler
+                if ($this->signalsToDispatchEvent && $this->dispatcher instanceof ComponentEventDispatcherInterface) {
+                    foreach ([ConsoleEvents::SIGNAL, ConsoleEvents::TERMINATE] as $eventName) {
+                        $this->dispatcher->getListeners($eventName);
+                    }
+                }
                 // We register application signals, so that we can dispatch the event
                 foreach ($this->signalsToDispatchEvent as $signal) {
-                    $event = new ConsoleSignalEvent($command, $input, $output, $signal);
+                    // When this application runs inside another application that handles the signal, the outer application decides if the process exits
+                    $previousHandler = pcntl_signal_get_handler($signal);
+                    $event = new ConsoleSignalEvent($command, $input, $output, $signal, \is_array($previousHandler) && $previousHandler[0] instanceof SignalRegistry ? \false : 0);
                     $this->signalRegistry->register($signal, function ($signal) use ($event, $command, $commandSignals) {
                         $this->dispatcher->dispatch($event, ConsoleEvents::SIGNAL);
                         $exitCode = $event->getExitCode();
@@ -1099,7 +1108,7 @@ class Application implements ResetInterface
         $parts = explode(':', $name, -1);
         $namespaces = [];
         foreach ($parts as $part) {
-            if (\count($namespaces)) {
+            if ($namespaces) {
                 $namespaces[] = end($namespaces) . ':' . $part;
             } else {
                 $namespaces[] = $part;

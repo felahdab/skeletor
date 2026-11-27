@@ -29,6 +29,8 @@ use OpenApi\Undefined;
  * ```
  *
  * @Annotation
+ *
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\MediaType\Json` instead
  */
 class JsonContent extends Schema
 {
@@ -38,6 +40,16 @@ class JsonContent extends Schema
      * @var list<Encoding>
      */
     public $encoding = Undefined::UNDEFINED;
+
+    /**
+     * Examples of the media type.
+     *
+     * These belong to the generated media type rather than to the schema, so unlike the JSON
+     * Schema keyword inherited from <code>Schema</code> they are Example Objects and keep every field.
+     *
+     * @var array<Examples>
+     */
+    public $examples = Undefined::UNDEFINED;
 
     /**
      * @inheritdoc

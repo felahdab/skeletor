@@ -8,12 +8,13 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Process\Exception\ProcessFailedException;
-use RectorPrefix202608\Symfony\Component\Process\Process;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Process\Exception\ProcessFailedException;
+use RectorPrefix202611\Symfony\Component\Process\Process;
 /**
  * The ProcessHelper class provides helpers to run external processes.
  *
@@ -52,7 +53,7 @@ class ProcessHelper extends Helper
             throw new \InvalidArgumentException(\sprintf('Invalid command provided to "%s()": the command should be an array whose first element is either the path to the binary to run or a "Process" object.', __METHOD__));
         }
         if ($verbosity <= $output->getVerbosity()) {
-            $output->write($formatter->start(spl_object_hash($process), $this->escapeString($process->getCommandLine())));
+            $output->write($formatter->start(spl_object_id($process), $this->escapeString($process->getCommandLine())));
         }
         if ($output->isDebug()) {
             $callback = $this->wrapCallback($output, $process, $callback);
@@ -60,7 +61,7 @@ class ProcessHelper extends Helper
         $process->run($callback, $cmd);
         if ($verbosity <= $output->getVerbosity()) {
             $message = $process->isSuccessful() ? 'Command ran successfully' : \sprintf('%s Command did not run successfully', $process->getExitCode());
-            $output->write($formatter->stop(spl_object_hash($process), $message, $process->isSuccessful()));
+            $output->write($formatter->stop(spl_object_id($process), $message, $process->isSuccessful()));
         }
         if (!$process->isSuccessful() && null !== $error) {
             $output->writeln(\sprintf('<error>%s</error>', $this->escapeString($error)));
@@ -99,7 +100,7 @@ class ProcessHelper extends Helper
         }
         $formatter = $this->getHelperSet()->get('debug_formatter');
         return function ($type, $buffer) use ($output, $process, $callback, $formatter) {
-            $output->write($formatter->progress(spl_object_hash($process), $this->escapeString($buffer), Process::ERR === $type));
+            $output->write($formatter->progress(spl_object_id($process), $this->escapeString($buffer), Process::ERR === $type));
             if (null !== $callback) {
                 $callback($type, $buffer);
             }
@@ -107,7 +108,7 @@ class ProcessHelper extends Helper
     }
     private function escapeString(string $str): string
     {
-        return str_replace('<', '\<', $str);
+        return OutputFormatter::escapeTrailingBackslash(str_replace('<', '\<', $str));
     }
     public function getName(): string
     {

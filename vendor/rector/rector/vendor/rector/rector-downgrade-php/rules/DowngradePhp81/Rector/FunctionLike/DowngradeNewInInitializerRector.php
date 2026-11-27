@@ -30,9 +30,9 @@ use Rector\Exception\ShouldNotHappenException;
 use Rector\Php72\NodeFactory\AnonymousFunctionFactory;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\ValueObject\MethodName;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @changelog https://wiki.php.net/rfc/new_in_initializers
  *
@@ -128,8 +128,9 @@ CODE_SAMPLE
         return $param->type instanceof IntersectionType;
     }
     /**
-     * @param \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\Function_ $functionLike
-     * @return \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\Function_
+     * @template TFunctionLike of ClassMethod|Closure|Function_
+     * @param \PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_ $functionLike
+     * @return TFunctionLike
      */
     private function replaceNewInParams($functionLike)
     {
@@ -169,7 +170,7 @@ CODE_SAMPLE
         return $functionLike;
     }
     /**
-     * @param \PhpParser\Node\Name|\PhpParser\Node\Identifier|\PhpParser\Node\ComplexType $type
+     * @param \PhpParser\Node\ComplexType|\PhpParser\Node\Identifier|\PhpParser\Node\Name $type
      * @return \PhpParser\Node\NullableType|\PhpParser\Node\UnionType
      */
     private function ensureNullableType($type)

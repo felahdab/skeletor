@@ -2,6 +2,7 @@
 
 namespace Filament\Schemas;
 
+use Closure;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Testing\TestsSchemas;
 use Filament\Support\Assets\AlpineComponent;
@@ -33,6 +34,7 @@ class SchemasServiceProvider extends PackageServiceProvider
     {
         FilamentAsset::register([
             AlpineComponent::make('actions', __DIR__ . '/../dist/components/actions.js'),
+            AlpineComponent::make('js-component', __DIR__ . '/../dist/components/js-component.js'),
             AlpineComponent::make('tabs', __DIR__ . '/../dist/components/tabs.js'),
             AlpineComponent::make('wizard', __DIR__ . '/../dist/components/wizard.js'),
             Js::make('schemas', __DIR__ . '/../dist/index.js'),
@@ -74,6 +76,14 @@ class SchemasServiceProvider extends PackageServiceProvider
             }
 
             abort_unless($component->isFileUploadForSchemaComponent($params[0] ?? ''), 403);
+        });
+
+        on('call', function (object $component, string $method, array $params): ?Closure {
+            if (($method !== '_uploadErrored') || ! method_exists($component, 'handleFileUploadValidationError')) {
+                return null;
+            }
+
+            return static fn () => $component->handleFileUploadValidationError($params['name'] ?? $params[0]);
         });
     }
 }

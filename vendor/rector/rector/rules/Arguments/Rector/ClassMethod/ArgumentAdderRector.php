@@ -28,10 +28,10 @@ use Rector\NodeAnalyzer\ArgsAnalyzer;
 use Rector\PhpParser\AstResolver;
 use Rector\PHPStanStaticTypeMapper\Enum\TypeKind;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\StaticTypeMapper\StaticTypeMapper;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @see \Rector\Tests\Arguments\Rector\ClassMethod\ArgumentAdderRector\ArgumentAdderRectorTest
  */
@@ -58,9 +58,9 @@ final class ArgumentAdderRector extends AbstractRector implements ConfigurableRe
      */
     private ArgsAnalyzer $argsAnalyzer;
     /**
-     * @var ArgumentAdder[]|ArgumentAdderWithoutDefaultValue[]
+     * @var array<string, array<ArgumentAdder|ArgumentAdderWithoutDefaultValue>>
      */
-    private array $addedArguments = [];
+    private array $addedArgumentsByMethod = [];
     private bool $hasChanged = \false;
     public function __construct(ArgumentAddingScope $argumentAddingScope, ChangedArgumentsDetector $changedArgumentsDetector, AstResolver $astResolver, StaticTypeMapper $staticTypeMapper, ArgsAnalyzer $argsAnalyzer)
     {
@@ -128,7 +128,10 @@ CODE_SAMPLE
     public function configure(array $configuration): void
     {
         Assert::allIsAnyOf($configuration, [ArgumentAdder::class, ArgumentAdderWithoutDefaultValue::class]);
-        $this->addedArguments = $configuration;
+        $this->addedArgumentsByMethod = [];
+        foreach ($configuration as $addedArgument) {
+            $this->addedArgumentsByMethod[strtolower($addedArgument->getMethod())][] = $addedArgument;
+        }
     }
     /**
      * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $call
@@ -141,7 +144,7 @@ CODE_SAMPLE
         return $this->isObjectType($call->class, $objectType);
     }
     /**
-     * @param \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Stmt\ClassMethod $node
      * @param \Rector\Arguments\ValueObject\ArgumentAdder|\Rector\Arguments\ValueObject\ArgumentAdderWithoutDefaultValue $argumentAdder
      */
     private function processPositionWithDefaultValues($node, $argumentAdder): void
@@ -209,7 +212,7 @@ CODE_SAMPLE
         }
     }
     /**
-     * @param \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Stmt\ClassMethod $node
      * @param \Rector\Arguments\ValueObject\ArgumentAdder|\Rector\Arguments\ValueObject\ArgumentAdderWithoutDefaultValue $argumentAdder
      */
     private function shouldSkipParameter($node, $argumentAdder): bool
@@ -325,7 +328,7 @@ CODE_SAMPLE
         $this->hasChanged = \true;
     }
     /**
-     * @param \PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\MethodCall $call
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $call
      */
     private function refactorCall($call): void
     {
@@ -336,10 +339,7 @@ CODE_SAMPLE
         if ($callName === null) {
             return;
         }
-        foreach ($this->addedArguments as $addedArgument) {
-            if (!$this->nodeNameResolver->isStringName($callName, $addedArgument->getMethod())) {
-                continue;
-            }
+        foreach ($this->addedArgumentsByMethod[strtolower($callName)] ?? [] as $addedArgument) {
             if (!$this->isObjectTypeMatch($call, $addedArgument->getObjectType())) {
                 continue;
             }
@@ -348,10 +348,11 @@ CODE_SAMPLE
     }
     private function refactorClassMethod(Class_ $class, ClassMethod $classMethod): void
     {
-        foreach ($this->addedArguments as $addedArgument) {
-            if (!$this->isName($classMethod, $addedArgument->getMethod())) {
-                continue;
-            }
+        $methodName = $this->getName($classMethod);
+        if ($methodName === null) {
+            return;
+        }
+        foreach ($this->addedArgumentsByMethod[strtolower($methodName)] ?? [] as $addedArgument) {
             if (!$this->isObjectType($class, $addedArgument->getObjectType())) {
                 continue;
             }

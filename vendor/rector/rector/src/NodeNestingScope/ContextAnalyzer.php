@@ -10,22 +10,16 @@ use PhpParser\Node\Expr\StaticPropertyFetch;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 final class ContextAnalyzer
 {
-    /**
-     * @api
-     */
     public function isInLoop(Node $node): bool
     {
         return $node->getAttribute(AttributeKey::IS_IN_LOOP_OR_SWITCH) === \true;
     }
-    /**
-     * @api
-     */
     public function isInIf(Node $node): bool
     {
         return $node->getAttribute(AttributeKey::IS_IN_IF) === \true;
     }
     /**
-     * @param \PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticPropertyFetch|\PhpParser\Node\Expr\NullsafePropertyFetch $propertyFetch
+     * @param \PhpParser\Node\Expr\NullsafePropertyFetch|\PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticPropertyFetch $propertyFetch
      */
     public function isChangeableContext($propertyFetch): bool
     {

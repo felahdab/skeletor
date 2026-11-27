@@ -8,14 +8,14 @@ namespace OpenApi\Augmenter;
 
 use OpenApi\Spec as OA;
 use OpenApi\Specification;
+use OpenApi\Specification\ComponentIndex;
 use OpenApi\Utils\PipeInterface;
 
 /**
- * Re-keys MediaType encoding lists by property name.
+ * Promotes property encodings to their media type.
  *
- * The assembler collects Encoding objects as a flat list via contained().
- * The compiler expects them as an associative array keyed by the property name
- * the encoding applies to.
+ * Adds the `OA\Encoding` of each `OA\Property\Encoded` property to the media type whose schema
+ * holds the property, named after the property where it names none itself.
  *
  * @implements PipeInterface<Specification>
  */
@@ -23,7 +23,7 @@ class MediaTypes implements PipeInterface
 {
     public function __invoke(mixed $payload): mixed
     {
-        $this->processMediaTypes($payload);
+        $this->mergePropertyEncodings($payload, $payload->buildComponentIndex());
 
         return null;
     }
@@ -33,61 +33,37 @@ class MediaTypes implements PipeInterface
         return Group::Augment;
     }
 
-    protected function processMediaTypes(Specification $specification): void
+    protected function mergePropertyEncodings(Specification $specification, ComponentIndex $index): void
     {
-        foreach ($specification->operations as $operation) {
-            if ($operation->requestBody instanceof OA\RequestBody) {
-                $this->rekeyEncodings($operation->requestBody->content);
+        $specification->getWalker()->visit(OA\MediaType::class, function (OA\MediaType $mediaType) use ($index): void {
+            if (!$mediaType->schema instanceof OA\Schema) {
+                return;
             }
 
-            if ($operation->responses) {
-                foreach ($operation->responses as $response) {
-                    $this->rekeyEncodings($response->content);
+            $ref = $mediaType->schema->getRefValue();
+            if (is_string($ref)) {
+                $refSchema = $index->findSchema($ref);
+                if ($refSchema instanceof OA\Schema && $refSchema->properties !== null) {
+                    $this->mergeEncoded($mediaType, $refSchema->properties);
                 }
+            } elseif ($mediaType->schema->properties !== null) {
+                $this->mergeEncoded($mediaType, $mediaType->schema->properties);
             }
-
-            if ($operation->parameters) {
-                foreach ($operation->parameters as $parameter) {
-                    $this->rekeyEncodings($parameter->content);
-                }
-            }
-        }
-
-        foreach ($specification->requestBodies as $body) {
-            $this->rekeyEncodings($body->content);
-        }
-
-        foreach ($specification->responses as $response) {
-            $this->rekeyEncodings($response->content);
-        }
-
-        foreach ($specification->parameters as $parameter) {
-            $this->rekeyEncodings($parameter->content);
-        }
+        });
     }
 
     /**
-     * @param list<OA\MediaType>|null $mediaTypes
+     * @param list<OA\Property> $properties
      */
-    protected function rekeyEncodings(?array $mediaTypes): void
+    protected function mergeEncoded(OA\MediaType $mediaType, array $properties): void
     {
-        if (!$mediaTypes) {
-            return;
-        }
-
-        foreach ($mediaTypes as $mediaType) {
-            if (!$mediaType->encoding) {
-                continue;
+        foreach ($properties as $property) {
+            if ($property instanceof OA\Property\Encoded) {
+                $encoding = $property->encoding;
+                $encoding->encoding ??= $property->property;
+                $mediaType->encoding ??= [];
+                $mediaType->encoding[$encoding->encoding] = $encoding;
             }
-
-            $keyed = [];
-            foreach ($mediaType->encoding as $encoding) {
-                if ($encoding instanceof OA\Encoding && $encoding->encoding !== null) {
-                    $keyed[$encoding->encoding] = $encoding;
-                }
-            }
-
-            $mediaType->encoding = $keyed !== [] ? $keyed : null;
         }
     }
 }

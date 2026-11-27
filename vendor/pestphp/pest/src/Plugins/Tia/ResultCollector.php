@@ -100,11 +100,7 @@ final class ResultCollector
 
     public function testRisky(string $message): void
     {
-        if ($this->currentTestId === null) {
-            return;
-        }
-
-        $this->record(TestStatus::risky($message));
+        $this->recordIssue(TestStatus::risky($message));
     }
 
     /**
@@ -117,7 +113,7 @@ final class ResultCollector
 
     public function hasUnfinishedTest(): bool
     {
-        return $this->currentTestId !== null;
+        return $this->currentTestId !== null && ! isset($this->results[$this->currentTestId]);
     }
 
     public function recordAssertions(string $testId, int $assertions): void

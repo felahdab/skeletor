@@ -46,9 +46,14 @@ class Operation extends AbstractAttribute
     public ?string $method = null;
 
     /**
+     * @var list<string>|null
+     */
+    public ?array $methods = null;
+
+    /**
      * @param string|null                     $path         The URL path for the operation
      * @param string|null                     $webhook      The webhook name (mutually exclusive with path)
-     * @param string|HttpMethod|null          $method       The HTTP method (get, post, put, delete, etc.)
+     * @param string|HttpMethod|null          $method       The HTTP method (get, post, put, delete, etc.). From OpenAPI 3.2 on any method can be used, and one without a field of its own, such as `COPY`, is written to `additionalOperations`. An operation still without one at compile time is left out, with a warning
      * @param string|null                     $operationId  Unique identifier for the operation
      * @param string|null                     $summary      A short summary of what the operation does
      * @param string|null                     $description  A verbose explanation of the operation (CommonMark syntax)
@@ -56,13 +61,15 @@ class Operation extends AbstractAttribute
      * @param list<Parameter>|null            $parameters   Parameters applicable to this operation
      * @param RequestBody|null                $requestBody  The request body applicable to this operation
      * @param list<Response>|null             $responses    The list of possible responses
-     * @param array<string,mixed>|null        $callbacks    Possible out-of-band callbacks related to the operation
+     * @param array<string,mixed>|null        $callbacks    Possible out-of-band callbacks related to the operation, keyed by name: a `Callback` each, or a raw array
      * @param bool|null                       $deprecated   Whether the operation is deprecated
      * @param list<Security\Requirement>|null $security     Security mechanisms that can be used for this operation
      * @param list<Server>|null               $servers      Alternative servers for this operation
      * @param ExternalDocumentation|null      $externalDocs Additional external documentation
      * @param array<string,mixed>|null        $x            Vendor extensions (x-* properties)
      * @param list<Attachable>|null           $attachables  Reusable custom attachable attributes
+     * @param Fan|null                        $fan          Where this attribute goes when more than one attribute could hold it
+     * @param list<string|HttpMethod>|null    $methods      Several HTTP methods for one declaration, instead of `method`. Split into one operation per method during assembly
      */
     public function __construct(
         public ?string $path = null,
@@ -82,13 +89,22 @@ class Operation extends AbstractAttribute
         public ?ExternalDocumentation $externalDocs = null,
         ?array $x = null,
         ?array $attachables = null,
+        ?Fan $fan = null,
+        ?array $methods = null,
     ) {
-        parent::__construct(x: $x, attachables: $attachables);
-        $this->method = $method instanceof \BackedEnum ? $method->value : strtolower($method);
+        $this->method = $method === null ? null : self::normaliseMethod($method);
+        $this->methods = $methods === null ? null : array_values(array_unique(array_map(self::normaliseMethod(...), $methods)));
+
+        parent::__construct(x: $x, attachables: $attachables, fan: $fan);
     }
 
     public function isRoot(): bool
     {
         return true;
+    }
+
+    protected static function normaliseMethod(string|HttpMethod $method): string
+    {
+        return $method instanceof HttpMethod ? $method->value : strtolower($method);
     }
 }

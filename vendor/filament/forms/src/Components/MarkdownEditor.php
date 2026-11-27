@@ -7,6 +7,7 @@ use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\CanConfigureCommonMark;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Illuminate\Support\Js;
 use LogicException;
 
@@ -20,6 +21,7 @@ class MarkdownEditor extends Field implements Contracts\CanBeLengthConstrained, 
     use CanConfigureCommonMark;
     use Concerns\CanBeLengthConstrained;
     use Concerns\HasFileAttachments;
+    use Concerns\HasLoadingPlaceholder;
     use Concerns\HasMaxHeight;
     use Concerns\HasMinHeight;
     use Concerns\HasPlaceholder;
@@ -78,31 +80,62 @@ class MarkdownEditor extends Field implements Contracts\CanBeLengthConstrained, 
         $id = $this->getId();
         $isDisabled = $this->isDisabled();
         $statePath = $this->getStatePath();
+        $minHeight = $this->getMinHeight();
+        $maxHeight = $this->getMaxHeight();
+        $extraAttributeBag = $this->getExtraAttributeBag();
 
         if ($isDisabled) {
+            $wrapperAttributes = (new FilamentComponentAttributeBag)
+                ->merge($extraAttributeBag->only(['aria-describedby'])->getAttributes(), escape: false)
+                ->merge([
+                    'aria-labelledby' => "{$id}-label",
+                    'aria-describedby' => $this->getAccessibilityAttributes()['aria-describedby'],
+                    'id' => $id,
+                    'role' => 'group',
+                    'tabindex' => filled($maxHeight) ? '0' : null,
+                ], escape: false)
+                ->style(array_filter([
+                    filled($minHeight) ? ('--min-height: ' . e($minHeight)) : null,
+                    filled($maxHeight) ? ('--max-height: ' . e($maxHeight)) : null,
+                ]))
+                ->class(['fi-fo-markdown-editor', 'fi-disabled', 'fi-prose']);
+
             ob_start(); ?>
 
-            <div aria-labelledby="<?= e($id) ?>-label" id="<?= e($id) ?>" role="group" class="fi-fo-markdown-editor fi-disabled fi-prose">
-                <?= str($this->getState())->markdown($this->getCommonMarkOptions(), $this->getCommonMarkExtensions())->sanitizeHtml() ?>
+            <div <?= $wrapperAttributes->toHtml() ?>>
+                <?php if (filled($this->getState())) { ?>
+                    <?= str($this->getState())->markdown($this->getCommonMarkOptions(), $this->getCommonMarkExtensions())->sanitizeHtml() ?>
+                <?php } else { ?>
+                    <span class="fi-fo-markdown-editor-placeholder"><?= e($this->getPlaceholder()) ?></span>
+                <?php } ?>
             </div>
 
             <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
         }
 
-        $key = $this->getKey();
         $label = $this->getLabel();
         $fileAttachmentsMaxSize = $this->getFileAttachmentsMaxSize();
         $fileAttachmentsAcceptedFileTypes = $this->getFileAttachmentsAcceptedFileTypes();
 
-        $wrapperAttributes = $this->getExtraAttributeBag()
+        $wrapperAttributes = $extraAttributeBag
             ->class(['fi-fo-markdown-editor']);
+        $extraAlpineAttributeBag = $this->getExtraAlpineAttributeBag();
+        $accessibilityAttributes = $extraAlpineAttributeBag
+            ->merge($wrapperAttributes->getAttributes(), escape: false)
+            ->merge($this->getAccessibilityAttributes(), escape: false)
+            ->only(['aria-describedby', 'aria-invalid']);
 
         ob_start(); ?>
 
+        <div hidden data-field-accessibility <?= $accessibilityAttributes->toHtml() ?>></div>
         <div
             aria-labelledby="<?= e($id) ?>-label"
             id="<?= e($id) ?>"
             role="group"
+            x-bind:inert="isLoading"
+            x-bind:aria-hidden="isLoading"
+            inert
+            aria-hidden="true"
             x-load
             x-load-src="<?= e(FilamentAsset::getAlpineComponentSrc('markdown-editor', 'filament/forms')) ?>"
             x-data="markdownEditorFormComponent({
@@ -111,8 +144,8 @@ class MarkdownEditor extends Field implements Contracts\CanBeLengthConstrained, 
                         isLiveOnBlur: <?= Js::from($this->isLiveOnBlur()) ?>,
                         label: <?= Js::from($label) ?>,
                         liveDebounce: <?= Js::from($this->getNormalizedLiveDebounce()) ?>,
-                        maxHeight: <?= Js::from($this->getMaxHeight()) ?>,
-                        minHeight: <?= Js::from($this->getMinHeight()) ?>,
+                        maxHeight: <?= Js::from($maxHeight) ?>,
+                        minHeight: <?= Js::from($minHeight) ?>,
                         placeholder: <?= Js::from($this->getPlaceholder()) ?>,
                         state: $wire.<?= $this->applyStateBindingModifiers("\$entangle('{$statePath}')", isOptimisticallyLive: false) ?>,
                         toolbarButtons: <?= Js::from($this->getToolbarButtons()) ?>,
@@ -131,11 +164,7 @@ class MarkdownEditor extends Field implements Contracts\CanBeLengthConstrained, 
                             }
 
                             $wire.upload(`componentFileAttachments.<?= e($statePath) ?>`, file, () => {
-                                $wire
-                                    .callSchemaComponentMethod(
-                                        <?= Js::from($key) ?>,
-                                        'saveUploadedFileAttachmentAndGetUrl',
-                                    )
+                                $saveUploadedFileAttachmentAndGetUrl()
                                     .then((url) => {
                                         if (! url) {
                                             return onError()
@@ -147,12 +176,15 @@ class MarkdownEditor extends Field implements Contracts\CanBeLengthConstrained, 
                         },
                     })"
             wire:ignore
-            <?= $this->getExtraAlpineAttributeBag()->toHtml() ?>
+            <?= $extraAlpineAttributeBag->class(['fi-async-component-content'])->toHtml() ?>
         >
             <textarea x-ref="editor" x-cloak></textarea>
         </div>
 
-        <?php $slotHtml = ob_get_clean();
+        <?php $slotHtml = $this->wrapAsyncComponentHtml(
+            ob_get_clean(),
+            key: $this->getLivewireKey(),
+        );
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

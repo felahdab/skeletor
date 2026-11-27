@@ -1,37 +1,26 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\ValueObject;
+namespace RectorPrefix202611\Entropy\Console\ValueObject;
 
 final class Option
 {
-    /**
-     * @readonly
-     */
+    private string $name;
     private string $type;
+    private ?string $description;
+    private bool $acceptsMultipleValues;
     /**
-     * @readonly
-     */
-    private ?string $description = null;
-    /**
-     * @readonly
-     */
-    private bool $acceptsMultipleValues = \false;
-    /**
-     * @readonly
      * @var string|bool|int|null
      */
-    private $defaultValue = null;
-    /**
-     * @readonly
-     */
-    private string $name;
+    private $defaultValue;
+    private ?string $shortName;
     /**
      * @param string|bool|int|null $defaultValue
      */
-    public function __construct(string $name, string $type, ?string $description = null, bool $acceptsMultipleValues = \false, $defaultValue = null)
+    public function __construct(string $name, string $type, ?string $description = null, bool $acceptsMultipleValues = \false, $defaultValue = null, ?string $shortName = null)
     {
         $this->type = $type;
+        $this->shortName = $shortName;
         $this->description = $description;
         $this->acceptsMultipleValues = $acceptsMultipleValues;
         $this->defaultValue = $defaultValue;
@@ -60,5 +49,9 @@ final class Option
     public function getType(): string
     {
         return $this->type;
+    }
+    public function getShortName(): ?string
+    {
+        return $this->shortName;
     }
 }

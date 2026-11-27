@@ -6,8 +6,11 @@
 
 namespace OpenApi;
 
+use OpenApi\Contracts\AttributeInterface;
 use OpenApi\Spec as OA;
-use OpenApi\Utils\SpecificationWalker;
+use OpenApi\Specification\ComponentIndex;
+use OpenApi\Specification\PathItemHierarchy;
+use OpenApi\Specification\Walker;
 
 /**
  * Flat container for all collected spec attributes.
@@ -57,8 +60,17 @@ class Specification
     /** @var list<OA\Example> */
     public array $examples = [];
 
+    /** @var list<OA\MediaType> reusable media types, OpenAPI 3.2 — only a keyed MediaType is root and lands here */
+    public array $mediaTypes = [];
+
+    /** @var list<OA\Callback> reusable callbacks — only a named Callback is root and lands here */
+    public array $callbacks = [];
+
     /** @var list<OA\Attachable> */
     public array $attachables = [];
+
+    /** @var array<string,mixed> vendor extensions of `components`, from the `x` of each `#[OA\Components]` */
+    public array $componentsX = [];
 
     public function __construct()
     {
@@ -84,6 +96,8 @@ class Specification
                 $attribute instanceof OA\Security\Scheme => $this->securitySchemes[] = $attribute,
                 $attribute instanceof OA\Link => $this->links[] = $attribute,
                 $attribute instanceof OA\Example => $this->examples[] = $attribute,
+                $attribute instanceof OA\MediaType => $this->mediaTypes[] = $attribute,
+                $attribute instanceof OA\Callback => $this->callbacks[] = $attribute,
                 $attribute instanceof OA\Attachable => $this->attachables[] = $attribute,
                 $attribute instanceof OA\Components => $this->addComponentsChildren($attribute),
                 default => throw OpenApiException::fromSource(
@@ -96,9 +110,9 @@ class Specification
         return $this;
     }
 
-    public function getWalker(): SpecificationWalker
+    public function getWalker(): Walker
     {
-        return new SpecificationWalker($this);
+        return new Walker($this);
     }
 
     public function buildComponentIndex(): ComponentIndex
@@ -106,13 +120,26 @@ class Specification
         return new ComponentIndex($this);
     }
 
+    public function buildPathItemHierarchy(): PathItemHierarchy
+    {
+        return new PathItemHierarchy($this);
+    }
+
     protected function addComponentsChildren(OA\Components $components): void
     {
-        foreach ((new \ReflectionClass($components))->getProperties(\ReflectionProperty::IS_PUBLIC) as $rp) {
-            $property = $rp->getName();
+        foreach ((new \ReflectionClass($components))->getProperties(\ReflectionProperty::IS_PUBLIC) as $reflectionProperty) {
+            $property = $reflectionProperty->getName();
             if (property_exists($this, $property) && is_array($components->{$property})) {
-                array_push($this->{$property}, ...$components->{$property});
+                // a list of attributes, where a migrated classic `callbacks:` still holds raw arrays
+                foreach ($components->{$property} as $item) {
+                    if (!$item instanceof AttributeInterface) {
+                        throw OpenApiException::fromSource("Components {$property} takes spec attributes, not " . get_debug_type($item), $components->getSourceLocation());
+                    }
+                }
+                array_push($this->{$property}, ...array_values($components->{$property}));
             }
         }
+
+        $this->componentsX = [...$this->componentsX, ...$components->x ?? []];
     }
 }

@@ -5,12 +5,12 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\JetBrains\PhpStorm\Language;
-use RectorPrefix202608\Nette;
-use function array_combine, array_intersect_key, array_is_list, array_key_exists, array_key_first, array_key_last, array_keys, array_reverse, array_search, array_slice, array_walk_recursive, count, func_num_args, in_array, is_array, is_int, is_object, key, preg_split;
-use const PREG_GREP_INVERT, PREG_SPLIT_DELIM_CAPTURE, PREG_SPLIT_NO_EMPTY;
+use RectorPrefix202611\JetBrains\PhpStorm\Language;
+use RectorPrefix202611\Nette;
+use function array_key_exists, count, func_num_args, is_array, is_int, is_object;
+use const PREG_SPLIT_DELIM_CAPTURE, PREG_SPLIT_NO_EMPTY;
 /**
  * Array manipulation utilities.
  */
@@ -22,7 +22,7 @@ class Arrays
      * @template T
      * @param  array<T>  $array
      * @param  array-key|array-key[]  $key
-     * @param mixed $default
+     * @param  mixed  $default
      * @return ?T
      * @throws Nette\InvalidArgumentException if item does not exist and default value is not provided
      */
@@ -82,7 +82,7 @@ class Arrays
     /**
      * Returns zero-indexed position of given array key. Returns null if key is not found.
      * @param  array<mixed>  $array
-     * @param string|int $key
+     * @param int|string $key
      */
     public static function getKeyOffset(array $array, $key): ?int
     {
@@ -91,7 +91,7 @@ class Arrays
     /**
      * @param  array<mixed>  $array
      * @deprecated  use  getKeyOffset()
-     * @param string|int $key
+     * @param int|string $key
      */
     public static function searchKey(array $array, $key): ?int
     {
@@ -107,7 +107,7 @@ class Arrays
         return in_array($value, $array, \true);
     }
     /**
-     * Returns the first item (matching the specified predicate if given). If there is no such item, it returns result of invoking $else or null.
+     * Returns the first item (matching the predicate if given). If there is no such item, returns the result of $else or null.
      * @template K of int|string
      * @template V
      * @template E
@@ -122,7 +122,7 @@ class Arrays
         return $key === null ? $else ? $else() : null : $array[$key];
     }
     /**
-     * Returns the last item (matching the specified predicate if given). If there is no such item, it returns result of invoking $else or null.
+     * Returns the last item (matching the predicate if given). If there is no such item, returns the result of $else or null.
      * @template K of int|string
      * @template V
      * @template E
@@ -173,7 +173,7 @@ class Arrays
      * If $key is null (or does not exist), it is inserted at the beginning.
      * @param  array<mixed>  $array
      * @param  array<mixed>  $inserted
-     * @param string|int|null $key
+     * @param int|string|null $key
      */
     public static function insertBefore(array &$array, $key, array $inserted): void
     {
@@ -185,7 +185,7 @@ class Arrays
      * If $key is null (or does not exist), it is inserted at the end.
      * @param  array<mixed>  $array
      * @param  array<mixed>  $inserted
-     * @param string|int|null $key
+     * @param int|string|null $key
      */
     public static function insertAfter(array &$array, $key, array $inserted): void
     {
@@ -197,8 +197,8 @@ class Arrays
     /**
      * Renames key in array.
      * @param  array<mixed>  $array
-     * @param string|int $oldKey
-     * @param string|int $newKey
+     * @param int|string $oldKey
+     * @param int|string $newKey
      */
     public static function renameKey(array &$array, $oldKey, $newKey): bool
     {
@@ -228,7 +228,7 @@ class Arrays
         $invert = \false
     ): array
     {
-        $flags = $invert ? PREG_GREP_INVERT : 0;
+        $flags = $invert ? \PREG_GREP_INVERT : 0;
         return Strings::pcre('preg_grep', [$pattern, $array, $flags]);
     }
     /**
@@ -337,10 +337,10 @@ class Arrays
      * or returns $default, if provided.
      * @template T
      * @param  array<T>  $array
-     * @param mixed $default
+     * @param  mixed  $default
      * @return ?T
      * @throws Nette\InvalidArgumentException if item does not exist and default value is not provided
-     * @param string|int $key
+     * @param int|string $key
      */
     public static function pick(array &$array, $key, $default = null)
     {
@@ -493,6 +493,7 @@ class Arrays
     public static function toKey($value)
     {
         return key(@[$value => null]);
+        // @ null as an array offset is deprecated in PHP 8.5
     }
     /**
      * Returns a copy of $array where every item is cast to string and wrapped with $prefix and $suffix.

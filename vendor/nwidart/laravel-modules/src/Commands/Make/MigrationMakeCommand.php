@@ -15,6 +15,8 @@ class MigrationMakeCommand extends GeneratorCommand
 {
     use ModuleCommandTrait;
 
+    protected $argumentName = 'name';
+
     /**
      * The console command name.
      *
@@ -32,21 +34,23 @@ class MigrationMakeCommand extends GeneratorCommand
     /**
      * Get the console command arguments.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getArguments()
     {
         return [
             ['name', InputArgument::REQUIRED, 'The migration name will be created.'],
-            ['module', InputArgument::OPTIONAL, 'The name of module will be created.'],
+            ['module', InputArgument::OPTIONAL, 'The name of module will be used.'],
         ];
     }
 
     /**
      * Get the console command options.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getOptions()
     {
         return [
@@ -70,8 +74,13 @@ class MigrationMakeCommand extends GeneratorCommand
      *
      * @throws \InvalidArgumentException
      */
+    #[\Override]
     protected function getTemplateContents()
     {
+        if ($this->option('plain')) {
+            return $this->getPlainStub();
+        }
+
         $parser = new NameParser($this->argument('name'));
 
         if ($parser->isCreate()) {
@@ -80,7 +89,7 @@ class MigrationMakeCommand extends GeneratorCommand
                 'table' => $parser->getTableName(),
                 'fields' => $this->getSchemaParser()->render(),
                 'module' => $this->getModuleName(),
-                'module_namespace' => $this->laravel['modules']->config('namespace'),
+                'module_namespace' => $this->moduleRepository()->config('namespace'),
             ]);
         } elseif ($parser->isAdd()) {
             return Stub::create('/migration/add.stub', [
@@ -89,7 +98,7 @@ class MigrationMakeCommand extends GeneratorCommand
                 'fields_up' => $this->getSchemaParser()->up(),
                 'fields_down' => $this->getSchemaParser()->down(),
                 'module' => $this->getModuleName(),
-                'module_namespace' => $this->laravel['modules']->config('namespace'),
+                'module_namespace' => $this->moduleRepository()->config('namespace'),
             ]);
         } elseif ($parser->isDelete()) {
             return Stub::create('/migration/delete.stub', [
@@ -98,7 +107,7 @@ class MigrationMakeCommand extends GeneratorCommand
                 'fields_down' => $this->getSchemaParser()->up(),
                 'fields_up' => $this->getSchemaParser()->down(),
                 'module' => $this->getModuleName(),
-                'module_namespace' => $this->laravel['modules']->config('namespace'),
+                'module_namespace' => $this->moduleRepository()->config('namespace'),
             ]);
         } elseif ($parser->isDrop()) {
             return Stub::create('/migration/drop.stub', [
@@ -106,10 +115,18 @@ class MigrationMakeCommand extends GeneratorCommand
                 'table' => $parser->getTableName(),
                 'fields' => $this->getSchemaParser()->render(),
                 'module' => $this->getModuleName(),
-                'module_namespace' => $this->laravel['modules']->config('namespace'),
+                'module_namespace' => $this->moduleRepository()->config('namespace'),
             ]);
         }
 
+        return $this->getPlainStub();
+    }
+
+    /**
+     * The plain migration: --plain, or a name that matches no create/add/delete/drop pattern.
+     */
+    private function getPlainStub(): Stub
+    {
         return Stub::create('/migration/plain.stub', [
             'class' => $this->getClass(),
         ]);
@@ -118,9 +135,10 @@ class MigrationMakeCommand extends GeneratorCommand
     /**
      * @return mixed
      */
+    #[\Override]
     protected function getDestinationFilePath()
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
 
         $generatorPath = GenerateConfigReader::read('migration');
 
@@ -136,7 +154,7 @@ class MigrationMakeCommand extends GeneratorCommand
     }
 
     /**
-     * @return array|string
+     * @return string
      */
     private function getSchemaName()
     {
@@ -151,6 +169,7 @@ class MigrationMakeCommand extends GeneratorCommand
         return Str::studly($this->argument('name'));
     }
 
+    #[\Override]
     public function getClass()
     {
         return $this->getClassName();
@@ -159,6 +178,7 @@ class MigrationMakeCommand extends GeneratorCommand
     /**
      * Run the command.
      */
+    #[\Override]
     public function handle(): int
     {
 

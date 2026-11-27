@@ -42,17 +42,17 @@ class RichEditorStateCast implements StateCast
             });
         }
 
-        if ($this->richEditor->getCustomBlocks()) {
-            $editor->descendants(function (object &$node): void {
-                if ($node->type !== 'customBlock') {
-                    return;
-                }
+        $editor->descendants(function (object &$node): void {
+            if ($node->type !== 'customBlock') {
+                return;
+            }
 
-                unset($node->attrs->label);
-                unset($node->attrs->preview);
-                unset($node->attrs->shouldApplyProseStylingToPreview);
-            });
-        }
+            unset($node->attrs->label);
+            unset($node->attrs->preview);
+            unset($node->attrs->shouldApplyProseStylingToPreview);
+        });
+
+        $this->normalizeMentionAttributes($editor);
 
         return $editor->{$this->richEditor->isJson() ? 'getDocument' : 'getHtml'}();
     }
@@ -97,56 +97,62 @@ class RichEditorStateCast implements StateCast
                 $node->attrs->src = $this->richEditor->getFileAttachmentUrl($node->attrs->id) ?? $this->richEditor->getFileAttachmentUrlFromAnotherRecord($node->attrs->id) ?? $node->attrs->src ?? null;
             });
 
-        if ($this->richEditor->getCustomBlocks()) {
-            $editor->descendants(function (object &$node): void {
-                if ($node->type !== 'customBlock') {
-                    return;
-                }
+        $editor->descendants(function (object &$node): void {
+            if ($node->type !== 'customBlock') {
+                return;
+            }
 
-                $block = $this->richEditor->getCustomBlock($node->attrs->id);
+            unset($node->attrs->label);
+            unset($node->attrs->preview);
+            unset($node->attrs->shouldApplyProseStylingToPreview);
 
-                if (blank($block)) {
-                    return;
-                }
+            if (blank($node->attrs->id ?? null)) {
+                return;
+            }
 
-                $nodeConfig = json_decode(json_encode($node->attrs->config ?? []), associative: true);
+            $block = $this->richEditor->getCustomBlock($node->attrs->id);
 
-                $node->attrs->label = $block::getPreviewLabel($nodeConfig);
-                $node->attrs->preview = base64_encode($block::toPreviewHtml($nodeConfig));
-                $node->attrs->shouldApplyProseStylingToPreview = $block::shouldApplyProseStylingToPreview($nodeConfig);
-            });
-        }
+            if (blank($block)) {
+                return;
+            }
 
+            $nodeConfig = json_decode(json_encode($node->attrs->config ?? []), associative: true);
+
+            $node->attrs->label = $block::getPreviewLabel($nodeConfig);
+            $node->attrs->preview = base64_encode($block::toPreviewHtml($nodeConfig));
+            $node->attrs->shouldApplyProseStylingToPreview = $block::shouldApplyProseStylingToPreview($nodeConfig);
+        });
+
+        $this->normalizeMentionAttributes($editor);
         $this->hydrateMentionLabels($editor);
-        $this->normalizeListItemContent($editor);
 
         return $editor->getDocument();
     }
 
     /**
-     * https://github.com/filamentphp/filament/issues/19529
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
      */
-    protected function normalizeListItemContent(Editor $editor): void
+    protected function normalizeMentionAttributes(Editor $editor): void
     {
-        $editor->descendants(function (object &$node): void {
-            if ($node->type !== 'listItem') {
+        $extraAttributesByTriggerCharacter = [];
+
+        foreach ($this->richEditor->getMentionProviders() as $provider) {
+            $extraAttributesByTriggerCharacter[$provider->getTriggerCharacter()] ??= $provider->getExtraAttributes();
+        }
+
+        $editor->descendants(function (object &$node) use ($extraAttributesByTriggerCharacter): void {
+            if ($node->type !== 'mention') {
                 return;
             }
 
-            if (! isset($node->content) || ! is_array($node->content)) {
-                return;
-            }
+            $node->attrs ??= (object) [];
 
-            $firstChild = $node->content[0] ?? null;
+            $triggerCharacter = $node->attrs->char ?? '@';
+            $node->attrs->extra = isset($extraAttributesByTriggerCharacter[$triggerCharacter])
+                ? (object) $extraAttributesByTriggerCharacter[$triggerCharacter]
+                : null;
 
-            if (! $firstChild || $firstChild->type !== 'text') {
-                return;
-            }
-
-            $node->content = [(object) [
-                'type' => 'paragraph',
-                'content' => $node->content,
-            ]];
+            unset($node->attrs->href);
         });
     }
 
@@ -158,52 +164,52 @@ class RichEditorStateCast implements StateCast
             return;
         }
 
-        $mentionsByChar = [];
+        $mentionsByTriggerCharacter = [];
 
-        $editor->descendants(function (object &$node) use (&$mentionsByChar): void {
+        $editor->descendants(function (object &$node) use (&$mentionsByTriggerCharacter): void {
             if ($node->type !== 'mention') {
                 return;
             }
 
-            $char = $node->attrs->char ?? '@';
+            $triggerCharacter = $node->attrs->char ?? '@';
             $id = $node->attrs->id ?? null;
 
             if (blank($id)) {
                 return;
             }
 
-            $mentionsByChar[$char][] = (string) $id;
+            $mentionsByTriggerCharacter[$triggerCharacter][] = (string) $id;
         });
 
-        if (blank($mentionsByChar)) {
+        if (blank($mentionsByTriggerCharacter)) {
             return;
         }
 
-        $labelsByChar = [];
+        $labelsByTriggerCharacter = [];
 
-        foreach ($mentionsByChar as $char => $ids) {
+        foreach ($mentionsByTriggerCharacter as $triggerCharacter => $ids) {
             foreach ($mentionProviders as $provider) {
-                if ($provider->getChar() === $char) {
-                    $labelsByChar[$char] = $provider->getLabels(array_unique($ids));
+                if ($provider->getTriggerCharacter() === $triggerCharacter) {
+                    $labelsByTriggerCharacter[$triggerCharacter] = $provider->getLabels(array_unique($ids));
 
                     break;
                 }
             }
         }
 
-        $editor->descendants(function (object &$node) use ($labelsByChar): void {
+        $editor->descendants(function (object &$node) use ($labelsByTriggerCharacter): void {
             if ($node->type !== 'mention') {
                 return;
             }
 
-            $char = $node->attrs->char ?? '@';
+            $triggerCharacter = $node->attrs->char ?? '@';
             $id = $node->attrs->id ?? null;
 
             if (blank($id)) {
                 return;
             }
 
-            $node->attrs->label = $labelsByChar[$char][(string) $id] ?? '';
+            $node->attrs->label = $labelsByTriggerCharacter[$triggerCharacter][(string) $id] ?? '';
         });
     }
 }

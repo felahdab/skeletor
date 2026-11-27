@@ -22,6 +22,10 @@ trait HasExtraEntryWrapperAttributes
         // pass unsanitized user input as attribute names or values.
 
         if ($merge) {
+            if (is_array($attributes) && in_array($attributes, $this->extraEntryWrapperAttributes, strict: true)) {
+                return $this;
+            }
+
             $this->extraEntryWrapperAttributes[] = $attributes;
         } else {
             $this->extraEntryWrapperAttributes = [$attributes];
@@ -44,7 +48,15 @@ trait HasExtraEntryWrapperAttributes
         return $temporaryAttributeBag->getAttributes();
     }
 
+    /**
+     * @deprecated Use `getExtraEntryWrapperAttributeBag()` instead.
+     */
     public function getExtraEntryWrapperAttributesBag(): ComponentAttributeBag
+    {
+        return $this->getExtraEntryWrapperAttributeBag();
+    }
+
+    public function getExtraEntryWrapperAttributeBag(): ComponentAttributeBag
     {
         return new FilamentComponentAttributeBag($this->getExtraEntryWrapperAttributes());
     }

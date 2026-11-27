@@ -1,9 +1,6 @@
 ---
 title: Overview
 ---
-import Aside from "@components/Aside.astro"
-import AutoScreenshot from "@components/AutoScreenshot.astro"
-import UtilityInjection from "@components/UtilityInjection.astro"
 
 ## Introduction
 
@@ -27,7 +24,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/filters/simple" alt="Table with filter" version="5.x" />
+<AutoScreenshot name="tables/filters/simple" alt="Table with filter" />
 
 ## Available filters
 
@@ -51,7 +48,7 @@ Filter::make('is_featured')
     ->label('Featured')
 ```
 
-<UtilityInjection set="tableFilters" version="5.x">As well as allowing a static value, the `label()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="tableFilters">As well as allowing a static value, the `label()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 Customizing the label in this way is useful if you wish to use a [translation string for localization](https://laravel.com/docs/localization#retrieving-translation-strings):
 
@@ -79,7 +76,7 @@ Filter::make('is_featured')
     ->toggle()
 ```
 
-<AutoScreenshot name="tables/filters/toggle" alt="Table with toggle filter" version="5.x" />
+<AutoScreenshot name="tables/filters/toggle" alt="Table with toggle filter" />
 
 ### Customizing the built-in filter form field
 
@@ -93,7 +90,7 @@ Filter::make('is_featured')
     ->modifyFormFieldUsing(fn (Checkbox $field) => $field->inline(false))
 ```
 
-<UtilityInjection set="tableFilters" version="5.x" extras="Field;;Filament\Forms\Components\Field;;$field;;The field object to modify.">The function passed to `modifyFormFieldUsing()` can inject various utilities as parameters.</UtilityInjection>
+<UtilityInjection set="tableFilters" extras="Field;;Filament\Forms\Components\Field;;$field;;The field object to modify.">The function passed to `modifyFormFieldUsing()` can inject various utilities as parameters.</UtilityInjection>
 
 ## Applying the filter by default
 
@@ -203,7 +200,7 @@ TernaryFilter::make('trashed')
 
 ## Excluding filters when resolving records
 
-When a user interacts with a table record (e.g., clicking an action button), Filament resolves that record from the database. By default, all active filter conditions are applied, ensuring users cannot access records outside their filter scope.
+When a user interacts with a table record (e.g., clicking an action button), Filament resolves that record from the database. By default, any active filter conditions are applied when resolving the record.
 
 However, some filters like `TrashedFilter` modify global scopes rather than restricting access. When a record's state changes after the user saw it in the table, you may still want the user to interact with it.
 
@@ -226,9 +223,8 @@ When `excludeWhenResolvingRecord()` is used:
 - The filter's `query()` callback is not applied when resolving records
 - The filter's `baseQuery()` callback is still applied when resolving records
 
-<Aside variant="danger">
-    Do not use `excludeWhenResolvingRecord()` on filters that enforce authorization rules. For example, if you have a filter that restricts records by tenant or user ownership, those filters should remain enforced to prevent unauthorized access.
-</Aside>
+> [!CAUTION]
+> Filters are controlled by the client and must not be your only tenant or ownership restriction. Apply mandatory restrictions to the resource's `getEloquentQuery()` or the table's `modifyQueryUsing()`, and authorize operations separately. `excludeWhenResolvingRecord()` only changes record resolution; it must not remove your application's authorization boundary.
 
 ## Customizing the filters trigger action
 
@@ -252,7 +248,7 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/filters/custom-trigger-action" alt="Table with custom filters trigger action" version="5.x" />
+<AutoScreenshot name="tables/filters/custom-trigger-action" alt="Table with custom filters trigger action" />
 
 ## Customizing the remove all filters action
 
@@ -275,7 +271,30 @@ public function table(Table $table): Table
 }
 ```
 
-<AutoScreenshot name="tables/filters/custom-remove-all-action" alt="Table with custom filters remove all action" version="5.x" />
+<AutoScreenshot name="tables/filters/custom-remove-all-action" alt="Table with custom filters remove all action" />
+
+## Customizing the reset filters action
+
+To customize the action that resets the filters form, you may use the `filtersResetAction()` method, passing a closure that returns an action. All methods that are available to [customize action trigger buttons](../../actions/overview) can be used:
+
+```php
+use Filament\Actions\Action;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Table;
+
+public function table(Table $table): Table
+{
+    return $table
+        ->filters([
+            // ...
+        ])
+        ->filtersResetAction(
+            fn (Action $action) => $action
+                ->icon(Heroicon::XMark)
+                ->label('Clear filters'),
+        );
+}
+```
 
 ## Filter utility injection
 

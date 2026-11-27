@@ -3,14 +3,14 @@
 declare (strict_types=1);
 namespace Rector\FileSystem;
 
-use RectorPrefix202608\Nette\Utils\FileSystem;
+use RectorPrefix202611\Nette\Utils\FileSystem;
 use Rector\Caching\Detector\ChangedFilesDetector;
 use Rector\Caching\UnchangedFilesFilter;
 use Rector\Configuration\Option;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
-use Rector\Skipper\Skipper\PathSkipper;
+use Rector\Skipper\Skipper\Skipper;
 use Rector\ValueObject\Configuration;
-use RectorPrefix202608\Symfony\Component\Finder\Finder;
+use RectorPrefix202611\Symfony\Component\Finder\Finder;
 /**
  * @see \Rector\Tests\FileSystem\FilesFinder\FilesFinderTest
  */
@@ -31,7 +31,7 @@ final class FilesFinder
     /**
      * @readonly
      */
-    private PathSkipper $pathSkipper;
+    private Skipper $skipper;
     /**
      * @readonly
      */
@@ -40,26 +40,32 @@ final class FilesFinder
      * @readonly
      */
     private ChangedFilesDetector $changedFilesDetector;
-    public function __construct(\Rector\FileSystem\FilesystemTweaker $filesystemTweaker, UnchangedFilesFilter $unchangedFilesFilter, \Rector\FileSystem\FileAndDirectoryFilter $fileAndDirectoryFilter, PathSkipper $pathSkipper, \Rector\FileSystem\FilePathHelper $filePathHelper, ChangedFilesDetector $changedFilesDetector)
+    /**
+     * @readonly
+     */
+    private \Rector\FileSystem\FilePathFilter $filePathFilter;
+    public function __construct(\Rector\FileSystem\FilesystemTweaker $filesystemTweaker, UnchangedFilesFilter $unchangedFilesFilter, \Rector\FileSystem\FileAndDirectoryFilter $fileAndDirectoryFilter, Skipper $skipper, \Rector\FileSystem\FilePathHelper $filePathHelper, ChangedFilesDetector $changedFilesDetector, \Rector\FileSystem\FilePathFilter $filePathFilter)
     {
         $this->filesystemTweaker = $filesystemTweaker;
         $this->unchangedFilesFilter = $unchangedFilesFilter;
         $this->fileAndDirectoryFilter = $fileAndDirectoryFilter;
-        $this->pathSkipper = $pathSkipper;
+        $this->skipper = $skipper;
         $this->filePathHelper = $filePathHelper;
         $this->changedFilesDetector = $changedFilesDetector;
+        $this->filePathFilter = $filePathFilter;
     }
     /**
      * @param string[] $source
      * @param string[] $suffixes
+     * @param string[] $filters
      * @return string[]
      */
-    public function findInDirectoriesAndFiles(array $source, array $suffixes = [], bool $sortByName = \true, ?string $onlySuffix = null): array
+    public function findInDirectoriesAndFiles(array $source, array $suffixes = [], bool $sortByName = \true, ?string $onlySuffix = null, array $filters = []): array
     {
         $filesAndDirectories = $this->filesystemTweaker->resolveWithFnmatch($source);
         // filtering files in files collection
         $filteredFilePaths = $this->fileAndDirectoryFilter->filterFiles($filesAndDirectories);
-        $filteredFilePaths = array_filter($filteredFilePaths, fn(string $filePath): bool => !$this->pathSkipper->shouldSkip($filePath));
+        $filteredFilePaths = array_filter($filteredFilePaths, fn(string $filePath): bool => !$this->skipper->shouldSkipFilePath($filePath));
         // fallback append `.php` to be used for both $filteredFilePaths and $filteredFilePathsInDirectories
         $hasOnlySuffix = $onlySuffix !== null && $onlySuffix !== '';
         if ($hasOnlySuffix && substr_compare($onlySuffix, '.php', -strlen('.php')) !== 0) {
@@ -91,6 +97,8 @@ final class FilesFinder
         $directories = $this->fileAndDirectoryFilter->filterDirectories($filesAndDirectories);
         $filteredFilePathsInDirectories = $this->findInDirectories($directories, $suffixes, $hasOnlySuffix, $onlySuffix, $sortByName);
         $filePaths = array_merge($filteredFilePaths, $filteredFilePathsInDirectories);
+        // keep only files matching all --filter patterns
+        $filePaths = $this->filePathFilter->filter($filePaths, $filters);
         return $this->unchangedFilesFilter->filterFilePaths($filePaths);
     }
     /**
@@ -102,7 +110,7 @@ final class FilesFinder
         if ($configuration->shouldClearCache()) {
             $this->changedFilesDetector->clear();
         }
-        return $this->findInDirectoriesAndFiles($paths, $configuration->getFileExtensions(), \true, $configuration->getOnlySuffix());
+        return $this->findInDirectoriesAndFiles($paths, $configuration->getFileExtensions(), \true, $configuration->getOnlySuffix(), $configuration->getFilters());
     }
     /**
      * Exclude short "<?=" tags as lead to invalid changes
@@ -141,7 +149,7 @@ final class FilesFinder
             if ($path === \false) {
                 continue;
             }
-            if ($this->pathSkipper->shouldSkip($path)) {
+            if ($this->skipper->shouldSkipFilePath($path)) {
                 continue;
             }
             if ($this->isStartWithShortPHPTag($fileInfo->getContents())) {

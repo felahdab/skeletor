@@ -15,15 +15,27 @@ use OpenApi\Undefined;
  * If no <code>tags</code> or <code>paths</code> filters are set, no filtering is performed.
  *
  * All filter (regular) expressions must be enclosed within delimiter characters as they are used as-is.
+ *
+ * @deprecated since 7.0, removed in 8.0 - write an augmenter instead, see `OpenApi\Builder::withAugmenters()`
  */
 class PathFilter
 {
     use Concerns\AnnotationTrait;
 
+    /**
+     * @var array<string>
+     */
     protected array $tags;
 
+    /**
+     * @var array<string>
+     */
     protected array $paths;
 
+    /**
+     * @param array<string> $tags
+     * @param array<string> $paths
+     */
     public function __construct(array $tags = [], array $paths = [])
     {
         $this->tags = $tags;
@@ -67,6 +79,9 @@ class PathFilter
         }
     }
 
+    /**
+     * @return array<string>
+     */
     public function getTags(): array
     {
         return $this->tags;
@@ -84,6 +99,9 @@ class PathFilter
         return $this;
     }
 
+    /**
+     * @return array<string>
+     */
     public function getPaths(): array
     {
         return $this->paths;

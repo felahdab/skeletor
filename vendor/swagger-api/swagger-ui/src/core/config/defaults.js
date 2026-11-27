@@ -33,6 +33,7 @@ const defaultOptions = Object.freeze({
   defaultModelsExpandDepth: 1,
   showExtensions: false,
   showCommonExtensions: false,
+  unifiedJSONSchemaEnabled: false,
   withCredentials: false,
   requestSnippetsEnabled: false,
   requestSnippets: {
@@ -62,6 +63,7 @@ const defaultOptions = Object.freeze({
     "head",
     "patch",
     "trace",
+    "query",
   ],
   queryConfigEnabled: false,
 

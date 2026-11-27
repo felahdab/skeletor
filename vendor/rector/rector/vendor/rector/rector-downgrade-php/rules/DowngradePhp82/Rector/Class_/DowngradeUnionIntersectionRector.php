@@ -16,9 +16,9 @@ use PhpParser\Node\UnionType;
 use Rector\NodeManipulator\PropertyDecorator;
 use Rector\PhpDocDecorator\PhpDocFromTypeDeclarationDecorator;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @changelog https://php.watch/versions/8.2/dnf-types
  *
@@ -76,8 +76,9 @@ CODE_SAMPLE
         return $this->processClassLike($node);
     }
     /**
-     * @param \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Expr\Closure|\PhpParser\Node\Expr\ArrowFunction $functionLike
-     * @return null|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Expr\Closure|\PhpParser\Node\Expr\ArrowFunction
+     * @template TFunctionLike of ClassMethod|Function_|Closure|ArrowFunction
+     * @param \PhpParser\Node\Expr\ArrowFunction|\PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_ $functionLike
+     * @return TFunctionLike|null
      */
     private function processFunctionLike($functionLike)
     {

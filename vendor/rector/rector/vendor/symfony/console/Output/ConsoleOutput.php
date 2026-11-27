@@ -8,9 +8,9 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Output;
+namespace RectorPrefix202611\Symfony\Component\Console\Output;
 
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatterInterface;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatterInterface;
 /**
  * ConsoleOutput is the default class for all CLI output. It uses STDOUT and STDERR.
  *
@@ -89,7 +89,7 @@ class ConsoleOutput extends StreamOutput implements ConsoleOutputInterface
      */
     protected function hasStdoutSupport(): bool
     {
-        return \false === $this->isRunningOS400();
+        return !$this->isRunningOS400();
     }
     /**
      * Returns true if current environment supports writing console output to
@@ -97,7 +97,7 @@ class ConsoleOutput extends StreamOutput implements ConsoleOutputInterface
      */
     protected function hasStderrSupport(): bool
     {
-        return \false === $this->isRunningOS400();
+        return !$this->isRunningOS400();
     }
     /**
      * Checks if current executing environment is IBM iSeries (OS400), which

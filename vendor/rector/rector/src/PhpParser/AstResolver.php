@@ -4,32 +4,26 @@ declare (strict_types=1);
 namespace Rector\PhpParser;
 
 use PhpParser\Node;
-use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\New_;
 use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Name;
 use PhpParser\Node\Param;
 use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Enum_;
-use PhpParser\Node\Stmt\Function_;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Property;
 use PhpParser\Node\Stmt\Trait_;
 use PHPStan\Reflection\ClassReflection;
-use PHPStan\Reflection\FunctionReflection;
 use PHPStan\Reflection\MethodReflection;
-use PHPStan\Reflection\Php\PhpFunctionReflection;
 use PHPStan\Reflection\Php\PhpPropertyReflection;
 use PHPStan\Reflection\ReflectionProvider;
 use Rector\NodeNameResolver\NodeNameResolver;
-use Rector\NodeTypeResolver\NodeScopeAndMetadataDecorator;
 use Rector\NodeTypeResolver\NodeTypeResolver;
+use Rector\NodeTypeResolver\PHPStan\Scope\PHPStanNodeScopeResolver;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PhpParser\Parser\RectorParser;
 use Rector\Reflection\MethodReflectionResolver;
@@ -46,10 +40,6 @@ final class AstResolver
      * @readonly
      */
     private RectorParser $rectorParser;
-    /**
-     * @readonly
-     */
-    private NodeScopeAndMetadataDecorator $nodeScopeAndMetadataDecorator;
     /**
      * @readonly
      */
@@ -71,25 +61,28 @@ final class AstResolver
      */
     private BetterNodeFinder $betterNodeFinder;
     /**
+     * @readonly
+     */
+    private PHPStanNodeScopeResolver $phpStanNodeScopeResolver;
+    /**
      * Parsing files is very heavy performance, so this will help to leverage it
      * The value can be also null, when no statements could be parsed from the file.
      *
      * @var array<string, Stmt[]|null>
      */
     private array $parsedFileNodes = [];
-    public function __construct(RectorParser $rectorParser, NodeScopeAndMetadataDecorator $nodeScopeAndMetadataDecorator, NodeNameResolver $nodeNameResolver, ReflectionProvider $reflectionProvider, NodeTypeResolver $nodeTypeResolver, MethodReflectionResolver $methodReflectionResolver, BetterNodeFinder $betterNodeFinder)
+    public function __construct(RectorParser $rectorParser, NodeNameResolver $nodeNameResolver, ReflectionProvider $reflectionProvider, NodeTypeResolver $nodeTypeResolver, MethodReflectionResolver $methodReflectionResolver, BetterNodeFinder $betterNodeFinder, PHPStanNodeScopeResolver $phpStanNodeScopeResolver)
     {
         $this->rectorParser = $rectorParser;
-        $this->nodeScopeAndMetadataDecorator = $nodeScopeAndMetadataDecorator;
         $this->nodeNameResolver = $nodeNameResolver;
         $this->reflectionProvider = $reflectionProvider;
         $this->nodeTypeResolver = $nodeTypeResolver;
         $this->methodReflectionResolver = $methodReflectionResolver;
         $this->betterNodeFinder = $betterNodeFinder;
+        $this->phpStanNodeScopeResolver = $phpStanNodeScopeResolver;
     }
     /**
-     * @api downgrade
-     * @return \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\Trait_|\PhpParser\Node\Stmt\Interface_|\PhpParser\Node\Stmt\Enum_|null
+     * @return \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\Enum_|\PhpParser\Node\Stmt\Interface_|\PhpParser\Node\Stmt\Trait_|null
      */
     public function resolveClassFromName(string $className)
     {
@@ -125,34 +118,6 @@ final class AstResolver
         return $classMethod;
     }
     /**
-     * @param \PhpParser\Node\Expr\FuncCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\New_|\PhpParser\Node\Expr\NullsafeMethodCall $call
-     * @return \PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|null
-     */
-    public function resolveClassMethodOrFunctionFromCall($call)
-    {
-        if ($call instanceof FuncCall) {
-            return $this->resolveFunctionFromFuncCall($call);
-        }
-        return $this->resolveClassMethodFromCall($call);
-    }
-    public function resolveFunctionFromFunctionReflection(FunctionReflection $functionReflection): ?Function_
-    {
-        if (!$functionReflection instanceof PhpFunctionReflection) {
-            return null;
-        }
-        $fileName = $functionReflection->getFileName();
-        $nodes = $this->parseFileNameToDecoratedNodes($fileName);
-        $functionName = $functionReflection->getName();
-        /** @var Function_|null $functionNode */
-        $functionNode = $this->betterNodeFinder->findFirst($nodes, function (Node $node) use ($functionName): bool {
-            if (!$node instanceof Function_) {
-                return \false;
-            }
-            return $this->nodeNameResolver->isName($node, $functionName);
-        });
-        return $functionNode;
-    }
-    /**
      * @param class-string $className
      */
     public function resolveClassMethod(string $className, string $methodName): ?ClassMethod
@@ -168,7 +133,7 @@ final class AstResolver
         return $classMethod;
     }
     /**
-     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\NullsafeMethodCall|\PhpParser\Node\Expr\New_ $call
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\New_|\PhpParser\Node\Expr\NullsafeMethodCall|\PhpParser\Node\Expr\StaticCall $call
      */
     public function resolveClassMethodFromCall($call): ?ClassMethod
     {
@@ -182,19 +147,19 @@ final class AstResolver
             }
             return $this->resolveClassMethod($className, MethodName::CONSTRUCT);
         }
+        $methodName = $this->nodeNameResolver->getName($call->name);
+        if ($methodName === null) {
+            return null;
+        }
         $callerStaticType = $call instanceof MethodCall || $call instanceof NullsafeMethodCall ? $this->nodeTypeResolver->getType($call->var) : $this->nodeTypeResolver->getType($call->class);
         $className = ClassNameFromObjectTypeResolver::resolve($callerStaticType);
         if ($className === null) {
             return null;
         }
-        $methodName = $this->nodeNameResolver->getName($call->name);
-        if ($methodName === null) {
-            return null;
-        }
         return $this->resolveClassMethod($className, $methodName);
     }
     /**
-     * @return \PhpParser\Node\Stmt\Trait_|\PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\Interface_|\PhpParser\Node\Stmt\Enum_|null
+     * @return \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\Enum_|\PhpParser\Node\Stmt\Interface_|\PhpParser\Node\Stmt\Trait_|null
      */
     public function resolveClassFromClassReflection(ClassReflection $classReflection)
     {
@@ -239,7 +204,7 @@ final class AstResolver
         return $traits;
     }
     /**
-     * @return \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param|null
+     * @return \PhpParser\Node\Param|\PhpParser\Node\Stmt\Property|null
      */
     public function resolvePropertyFromPropertyReflection(PhpPropertyReflection $phpPropertyReflection)
     {
@@ -265,13 +230,13 @@ final class AstResolver
                 $propertyNode = $property;
                 return \true;
             }
-            return \false;
+            if (!$node instanceof Class_) {
+                return \false;
+            }
+            $propertyNode = $this->findPromotedPropertyByName($node, $desiredPropertyName);
+            return $propertyNode instanceof Param;
         });
-        if ($propertyNode instanceof Property) {
-            return $propertyNode;
-        }
-        // promoted property
-        return $this->findPromotedPropertyByName($nodes, $desiredClassName, $desiredPropertyName);
+        return $propertyNode;
     }
     /**
      * @return Stmt[]
@@ -300,7 +265,7 @@ final class AstResolver
             }
             throw $throwable;
         }
-        return $this->parsedFileNodes[$fileName] = $this->nodeScopeAndMetadataDecorator->decorateNodesFromFile($fileName, $stmts);
+        return $this->parsedFileNodes[$fileName] = $this->phpStanNodeScopeResolver->processNodes($stmts, $fileName);
     }
     private function locateClassMethodInTrait(string $methodName, MethodReflection $methodReflection): ?ClassMethod
     {
@@ -315,47 +280,20 @@ final class AstResolver
         });
         return $classMethod;
     }
-    /**
-     * @param Stmt[] $stmts
-     */
-    private function findPromotedPropertyByName(array $stmts, string $desiredClassName, string $desiredPropertyName): ?Param
+    private function findPromotedPropertyByName(Class_ $class, string $desiredPropertyName): ?Param
     {
-        /** @var Param|null $paramNode */
-        $paramNode = null;
-        $this->betterNodeFinder->findFirst($stmts, function (Node $node) use ($desiredClassName, $desiredPropertyName, &$paramNode): bool {
-            if (!$node instanceof Class_) {
-                return \false;
-            }
-            if (!$this->nodeNameResolver->isName($node, $desiredClassName)) {
-                return \false;
-            }
-            $constructClassMethod = $node->getMethod(MethodName::CONSTRUCT);
-            if (!$constructClassMethod instanceof ClassMethod) {
-                return \false;
-            }
-            foreach ($constructClassMethod->getParams() as $param) {
-                if (!$param->isPromoted()) {
-                    continue;
-                }
-                if ($this->nodeNameResolver->isName($param, $desiredPropertyName)) {
-                    $paramNode = $param;
-                    return \true;
-                }
-            }
-            return \false;
-        });
-        return $paramNode;
-    }
-    private function resolveFunctionFromFuncCall(FuncCall $funcCall): ?Function_
-    {
-        if ($funcCall->name instanceof Expr) {
+        $constructClassMethod = $class->getMethod(MethodName::CONSTRUCT);
+        if (!$constructClassMethod instanceof ClassMethod) {
             return null;
         }
-        $functionName = new Name((string) $this->nodeNameResolver->getName($funcCall));
-        if (!$this->reflectionProvider->hasFunction($functionName, null)) {
-            return null;
+        foreach ($constructClassMethod->getParams() as $param) {
+            if (!$param->isPromoted()) {
+                continue;
+            }
+            if ($this->nodeNameResolver->isName($param, $desiredPropertyName)) {
+                return $param;
+            }
         }
-        $functionReflection = $this->reflectionProvider->getFunction($functionName, null);
-        return $this->resolveFunctionFromFunctionReflection($functionReflection);
+        return null;
     }
 }

@@ -3,9 +3,9 @@
 declare (strict_types=1);
 namespace Rector\Configuration;
 
-use Deprecated;
+use DrupalRector\Set\DrupalSetList;
+use RectorPrefix202611\Nette\Utils\Strings;
 use PhpParser\NodeVisitor;
-use Rector\Bridge\SetProviderCollector;
 use Rector\Bridge\SetRectorsResolver;
 use Rector\Caching\Contract\ValueObject\Storage\CacheStorageInterface;
 use Rector\Composer\InstalledPackageResolver;
@@ -15,11 +15,9 @@ use Rector\Config\Level\DeadCodeLevel;
 use Rector\Config\Level\TypeDeclarationDocblocksLevel;
 use Rector\Config\Level\TypeDeclarationLevel;
 use Rector\Config\RectorConfig;
-use Rector\Config\RegisteredService;
 use Rector\Configuration\Levels\LevelRulesResolver;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
 use Rector\Console\Notifier;
-use Rector\Contract\PhpParser\DecoratingNodeVisitorInterface;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\Contract\Rector\RectorInterface;
 use Rector\Doctrine\Set\DoctrineSetList;
@@ -27,9 +25,6 @@ use Rector\Enum\Config\Defaults;
 use Rector\Exception\Configuration\InvalidConfigurationException;
 use Rector\Php\PhpVersionResolver\ComposerJsonPhpVersionResolver;
 use Rector\PHPUnit\Set\PHPUnitSetList;
-use Rector\Set\Contract\SetProviderInterface;
-use Rector\Set\Enum\SetGroup;
-use Rector\Set\SetManager;
 use Rector\Set\ValueObject\DowngradeLevelSetList;
 use Rector\Set\ValueObject\SetList;
 use Rector\Symfony\Set\SymfonyInternalSetList;
@@ -37,8 +32,9 @@ use Rector\Symfony\Set\SymfonySetList;
 use Rector\Symfony\Set\TwigSetList;
 use Rector\ValueObject\Configuration\LevelOverflow;
 use Rector\ValueObject\PhpVersion;
-use RectorPrefix202608\Symfony\Component\Finder\Finder;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorLaravel\Set\LaravelSetList;
+use RectorPrefix202611\Symfony\Component\Finder\Finder;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @api
  */
@@ -49,19 +45,17 @@ final class RectorConfigBuilder
      */
     private const MAX_LEVEL_GAP = 10;
     /**
+     * Matches the deprecated per-version PHP set files, e.g. .../config/set/php82.php or .../config/set/level/up-to-php82.php
+     * @var string
+     */
+    private const DEPRECATED_PHP_SET_REGEX = '#/config/set/(level/up-to-)?php\d+\.php$#';
+    /**
      * A level method and the set that contains the very same rules,
      * so they are never enabled both at once
      *
      * @var array<string, array{string, string}> level method name => [set file path, set title]
      */
     private const LEVEL_METHOD_TO_SET = ['withTypeCoverageLevel' => [SetList::TYPE_DECLARATION, 'type declarations'], 'withTypeCoverageDocblockLevel' => [SetList::TYPE_DECLARATION_DOCBLOCKS, 'type declaration docblocks'], 'withDeadCodeLevel' => [SetList::DEAD_CODE, 'dead code'], 'withCodeQualityLevel' => [SetList::CODE_QUALITY, 'code quality'], 'withCodingStyleLevel' => [SetList::CODING_STYLE, 'coding style']];
-    /**
-     * The composer-based set of the extensions that rector-src does not require, so their set list class cannot be
-     * imported here. Resolved at run-time; an extension that ships no such set falls back to its set group.
-     *
-     * @var array<SetGroup::*, string>
-     */
-    private const EXTENSION_COMPOSER_BASED_SET_LISTS = [SetGroup::LARAVEL => 'RectorLaravel\Set\LaravelSetList::COMPOSER_BASED', SetGroup::DRUPAL => 'DrupalRector\Set\DrupalSetList::COMPOSER_BASED'];
     /**
      * @var string[]
      */
@@ -83,6 +77,10 @@ final class RectorConfigBuilder
      */
     private array $rulesWithConfigurations = [];
     /**
+     * @var array<array{class-string<ConfigurableRectorInterface>, mixed[], string, string}>
+     */
+    private array $composerBasedRules = [];
+    /**
      * @var string[]
      */
     private array $fileExtensions = [];
@@ -91,7 +89,7 @@ final class RectorConfigBuilder
     private ?bool $parallel = null;
     private int $parallelTimeoutSeconds = 120;
     private int $parallelMaxNumberOfProcess = Defaults::PARALLEL_MAX_NUMBER_OF_PROCESS;
-    private int $parallelJobSize = 16;
+    private int $parallelJobSize = 48;
     private bool $importNames = \false;
     private bool $importDocBlockNames = \false;
     private bool $importShortClasses = \true;
@@ -132,48 +130,33 @@ final class RectorConfigBuilder
      */
     private array $typeGuardedClasses = [];
     /**
-     * @var RegisteredService[]
+     * @var array<class-string>
      */
     private array $registerServices = [];
-    /**
-     * @var array<SetGroup::*>
-     */
-    private array $setGroups = [];
     private ?bool $reportingRealPath = null;
     private ?bool $reportUnusedSkips = null;
-    /**
-     * @var string[]
-     */
-    private array $groupLoadedSets = [];
     private ?string $editorUrl = null;
     private ?bool $isWithPhpSetsUsed = null;
     private ?bool $isWithPhpLevelUsed = null;
     private ?int $pickedPhpSetsVersion = null;
     /**
-     * @var array<class-string<SetProviderInterface>,bool>
+     * Only an explicitly picked withPhpSets(phpXX) version acts as a ceiling; the composer.json
+     * fallback must not, so polyfilled rules can still be raised above the project PHP version
      */
-    private array $setProviders = [];
+    private bool $isPhpSetsVersionPicked = \false;
     /**
      * @var LevelOverflow[]
      */
     private array $levelOverflows = [];
     public function __invoke(RectorConfig $rectorConfig): void
     {
-        if ($this->setGroups !== [] || $this->setProviders !== []) {
-            $setProviderCollector = new SetProviderCollector(array_map(\Closure::fromCallable([$rectorConfig, 'make']), \array_keys($this->setProviders)));
-            $setManager = new SetManager($setProviderCollector, new InstalledPackageResolver(getcwd()));
-            $this->groupLoadedSets = $setManager->matchBySetGroups($this->setGroups);
-            SimpleParameterProvider::addParameter(\Rector\Configuration\Option::COMPOSER_BASED_SETS, $this->groupLoadedSets);
-        }
         // not to miss it by accident
         if ($this->isWithPhpSetsUsed === \true) {
             $this->sets[] = SetList::PHP_POLYFILLS;
         }
-        if ($this->pickedPhpSetsVersion !== null) {
+        if ($this->isPhpSetsVersionPicked && $this->pickedPhpSetsVersion !== null) {
             SimpleParameterProvider::setParameter(\Rector\Configuration\Option::POLYFILL_CEILING_PHP_VERSION, $this->pickedPhpSetsVersion);
         }
-        // merge sets together
-        $this->sets = array_merge($this->sets, $this->groupLoadedSets);
         $uniqueSets = array_unique($this->sets);
         if ($this->isWithPhpLevelUsed && $this->isWithPhpSetsUsed) {
             throw new InvalidConfigurationException(sprintf('Your config uses "withPhp*()" and "withPhpLevel()" methods at the same time.%sPick one of them to avoid rule conflicts.', \PHP_EOL));
@@ -198,13 +181,7 @@ final class RectorConfigBuilder
         }
         // must be in upper part, as these services might be used by rule registered bellow
         foreach ($this->registerServices as $registerService) {
-            $rectorConfig->singleton($registerService->getClassName());
-            if ($registerService->getAlias()) {
-                $rectorConfig->alias($registerService->getClassName(), $registerService->getAlias());
-            }
-            if ($registerService->getTag()) {
-                $rectorConfig->tag($registerService->getClassName(), $registerService->getTag());
-            }
+            $rectorConfig->singleton($registerService);
         }
         if ($this->skip !== []) {
             $rectorConfig->skip($this->skip);
@@ -216,6 +193,9 @@ final class RectorConfigBuilder
             foreach ($configurations as $configuration) {
                 $rectorConfig->ruleWithConfiguration($rectorClass, $configuration);
             }
+        }
+        foreach ($this->composerBasedRules as [$rectorClass, $configuration, $packageName, $versionConstraint]) {
+            $rectorConfig->ruleWithConfigurationComposerVersionBound($rectorClass, $configuration, $packageName, $versionConstraint);
         }
         if ($this->fileExtensions !== []) {
             $rectorConfig->fileExtensions($this->fileExtensions);
@@ -318,7 +298,7 @@ final class RectorConfigBuilder
      */
     public function withRootFiles(): self
     {
-        $rootPhpFilesFinder = (new Finder())->files()->in(getcwd())->depth(0)->ignoreDotFiles(\false)->ignoreVCSIgnored(\true)->name('*.php')->name('.*.php')->notName('.phpstorm.meta.php');
+        $rootPhpFilesFinder = (new Finder())->files()->in(getcwd())->depth(0)->ignoreDotFiles(\false)->ignoreVCSIgnored(\true)->name('*.php')->name('.*.php')->notName('.phpstorm.meta.php')->sortByName();
         foreach ($rootPhpFilesFinder as $rootPhpFileFinder) {
             $path = $rootPhpFileFinder->getRealPath();
             $this->paths[] = $path;
@@ -330,6 +310,12 @@ final class RectorConfigBuilder
      */
     public function withSets(array $sets): self
     {
+        foreach ($sets as $set) {
+            if (Strings::match($set, self::DEPRECATED_PHP_SET_REGEX) === null) {
+                continue;
+            }
+            Notifier::notifyDeprecatedPhpSet($set);
+        }
         $this->sets = array_merge($this->sets, $sets);
         return $this;
     }
@@ -416,56 +402,35 @@ final class RectorConfigBuilder
         if (count($pickedPhpVersions) > 1) {
             throw new InvalidConfigurationException(sprintf('Pick only one version target in "withPhpSets()". All rules up to this version will be used.%sTo use your composer.json PHP version, keep arguments empty.', \PHP_EOL));
         }
-        // no version picked, resolve it from the project composer.json
+        // no version picked, target the project composer.json PHP version
         if ($pickedPhpVersions === []) {
             return $this->addPhpLevelSets(ComposerJsonPhpVersionResolver::resolveFromCwdOrFail());
         }
         // explicitly picked version is a ceiling, even for polyfilled rules
-        $this->pickedPhpSetsVersion = $pickedPhpVersions[0];
+        $this->isPhpSetsVersionPicked = \true;
         return $this->addPhpLevelSets($pickedPhpVersions[0]);
-    }
-    public function withPhp53Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp54Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp55Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp56Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp70Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp71Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp72Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp73Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
-    }
-    public function withPhp74Sets(): self
-    {
-        return $this->reportDeprecatedPhpSetsMethod(__FUNCTION__);
     }
     // there is no withPhp80Sets() and above,
     // as we already use PHP 8.0 and should go with withPhpSets() instead
+    /**
+     * @param bool $naming @deprecated No longer applied. The naming set often causes conflicting variable and param names; use a coding standard tool instead
+     * @param bool $instanceOf @deprecated No longer applied, use $codeQuality instead, as most instanceof rules were moved there
+     * @param bool $if @deprecated No longer applied, use $codeQuality and $codingStyle instead, as the if rules were moved there or deprecated
+     * @param bool $earlyReturn @deprecated No longer applied, use $codeQuality instead, as all early return rules were moved there
+     */
     public function withPreparedSets(bool $deadCode = \false, bool $codeQuality = \false, bool $codingStyle = \false, bool $typeDeclarations = \false, bool $typeDeclarationDocblocks = \false, bool $privatization = \false, bool $naming = \false, bool $namedArgs = \false, bool $instanceOf = \false, bool $if = \false, bool $earlyReturn = \false, bool $carbon = \false, bool $rectorPreset = \false, bool $phpunitCodeQuality = \false, bool $phpunitNarrowAsserts = \false, bool $phpunitMockToStub = \false, bool $doctrineCodeQuality = \false, bool $symfonyCodeQuality = \false, bool $symfonyConfigs = \false): self
     {
         Notifier::notifyNotSuitableMethodForPHP74(__METHOD__);
-        $setMap = [SetList::DEAD_CODE => $deadCode, SetList::CODE_QUALITY => $codeQuality, SetList::CODING_STYLE => $codingStyle, SetList::TYPE_DECLARATION => $typeDeclarations, SetList::TYPE_DECLARATION_DOCBLOCKS => $typeDeclarationDocblocks, SetList::PRIVATIZATION => $privatization, SetList::NAMING => $naming, SetList::NAMED_ARGS => $namedArgs, SetList::INSTANCEOF => $instanceOf, SetList::IF => $if, SetList::EARLY_RETURN => $earlyReturn, SetList::CARBON => $carbon, SetList::RECTOR_PRESET => $rectorPreset, PHPUnitSetList::PHPUNIT_CODE_QUALITY => $phpunitCodeQuality, PHPUnitSetList::PHPUNIT_NARROW_ASSERTS => $phpunitNarrowAsserts, PHPUnitSetList::PHPUNIT_MOCK_TO_STUB => $phpunitMockToStub, DoctrineSetList::DOCTRINE_CODE_QUALITY => $doctrineCodeQuality, SymfonySetList::SYMFONY_CODE_QUALITY => $symfonyCodeQuality, SymfonySetList::CONFIGS => $symfonyConfigs];
+        if ($naming) {
+            Notifier::notifyDeprecatedNamingSet();
+        }
+        $deprecatedArgs = ['instanceOf' => $instanceOf, 'if' => $if, 'earlyReturn' => $earlyReturn];
+        foreach ($deprecatedArgs as $deprecatedArgName => $isEnabled) {
+            if ($isEnabled) {
+                SimpleParameterProvider::addParameter(\Rector\Configuration\Option::DEPRECATED_PREPARED_SETS_ARGS, $deprecatedArgName);
+            }
+        }
+        $setMap = [SetList::DEAD_CODE => $deadCode, SetList::CODE_QUALITY => $codeQuality, SetList::CODING_STYLE => $codingStyle, SetList::TYPE_DECLARATION => $typeDeclarations, SetList::TYPE_DECLARATION_DOCBLOCKS => $typeDeclarationDocblocks, SetList::PRIVATIZATION => $privatization, SetList::NAMED_ARGS => $namedArgs, SetList::CARBON => $carbon, SetList::RECTOR_PRESET => $rectorPreset, PHPUnitSetList::PHPUNIT_CODE_QUALITY => $phpunitCodeQuality, PHPUnitSetList::PHPUNIT_NARROW_ASSERTS => $phpunitNarrowAsserts, PHPUnitSetList::PHPUNIT_MOCK_TO_STUB => $phpunitMockToStub, DoctrineSetList::DOCTRINE_CODE_QUALITY => $doctrineCodeQuality, SymfonySetList::SYMFONY_CODE_QUALITY => $symfonyCodeQuality, SymfonySetList::CONFIGS => $symfonyConfigs];
         foreach ($setMap as $setPath => $isEnabled) {
             if ($isEnabled) {
                 $this->sets[] = $setPath;
@@ -473,24 +438,21 @@ final class RectorConfigBuilder
         }
         return $this;
     }
+    /**
+     * Call it with no argument to load the sets of every package installed in the project.
+     * Any argument switches the detection off, and only the passed sets are loaded.
+     */
     public function withComposerBased(bool $twig = \false, bool $doctrine = \false, bool $phpunit = \false, bool $symfony = \false, bool $netteUtils = \false, bool $laravel = \false, bool $drupal = \false): self
     {
-        $setMap = [SetGroup::LARAVEL => $laravel, SetGroup::DRUPAL => $drupal];
-        foreach ($setMap as $setGroup => $isEnabled) {
-            if (!$isEnabled) {
-                continue;
-            }
-            $setListConstant = self::EXTENSION_COMPOSER_BASED_SET_LISTS[$setGroup];
-            if (defined($setListConstant)) {
-                $setFilePath = constant($setListConstant);
-                Assert::string($setFilePath);
-                // single set, as every rule inside is bound to the installed package version on its own
-                $this->sets[] = $setFilePath;
-                continue;
-            }
-            // @deprecated fallback for extensions that still describe their sets as objects,
-            // instead of bonding the rules themselves
-            $this->setGroups[] = $setGroup;
+        if (func_num_args() === 0) {
+            return $this->withComposerBased(...$this->resolveInstalledComposerBasedPackages());
+        }
+        if ($laravel && class_exists('RectorLaravel\Set\LaravelSetList') && constant('RectorLaravel\Set\LaravelSetList::COMPOSER_BASED')) {
+            $this->sets[] = LaravelSetList::COMPOSER_BASED;
+        }
+        if ($drupal && class_exists('DrupalRector\Set\DrupalSetList') && constant('DrupalRector\Set\DrupalSetList::COMPOSER_BASED')) {
+            // waits on https://github.com/palantirnet/drupal-rector/pull/419/files#diff-c6bd4ee854830efc1363a7d99c1b6a2e7e64f2499a51e503174ab777de7e64e5
+            $this->sets[] = DrupalSetList::COMPOSER_BASED;
         }
         if ($phpunit) {
             // single set, as every rule inside is bound to the installed PHPUnit version on its own
@@ -547,20 +509,24 @@ final class RectorConfigBuilder
         return $this;
     }
     /**
-     * @param class-string $cacheMetaExtensionClass
-     */
-    public function withCacheMetaExtension(string $cacheMetaExtensionClass): self
-    {
-        SimpleParameterProvider::addParameter(\Rector\Configuration\Option::CACHE_META_EXTENSIONS, $cacheMetaExtensionClass);
-        return $this;
-    }
-    /**
      * @param class-string<ConfigurableRectorInterface> $rectorClass
      * @param mixed[] $configuration
      */
     public function withConfiguredRule(string $rectorClass, array $configuration): self
     {
         $this->rulesWithConfigurations[$rectorClass][] = $configuration;
+        return $this;
+    }
+    /**
+     * Register the rule configuration only if the package version installed in the analysed project
+     * satisfies the version constraint, e.g. a class renamed in a specific framework version.
+     *
+     * @param class-string<ConfigurableRectorInterface> $rectorClass
+     * @param mixed[] $configuration
+     */
+    public function withComposerBasedRule(string $rectorClass, array $configuration, string $packageName, string $versionConstraint): self
+    {
+        $this->composerBasedRules[] = [$rectorClass, $configuration, $packageName, $versionConstraint];
         return $this;
     }
     public function withParallel(?int $timeoutSeconds = null, ?int $maxNumberOfProcess = null, ?int $jobSize = null): self
@@ -685,10 +651,8 @@ final class RectorConfigBuilder
     {
         Assert::natural($level);
         $this->isWithPhpLevelUsed = \true;
-        $phpVersion = ComposerJsonPhpVersionResolver::resolveFromCwdOrFail();
         $setRectorsResolver = new SetRectorsResolver();
-        $setFilePaths = \Rector\Configuration\PhpLevelSetResolver::resolveFromPhpVersion($phpVersion);
-        $rectorRulesWithConfiguration = $setRectorsResolver->resolveFromFilePathsIncludingConfiguration($setFilePaths);
+        $rectorRulesWithConfiguration = $setRectorsResolver->resolveFromFilePathIncludingConfiguration(SetList::PHP_VERSION_BASED_SET);
         foreach ($rectorRulesWithConfiguration as $position => $rectorRuleWithConfiguration) {
             // add rules until level is reached
             if ($position > $level) {
@@ -724,9 +688,6 @@ final class RectorConfigBuilder
     public function withCodingStyleLevel(int $level): self
     {
         $this->addLevelRules('withCodingStyleLevel', $level, CodingStyleLevel::RULES, 'codingStyle', 'CODING_STYLE');
-        foreach (CodingStyleLevel::RULES_WITH_CONFIGURATION as $rectorClass => $configuration) {
-            $this->rulesWithConfigurations[$rectorClass][] = $configuration;
-        }
         return $this;
     }
     public function withFluentCallNewLine(bool $isFluentNewLine = \true): self
@@ -750,9 +711,12 @@ final class RectorConfigBuilder
         $this->typeGuardedClasses = $typeGuardedClasses;
         return $this;
     }
-    public function registerService(string $className, ?string $alias = null, ?string $tag = null): self
+    /**
+     * @param class-string $className
+     */
+    public function registerService(string $className): self
     {
-        $this->registerServices[] = new RegisteredService($className, $alias, $tag);
+        $this->registerServices[] = $className;
         return $this;
     }
     /**
@@ -763,7 +727,7 @@ final class RectorConfigBuilder
     public function registerDecoratingNodeVisitor(string $decoratingNodeVisitorClass): self
     {
         Assert::isAOf($decoratingNodeVisitorClass, NodeVisitor::class);
-        $this->registerServices[] = new RegisteredService($decoratingNodeVisitorClass, null, DecoratingNodeVisitorInterface::class);
+        $this->registerServices[] = $decoratingNodeVisitorClass;
         return $this;
     }
     public function withDowngradeSets(bool $php84 = \false, bool $php83 = \false, bool $php82 = \false, bool $php81 = \false, bool $php80 = \false, bool $php74 = \false, bool $php73 = \false, bool $php72 = \false, bool $php71 = \false): self
@@ -795,33 +759,13 @@ final class RectorConfigBuilder
         return $this;
     }
     /**
-     * @param class-string<SetProviderInterface> ...$setProviders
-     */
-    public function withSetProviders(string ...$setProviders): self
-    {
-        foreach ($setProviders as $setProvider) {
-            if (\array_key_exists($setProvider, $this->setProviders)) {
-                continue;
-            }
-            if (!is_a($setProvider, SetProviderInterface::class, \true)) {
-                throw new InvalidConfigurationException(sprintf('Set provider "%s" must implement "%s"', $setProvider, SetProviderInterface::class));
-            }
-            $this->setProviders[$setProvider] = \true;
-        }
-        return $this;
-    }
-    /**
      * @param PhpVersion::* $phpVersion
      */
     private function addPhpLevelSets(int $phpVersion): self
     {
         $this->isWithPhpSetsUsed = \true;
-        $this->sets = array_merge($this->sets, \Rector\Configuration\PhpLevelSetResolver::resolveFromPhpVersion($phpVersion));
-        return $this;
-    }
-    private function reportDeprecatedPhpSetsMethod(string $methodName): self
-    {
-        SimpleParameterProvider::addParameter(\Rector\Configuration\Option::DEPRECATED_PHP_SETS_METHODS, $methodName);
+        $this->pickedPhpSetsVersion = $phpVersion;
+        $this->sets[] = SetList::PHP_VERSION_BASED_SET;
         return $this;
     }
     /**
@@ -839,5 +783,23 @@ final class RectorConfigBuilder
         }
         $this->rules = array_merge($this->rules, $levelRules);
         return $this;
+    }
+    /**
+     * @return array<string, bool> withComposerBased() argument name => is any of its packages installed
+     */
+    private function resolveInstalledComposerBasedPackages(): array
+    {
+        $installedPackageResolver = new InstalledPackageResolver();
+        $installedPackages = [];
+        foreach (\Rector\Configuration\ComposerBasedTriggerPackages::PACKAGES_BY_ARGUMENT as $argumentName => $packageNames) {
+            $installedPackages[$argumentName] = \false;
+            foreach ($packageNames as $packageName) {
+                if ($installedPackageResolver->resolvePackageVersion($packageName) !== null) {
+                    $installedPackages[$argumentName] = \true;
+                    break;
+                }
+            }
+        }
+        return $installedPackages;
     }
 }

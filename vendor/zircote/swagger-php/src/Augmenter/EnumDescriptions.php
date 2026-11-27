@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-/*
+/**
  * @license Apache 2.0
  */
 
@@ -9,6 +9,7 @@ namespace OpenApi\Augmenter;
 use OpenApi\Spec as OA;
 use OpenApi\Specification;
 use OpenApi\Undefined;
+use OpenApi\Utils\Config;
 use OpenApi\Utils\PipeInterface;
 
 /**
@@ -18,8 +19,10 @@ use OpenApi\Utils\PipeInterface;
  */
 class EnumDescriptions implements PipeInterface
 {
-    public function __construct(protected bool $enabled = false)
-    {
+    public function __construct(
+        #[Config('Enables/disables generation of descriptions for enum based properties.')]
+        protected bool $enabled = false,
+    ) {
     }
 
     public function __invoke(mixed $payload): mixed
@@ -28,14 +31,19 @@ class EnumDescriptions implements PipeInterface
             return null;
         }
 
-        $this->expandEnumDescriptions($payload);
+        $payload->getWalker()->eachSchema(function (OA\Schema $schema): void {
+            foreach ($schema->properties ?? [] as $property) {
+                $reflector = $property->getReflector();
+                $type = $reflector instanceof \ReflectionProperty ? $reflector->getType() : null;
+                if ($type instanceof \ReflectionNamedType && !$type->isBuiltin() && enum_exists($type->getName())) {
+                    $this->expandEnumDescriptionsForProperty($property, new \ReflectionEnum($type->getName()));
+                }
+            }
+        });
 
         return null;
     }
 
-    /**
-     * Enables/disables generation of descriptions for enum based properties.
-     */
     public function setEnabled(bool $enabled): static
     {
         $this->enabled = $enabled;
@@ -48,46 +56,17 @@ class EnumDescriptions implements PipeInterface
         return Group::Augment;
     }
 
-    protected function expandEnumDescriptions(Specification $specification): void
-    {
-        $specification->getWalker()->eachSchema(function (OA\Schema $schema): void {
-            if ($schema->properties === null) {
-                return;
-            }
-
-            foreach ($schema->properties as $property) {
-                $reflector = $property->getReflector();
-                if (!$reflector instanceof \ReflectionProperty) {
-                    continue;
-                }
-
-                $type = $reflector->getType();
-                if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
-                    continue;
-                }
-
-                $typeName = $type->getName();
-                if (!enum_exists($typeName)) {
-                    continue;
-                }
-
-                $this->expandEnumDescriptionsForProperty($property, new \ReflectionEnum($typeName));
-            }
-        });
-    }
-
+    /**
+     * @param \ReflectionEnum<\UnitEnum> $reflector
+     */
     protected function expandEnumDescriptionsForProperty(OA\Property $property, \ReflectionEnum $reflector): void
     {
-        $values = [];
-        if ($reflector->isBacked()) {
-            foreach ($reflector->getCases() as $case) {
-                $values[] = $case->getBackingValue() . ':' . $case->getName();
-            }
-        } else {
-            foreach ($reflector->getCases() as $case) {
-                $values[] = $case->getName();
-            }
-        }
+        $values = array_map(
+            static fn (\ReflectionEnumUnitCase $case): string => $case instanceof \ReflectionEnumBackedCase
+                ? $case->getBackingValue() . ':' . $case->getName()
+                : $case->getName(),
+            $reflector->getCases(),
+        );
 
         $property->schema ??= new OA\Schema();
         if (Undefined::isDefault($property->schema->description)) {

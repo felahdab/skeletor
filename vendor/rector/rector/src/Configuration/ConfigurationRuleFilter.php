@@ -3,6 +3,7 @@
 declare (strict_types=1);
 namespace Rector\Configuration;
 
+use Rector\Configuration\Deprecation\Contract\DeprecatedInterface;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
 use Rector\Contract\Rector\RectorInterface;
 use Rector\ValueObject\Configuration;
@@ -10,6 +11,8 @@ use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
 use Rector\VersionBonding\ValueObject\ComposerBoundRuleConfiguration;
 /**
+ * @todo merge to RectorRegistry, as it is only used there
+ *
  * Modify available rector rules based on the configuration options
  * @see \Rector\Tests\Configuration\ConfigurationRuleFilterTest
  */
@@ -26,12 +29,15 @@ final class ConfigurationRuleFilter
      */
     public function filter(array $rectors): array
     {
+        // deprecated rules only warn via DeprecatedRulesReporter; they must never run, as their
+        // refactor() throws to signal the deprecation - keep them out of the active set
+        $rectors = array_values(array_filter($rectors, static fn(RectorInterface $rector): bool => !$rector instanceof DeprecatedInterface));
         if (!$this->configuration instanceof Configuration) {
             return $rectors;
         }
-        $onlyRule = $this->configuration->getOnlyRule();
-        if ($onlyRule !== null) {
-            return $this->filterOnlyRule($rectors, $onlyRule);
+        $onlyRules = $this->configuration->getOnlyRules();
+        if ($onlyRules !== []) {
+            return $this->filterOnlyRules($rectors, $onlyRules);
         }
         if ($this->configuration->isComposerBased()) {
             return $this->filterComposerBased($rectors);
@@ -43,14 +49,18 @@ final class ConfigurationRuleFilter
     }
     /**
      * @param list<RectorInterface> $rectors
+     * @param string[] $onlyRules
      * @return list<RectorInterface>
      */
-    public function filterOnlyRule(array $rectors, string $onlyRule): array
+    public function filterOnlyRules(array $rectors, array $onlyRules): array
     {
         $activeRectors = [];
         foreach ($rectors as $rector) {
-            if ($rector instanceof $onlyRule) {
-                $activeRectors[] = $rector;
+            foreach ($onlyRules as $onlyRule) {
+                if ($rector instanceof $onlyRule) {
+                    $activeRectors[] = $rector;
+                    break;
+                }
             }
         }
         return $activeRectors;

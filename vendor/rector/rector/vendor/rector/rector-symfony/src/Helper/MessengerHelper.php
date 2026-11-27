@@ -79,13 +79,14 @@ final class MessengerHelper
         return $this->handlersFromServices;
     }
     /**
-     * @param array<string, mixed> $options
+     * @template TNode of Class_|ClassMethod
      * @param \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\ClassMethod $node
-     * @return \PhpParser\Node\Stmt\Class_|\PhpParser\Node\Stmt\ClassMethod
+     * @param array<string, mixed> $options
+     * @return TNode
      */
     public function addAttribute($node, array $options = [])
     {
-        $args = $this->phpAttributeGroupFactory->createArgsFromItems($options, self::AS_MESSAGE_HANDLER_ATTRIBUTE);
+        $args = $this->phpAttributeGroupFactory->createArgsFromItems($options);
         $args = $this->attributeArrayNameInliner->inlineArrayToArgs($args);
         $node->attrGroups = array_merge($node->attrGroups, [new AttributeGroup([new Attribute(new FullyQualified(self::AS_MESSAGE_HANDLER_ATTRIBUTE), $args)])]);
         return $node;

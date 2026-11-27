@@ -8,23 +8,23 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Command;
+namespace RectorPrefix202611\Symfony\Component\Console\Command;
 
-use RectorPrefix202608\Symfony\Component\Console\Application;
-use RectorPrefix202608\Symfony\Component\Console\Attribute\AsCommand;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionInput;
-use RectorPrefix202608\Symfony\Component\Console\Completion\CompletionSuggestions;
-use RectorPrefix202608\Symfony\Component\Console\Completion\Suggestion;
-use RectorPrefix202608\Symfony\Component\Console\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\Console\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\LogicException;
-use RectorPrefix202608\Symfony\Component\Console\Helper\HelperInterface;
-use RectorPrefix202608\Symfony\Component\Console\Helper\HelperSet;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputArgument;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputDefinition;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputOption;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Application;
+use RectorPrefix202611\Symfony\Component\Console\Attribute\AsCommand;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionInput;
+use RectorPrefix202611\Symfony\Component\Console\Completion\CompletionSuggestions;
+use RectorPrefix202611\Symfony\Component\Console\Completion\Suggestion;
+use RectorPrefix202611\Symfony\Component\Console\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\Console\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\LogicException;
+use RectorPrefix202611\Symfony\Component\Console\Helper\HelperInterface;
+use RectorPrefix202611\Symfony\Component\Console\Helper\HelperSet;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputArgument;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputDefinition;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputOption;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
 /**
  * Base class for all commands.
  *
@@ -405,8 +405,8 @@ class Command
     /**
      * Adds an argument.
      *
-     * @param $mode    The argument mode: InputArgument::REQUIRED or InputArgument::OPTIONAL
-     * @param $default The default value (for InputArgument::OPTIONAL mode only)
+     * @param                                                                               $mode            The argument mode: InputArgument::REQUIRED or InputArgument::OPTIONAL
+     * @param                                                                               $default         The default value (for InputArgument::OPTIONAL mode only)
      * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
      *
      * @return $this
@@ -427,15 +427,15 @@ class Command
     /**
      * Adds an option.
      *
-     * @param $shortcut The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
-     * @param $mode     The option mode: One of the InputOption::VALUE_* constants
-     * @param $default  The default value (must be null for InputOption::VALUE_NONE)
+     * @param                                                                               $shortcut        The shortcuts, can be null, a string of shortcuts delimited by | or an array of shortcuts
+     * @param                                                                               $mode            The option mode: One of the InputOption::VALUE_* constants
+     * @param                                                                               $default         The default value (must be null for InputOption::VALUE_NONE)
      * @param array|\Closure(CompletionInput,CompletionSuggestions):list<string|Suggestion> $suggestedValues The values used for input completion
      *
      * @return $this
      *
      * @throws InvalidArgumentException If option mode is invalid or incompatible
-     * @param string|mixed[]|null $shortcut
+     * @param mixed[]|string|null $shortcut
      * @param mixed $default
      */
     public function addOption(string $name, $shortcut = null, ?int $mode = null, string $description = '', $default = null)

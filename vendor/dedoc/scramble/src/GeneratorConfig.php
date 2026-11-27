@@ -16,6 +16,7 @@ use Dedoc\Scramble\Contracts\RuleTransformer;
 use Dedoc\Scramble\Contracts\SecurityDocumentationStrategy;
 use Dedoc\Scramble\Enums\JsonApiArraySerialization;
 use Dedoc\Scramble\Support\Generator\ServerVariable;
+use Dedoc\Scramble\Support\Generator\Tag;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
@@ -24,8 +25,15 @@ use InvalidArgumentException;
 use ReflectionFunction;
 use ReflectionNamedType;
 
+use function DeepCopy\deep_copy;
+
 class GeneratorConfig
 {
+    /** @var list<Tag> */
+    public array $tags = [];
+
+    public bool $createMissingParents = true;
+
     /**
      * @var (Closure(Router, mixed): Route)|string|null
      */
@@ -83,21 +91,29 @@ class GeneratorConfig
         return $this;
     }
 
+    public function routeResolver(): ?Closure
+    {
+        return $this->routeResolver;
+    }
+
     public function renderer(): RendererConfig
     {
-        if (Arr::has($this->config, 'ui.logo')) {
+        $renderer = $this->get('renderer', 'elements');
+        $defaults = RendererConfig::defaults()[$renderer] ?? ['view' => 'scramble::docs'];
+
+        if ($renderer === 'elements' && Arr::has($this->config, 'ui.logo')) {
             $ui = $this->get('ui', []);
 
             return new RendererConfig(array_merge(
-                ['view' => 'scramble::docs'],
+                $defaults,
                 $this->get('renderers.elements', []),
                 collect(is_array($ui) ? $ui : [])->mapWithKeys(fn ($v, $k) => [Str::camel($k) => $v])->all(),
             ));
         }
 
         return new RendererConfig(array_merge(
-            ['view' => 'scramble::docs'],
-            $this->get('renderers.'.$this->get('renderer', 'elements'), []),
+            $defaults,
+            $this->get('renderers.'.$renderer, []),
         ));
     }
 
@@ -170,6 +186,8 @@ class GeneratorConfig
         );
 
         $clone->eagerLoadAnalysis = $this->eagerLoadAnalysis;
+        $clone->tags = deep_copy($this->tags);
+        $clone->createMissingParents = $this->createMissingParents;
 
         return $clone;
     }
@@ -266,6 +284,30 @@ class GeneratorConfig
         return count($reflection->getParameters()) === 1
             && $reflection->getParameters()[0]->getType() instanceof ReflectionNamedType
             && is_a($reflection->getParameters()[0]->getType()->getName(), DocumentTransformers::class, true);
+    }
+
+    /**
+     * Defines document tags, replacing any previously configured tags.
+     * Explicit metadata takes precedence over metadata inferred from groups.
+     *
+     * A tag may name a parent that no tag declares. By default the parent is
+     * added as a bare tag, so the document stays valid. With
+     * `createMissingParents: false` generation fails instead, so every parent
+     * has to be declared here, with its description.
+     *
+     * @param  list<Tag>  $tags
+     */
+    public function withTags(array $tags, bool $createMissingParents = true): static
+    {
+        $this->tags = $tags;
+        $this->createMissingParents = $createMissingParents;
+
+        return $this;
+    }
+
+    public function openApiVersion(): OpenApiVersion
+    {
+        return $this->get('openapi_version', OpenApiVersion::V3_1);
     }
 
     /**

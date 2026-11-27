@@ -10,19 +10,29 @@ abstract class AbstractType implements Type
 {
     use TypeAttributes;
 
+    /**
+     * @deprecated Will be removed in the next BC-containing release.
+     */
     public ?Type $original = null;
 
-    /** @return $this */
+    /**
+     * @deprecated Will be removed in the next BC-containing release.
+     *
+     * @return $this
+     */
     public function setOriginal(?Type $original): self
     {
-        $this->original = $original;
+        $this->original = $original; // @phpstan-ignore property.deprecated
 
         return $this;
     }
 
+    /**
+     * @deprecated Will be removed in the next BC-containing release.
+     */
     public function getOriginal(): ?Type
     {
-        return $this->original;
+        return $this->original; // @phpstan-ignore property.deprecated
     }
 
     public function nodes(): array
@@ -36,6 +46,27 @@ abstract class AbstractType implements Type
     }
 
     public function accepts(Type $otherType): bool
+    {
+        if ($otherType instanceof Union || $otherType instanceof ConditionalType) {
+            $types = $otherType instanceof Union ? $otherType->types : [$otherType->ifTrue, $otherType->ifFalse];
+
+            foreach ($types as $type) {
+                if ($type instanceof NeverType) {
+                    continue;
+                }
+
+                if (! $this->accepts($type)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        return $this->acceptsAtomic($otherType);
+    }
+
+    protected function acceptsAtomic(Type $otherType): bool
     {
         return is_a($otherType::class, $this::class, true);
     }
@@ -95,6 +126,10 @@ abstract class AbstractType implements Type
             $nodeValue = $cloned->$nodeName;
 
             if ($nodeValue instanceof TemplateType) {
+                continue;
+            }
+
+            if (! $nodeValue) {
                 continue;
             }
 

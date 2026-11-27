@@ -5,10 +5,15 @@ namespace Rector\PhpParser\NodeVisitor;
 
 use PhpParser\Node;
 use PhpParser\Node\ArrayItem;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Expr\AssignRef;
+use PhpParser\Node\Expr\BinaryOp\Identical;
+use PhpParser\Node\Expr\BinaryOp\NotIdentical;
 use PhpParser\Node\Expr\List_;
+use PhpParser\Node\Expr\Variable;
 use PhpParser\NodeVisitorAbstract;
 use Rector\Contract\PhpParser\DecoratingNodeVisitorInterface;
 use Rector\NodeTypeResolver\Node\AttributeKey;
@@ -20,7 +25,7 @@ final class AssignedToNodeVisitor extends NodeVisitorAbstract implements Decorat
     public function enterNode(Node $node): ?Node
     {
         if ($node instanceof AssignOp) {
-            $node->var->setAttribute(AttributeKey::IS_ASSIGN_OP_VAR, \true);
+            $this->markAssignOpVar($node->var);
             return null;
         }
         if ($node instanceof AssignRef) {
@@ -39,11 +44,38 @@ final class AssignedToNodeVisitor extends NodeVisitorAbstract implements Decorat
             }
         }
         $node->expr->setAttribute(AttributeKey::IS_ASSIGNED_TO, \true);
+        if ($node->expr instanceof Identical || $node->expr instanceof NotIdentical) {
+            $this->markAssignVarInComparison($node->var, $node->expr->left);
+            $this->markAssignVarInComparison($node->var, $node->expr->right);
+        }
         if ($node->expr instanceof Assign) {
             $node->var->setAttribute(AttributeKey::IS_MULTI_ASSIGN, \true);
             $node->expr->setAttribute(AttributeKey::IS_MULTI_ASSIGN, \true);
             $node->expr->var->setAttribute(AttributeKey::IS_ASSIGNED_TO, \true);
         }
         return null;
+    }
+    /**
+     * Marks the whole dim fetch chain, not just the outermost node: $array[$key][0] += 1 writes
+     * to $array[$key] as well, so a rule that rewrites the inner fetch would change a write
+     * into a read of a temporary value.
+     */
+    private function markAssignOpVar(Expr $expr): void
+    {
+        $expr->setAttribute(AttributeKey::IS_ASSIGN_OP_VAR, \true);
+        while ($expr instanceof ArrayDimFetch) {
+            $expr = $expr->var;
+            $expr->setAttribute(AttributeKey::IS_ASSIGN_OP_VAR, \true);
+        }
+    }
+    private function markAssignVarInComparison(Expr $assignVar, Expr $comparedExpr): void
+    {
+        if (!$assignVar instanceof Variable || !$comparedExpr instanceof Variable) {
+            return;
+        }
+        if (!is_string($assignVar->name) || $assignVar->name !== $comparedExpr->name) {
+            return;
+        }
+        $comparedExpr->setAttribute(AttributeKey::IS_ASSIGN_VAR_IN_COMPARISON, \true);
     }
 }

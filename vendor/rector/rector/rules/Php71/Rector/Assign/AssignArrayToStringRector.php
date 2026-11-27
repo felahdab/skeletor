@@ -21,10 +21,10 @@ use PHPStan\Type\UnionType;
 use Rector\PhpParser\Node\FileNode;
 use Rector\PhpParser\NodeFinder\PropertyFetchFinder;
 use Rector\Rector\AbstractRector;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\Php71\Rector\Assign\AssignArrayToStringRector\AssignArrayToStringRectorTest
  */
@@ -40,7 +40,7 @@ final class AssignArrayToStringRector extends AbstractRector implements MinPhpVe
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::NO_ASSIGN_ARRAY_TO_STRING;
+        return PhpVersion::PHP_71;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -133,7 +133,7 @@ CODE_SAMPLE
     }
     /**
      * @return ArrayDimFetch[]
-     * @param \PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Expr\Closure $node
+     * @param \PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode $node
      */
     private function findSameNamedVariableAssigns(Variable $variable, $node): array
     {
@@ -179,7 +179,7 @@ CODE_SAMPLE
     }
     /**
      * The variable is filled as a string later on, so it has to stay a string here as well
-     * @param \PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Expr\Closure $node
+     * @param \PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode $node
      */
     private function isReAssignedAsString(Variable $variable, $node): bool
     {
@@ -217,7 +217,7 @@ CODE_SAMPLE
         return $isReAssignedAsString;
     }
     /**
-     * @param \PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Expr\Closure $node
+     * @param \PhpParser\Node\Expr\Closure|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Function_|\PhpParser\Node\Stmt\Namespace_|\Rector\PhpParser\Node\FileNode $node
      */
     private function refactorAssign(Assign $assign, $node): ?Assign
     {

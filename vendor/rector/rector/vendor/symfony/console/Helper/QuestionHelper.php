@@ -8,22 +8,22 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Helper;
+namespace RectorPrefix202611\Symfony\Component\Console\Helper;
 
-use RectorPrefix202608\Symfony\Component\Console\Cursor;
-use RectorPrefix202608\Symfony\Component\Console\Exception\MissingInputException;
-use RectorPrefix202608\Symfony\Component\Console\Exception\RuntimeException;
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatter;
-use RectorPrefix202608\Symfony\Component\Console\Formatter\OutputFormatterStyle;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Input\StreamableInputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleSectionOutput;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Question\ChoiceQuestion;
-use RectorPrefix202608\Symfony\Component\Console\Question\Question;
-use RectorPrefix202608\Symfony\Component\Console\Terminal;
-use function RectorPrefix202608\Symfony\Component\String\s;
+use RectorPrefix202611\Symfony\Component\Console\Cursor;
+use RectorPrefix202611\Symfony\Component\Console\Exception\MissingInputException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatter;
+use RectorPrefix202611\Symfony\Component\Console\Formatter\OutputFormatterStyle;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Input\StreamableInputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleSectionOutput;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Question\ChoiceQuestion;
+use RectorPrefix202611\Symfony\Component\Console\Question\Question;
+use RectorPrefix202611\Symfony\Component\Console\Terminal;
+use function RectorPrefix202611\Symfony\Component\String\s;
 /**
  * The QuestionHelper class provides helpers to interact with the user.
  *
@@ -183,7 +183,7 @@ class QuestionHelper extends Helper
         $maxWidth = max(array_map([__CLASS__, 'width'], array_keys($choices = $question->getChoices())));
         foreach ($choices as $key => $value) {
             $padding = str_repeat(' ', $maxWidth - self::width($key));
-            $messages[] = \sprintf("  [<{$tag}>%s{$padding}</{$tag}>] %s", $key, $value);
+            $messages[] = \sprintf("  [<{$tag}>%s{$padding}</{$tag}>] %s", OutputFormatter::escapeTrailingBackslash($key), $value);
         }
         return $messages;
     }
@@ -197,7 +197,7 @@ class QuestionHelper extends Helper
         if (null !== $this->getHelperSet() && $this->getHelperSet()->has('formatter')) {
             $message = $this->getHelperSet()->get('formatter')->formatBlock($error->getMessage(), 'error');
         } else {
-            $message = '<error>' . $error->getMessage() . '</error>';
+            $message = '<error>' . OutputFormatter::escapeTrailingBackslash($error->getMessage()) . '</error>';
         }
         $output->writeln($message);
     }
@@ -248,6 +248,16 @@ class QuestionHelper extends Helper
             } elseif ("\x1b" === $c) {
                 // Did we read an escape sequence?
                 $c .= fread($inputStream, 2);
+                // A CSI sequence ends with a byte in the 0x40-0x7E range, preceded by any number of
+                // parameter and intermediate bytes; consume them all so that none leaks into the answer
+                if ('[' === ($c[1] ?? '')) {
+                    while (($o = \ord($c[\strlen($c) - 1])) >= 0x20 && $o <= 0x3f) {
+                        if (!$next = fread($inputStream, 1)) {
+                            break;
+                        }
+                        $c .= $next;
+                    }
+                }
                 // A = Up Arrow. B = Down Arrow
                 if (isset($c[2]) && ('A' === $c[2] || 'B' === $c[2])) {
                     if ('A' === $c[2] && -1 === $ofs) {

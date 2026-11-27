@@ -6,7 +6,6 @@ use BackedEnum;
 use Closure;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Concerns\HasLabel;
-use Filament\Schemas\Components\Contracts\CanConcealComponents;
 use Filament\Schemas\Components\Tabs;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasBadge;
@@ -21,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 
-class Tab extends Component implements CanConcealComponents, HasEmbeddedView
+class Tab extends Component implements HasEmbeddedView
 {
     use HasBadge;
     use HasBadgeTooltip;
@@ -39,7 +38,7 @@ class Tab extends Component implements CanConcealComponents, HasEmbeddedView
 
     protected IconPosition | string | Closure | null $badgeIconPosition = null;
 
-    protected bool | Closure $isBadgeDeferred = false;
+    protected bool | Closure $isBadgeLazyLoaded = false;
 
     final public function __construct(string | Htmlable | Closure | null $label = null)
     {
@@ -76,11 +75,6 @@ class Tab extends Component implements CanConcealComponents, HasEmbeddedView
         }
 
         return parent::getAllColumns();
-    }
-
-    public function canConcealComponents(): bool
-    {
-        return true;
     }
 
     public function query(?Closure $callback): static
@@ -138,66 +132,101 @@ class Tab extends Component implements CanConcealComponents, HasEmbeddedView
         ]) ?? IconPosition::Before;
     }
 
-    public function deferBadge(bool | Closure $condition = true): static
+    public function lazyLoadedBadge(bool | Closure $condition = true): static
     {
-        $this->isBadgeDeferred = $condition;
+        $this->isBadgeLazyLoaded = $condition;
 
         return $this;
     }
 
+    /**
+     * @deprecated Use `lazyLoadedBadge()` instead.
+     */
+    public function deferBadge(bool | Closure $condition = true): static
+    {
+        return $this->lazyLoadedBadge($condition);
+    }
+
+    public function isBadgeLazyLoaded(): bool
+    {
+        return (bool) $this->evaluate($this->isBadgeLazyLoaded);
+    }
+
+    /**
+     * @deprecated Use `isBadgeLazyLoaded()` instead.
+     */
     public function isBadgeDeferred(): bool
     {
-        return (bool) $this->evaluate($this->isBadgeDeferred);
+        return $this->isBadgeLazyLoaded();
+    }
+
+    public function getTabId(): string
+    {
+        if (filled($id = $this->getExtraAttributeBag()->get('id'))) {
+            return $id;
+        }
+
+        /** @var Tabs $tabs */
+        $tabs = $this->getContainer()->getParentComponent();
+
+        return 'fi-sc-tab-' . hash('xxh128', json_encode([
+            $this->getLivewire()->getId(),
+            $tabs->getContainer()->getInheritanceKey(),
+            $tabs->getKey() ?? $tabs->getId(),
+            $this->getKey(isAbsolute: false),
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    public function getPanelId(): string
+    {
+        return $this->getId() ?? ($this->getTabId() . '-panel');
+    }
+
+    public function getTabVisibilityJs(): string
+    {
+        $hiddenJs = $this->getHiddenJs();
+        $visibleJs = $this->getVisibleJs();
+
+        return match ([filled($hiddenJs), filled($visibleJs)]) {
+            [true, true] => "(! ({$hiddenJs})) && ({$visibleJs})",
+            [true, false] => "! ({$hiddenJs})",
+            [false, true] => "({$visibleJs})",
+            default => 'true',
+        };
     }
 
     public function toEmbeddedHtml(): string
     {
-        $id = $this->getId();
         $key = $this->getKey(isAbsolute: false);
         /** @var Tabs $tabs */
         $tabs = $this->getContainer()->getParentComponent();
         $livewireProperty = $tabs->getLivewireProperty();
 
-        $childSchema = $this->getChildSchema();
-
-        if (empty($childSchema->getComponents())) {
+        if (! $tabs->hasTabPanels()) {
             return '';
         }
 
+        $isActive = blank($livewireProperty) || (strval($tabs->getLivewire()->{$livewireProperty}) === strval($key));
+
         $attributes = (new FilamentComponentAttributeBag)
             ->merge([
-                'aria-labelledby' => $id,
-                'id' => $id,
+                'aria-labelledby' => e($this->getTabId()),
+                'id' => e($this->getPanelId()),
                 'role' => 'tabpanel',
-                'wire:key' => $this->getLivewireKey() . '.container',
+                'tabindex' => 0,
+                'wire:key' => ($this->getLivewireKey() ?? $this->getTabId()) . '.container',
+                'x-show' => $this->getTabVisibilityJs(),
+                'x-bind:class' => "{ 'fi-active': isTabSelected(" . Js::from($key) . ') }',
+                'x-on:expand' => 'revealTab(' . Js::from($key) . ')',
+                'x-data' => 'filamentSchemaComponent(' . Js::from($this->getAlpineScopeConfiguration()) . ')',
             ], escape: false)
             ->merge($this->getExtraAttributes(), escape: false)
             ->class(['fi-sc-tabs-tab']);
 
-        if (blank($livewireProperty)) {
-            ob_start(); ?>
-
-            <div
-                x-bind:class="{
-                    'fi-active': tab === <?= Js::from($key) ?>,
-                }"
-                x-on:expand="tab = <?= Js::from($key) ?>"
-                <?= $attributes->toHtml() ?>
-            >
-                <?= $childSchema->toHtml() ?>
-            </div>
-
-            <?php return ob_get_clean();
-        }
-
-        if (strval($tabs->getLivewire()->{$livewireProperty}) !== strval($key)) {
-            return '';
-        }
-
         ob_start(); ?>
 
-        <div <?= $attributes->class(['fi-active'])->toHtml() ?>>
-            <?= $childSchema->toHtml() ?>
+        <div <?= $attributes->toHtml() ?>>
+            <?= $isActive ? $this->getChildSchema()->toHtml() : '' ?>
         </div>
 
         <?php return ob_get_clean();

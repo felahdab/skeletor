@@ -74,7 +74,6 @@ final class VariableRenamer
             if (!$node instanceof Variable) {
                 return null;
             }
-            // TODO: Should be implemented in BreakingVariableRenameGuard::shouldSkipParam()
             if ($this->isParamInParentFunction($node, $currentFunctionLike)) {
                 return null;
             }
@@ -96,6 +95,11 @@ final class VariableRenamer
         }
         $variableName = $this->nodeNameResolver->getName($variable);
         if ($variableName === null) {
+            return \false;
+        }
+        // the tracked function-like is only reset on enter, so it can linger past its own body;
+        // a variable located after it is no longer inside it and its params must be ignored
+        if ($variable->getStartTokenPos() > $functionLike->getEndTokenPos()) {
             return \false;
         }
         $scope = $variable->getAttribute(AttributeKey::SCOPE);

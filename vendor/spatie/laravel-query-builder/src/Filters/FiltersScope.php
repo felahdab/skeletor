@@ -27,17 +27,20 @@ class FiltersScope implements Filter
         $scope = Str::camel($propertyParts->pop());
 
         $values = array_values(Arr::wrap($values));
-        $values = $this->resolveParameters($query, $values, $scope);
 
         $relation = $propertyParts->implode('.');
 
         if ($relation) {
             $query->whereHas($relation, function (Builder $query) use ($scope, $values) {
+                $values = $this->resolveParameters($query, $values, $scope);
+
                 $query->$scope(...$values);
             });
 
             return;
         }
+
+        $values = $this->resolveParameters($query, $values, $scope);
 
         $query->$scope(...$values);
     }
@@ -73,6 +76,11 @@ class FiltersScope implements Filter
             /** @var Model $model */
             $model = $this->getClass($parameter)->newInstance();
             $index = $parameter->getPosition() - 1;
+
+            if (! array_key_exists($index, $values)) {
+                throw InvalidFilterValue::make(null);
+            }
+
             $value = $values[$index];
 
             $result = $model->resolveRouteBinding($value);

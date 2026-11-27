@@ -1,8 +1,6 @@
 ---
 title: Chart widgets
 ---
-import AutoScreenshot from "@components/AutoScreenshot.astro"
-import Aside from "@components/Aside.astro"
 
 ## Introduction
 
@@ -53,7 +51,7 @@ class BlogPostsChart extends ChartWidget
 
 Now, check out your widget in the dashboard.
 
-<AutoScreenshot name="widgets/chart/line" alt="Line chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/line" alt="Line chart" />
 
 ## Available chart types
 
@@ -70,21 +68,21 @@ Below is a list of available chart widget classes which you may extend, and thei
 
 For example, you could use a bar chart by returning `'bar'` from the `getType()` method:
 
-<AutoScreenshot name="widgets/chart/bar" alt="Bar chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/bar" alt="Bar chart" />
 
 Here are examples of the other available chart types:
 
-<AutoScreenshot name="widgets/chart/pie" alt="Pie chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/pie" alt="Pie chart" />
 
-<AutoScreenshot name="widgets/chart/doughnut" alt="Doughnut chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/doughnut" alt="Doughnut chart" />
 
-<AutoScreenshot name="widgets/chart/radar" alt="Radar chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/radar" alt="Radar chart" />
 
-<AutoScreenshot name="widgets/chart/polar-area" alt="Polar area chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/polar-area" alt="Polar area chart" />
 
-<AutoScreenshot name="widgets/chart/scatter" alt="Scatter chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/scatter" alt="Scatter chart" />
 
-<AutoScreenshot name="widgets/chart/bubble" alt="Bubble chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/bubble" alt="Bubble chart" />
 
 ## Customizing the chart color
 
@@ -182,30 +180,29 @@ protected function getData(): array
 }
 ```
 
-<AutoScreenshot name="widgets/chart/filter" alt="Chart with filter" version="5.x" />
+<AutoScreenshot name="widgets/chart/filter" alt="Chart with filter" />
 
-<Aside variant="danger">
-    The `$filter` property is user-controllable. Although the `<select>` element only offers the keys returned from `getFilters()`, a crafted request can set `$this->filter` to any string, so it is not limited to those keys. You must ensure the value is valid before using it in a query — for example, by checking it against the keys of `getFilters()`, or by using a `match` expression with a safe default. Never interpolate `$this->filter` directly into a raw query.
-</Aside>
+> [!CAUTION]
+> The `$filter` property is user-controllable. Although the `<select>` element only offers the keys returned from `getFilters()`, a crafted request can set `$this->filter` to any string, so it is not limited to those keys. You must ensure the value is valid before using it in a query — for example, by checking it against the keys of `getFilters()`, or by using a `match` expression with a safe default. Never interpolate `$this->filter` directly into a raw query.
 
 ### Custom filters
 
 You can use [schema components](../schemas) to build custom filters for your chart widget. This approach offers a more flexible way to define filters.
 
-To get started, use the `HasFiltersSchema` trait and implement the `filtersSchema()` method:
+To get started, use the `HasFiltersForm` trait and implement the `filtersForm()` method:
 
 ```php
 use Filament\Forms\Components\DatePicker;
 use Filament\Schemas\Schema;
-use Filament\Widgets\ChartWidget\Concerns\HasFiltersSchema;
+use Filament\Widgets\ChartWidget\Concerns\HasFiltersForm;
 
 class BlogPostsChart extends ChartWidget
 {
-    use HasFiltersSchema;
+    use HasFiltersForm;
     
     // ...
     
-    public function filtersSchema(Schema $schema): Schema
+    public function filtersForm(Schema $schema): Schema
     {
         return $schema->components([
             DatePicker::make('startDate')
@@ -233,15 +230,14 @@ protected function getData(): array
 
 The `$this->filters` array will always reflect the current form data. Please note that this data is not validated, as it is available live and not intended to be used for anything other than querying the database. You must ensure that the data is valid before using it.
 
-<AutoScreenshot name="widgets/chart/custom-filters" alt="Chart with custom filters" version="5.x" />
+<AutoScreenshot name="widgets/chart/custom-filters" alt="Chart with custom filters" />
 
-<Aside variant="info">
-    If you want to add filters that apply to multiple widgets at once, see [filtering widget data](overview#filtering-widget-data) in the dashboard.
-</Aside>
+> [!NOTE]
+> If you want to add filters that apply to multiple widgets at once, see [filtering widget data](overview#filtering-widget-data) in the dashboard.
 
 #### Deferring filter updates
 
-By default, filters using the `filtersSchema()` method update the chart data immediately as they are changed. However, for complex queries or better user experience, you may want to **defer** filter updates until the user clicks an "Apply" button.
+By default, filters using the `filtersForm()` method update the chart data immediately as they are changed. However, for complex queries or better user experience, you may want to **defer** filter updates until the user clicks an "Apply" button.
 
 When deferred, filter changes are only applied when the user clicks the "Apply" button. This ensures that the chart only re-renders when the user has finished adjusting all of their filters.
 
@@ -250,11 +246,11 @@ The chart will display data using the default filter values when the page first 
 To enable deferred filters, set the `$hasDeferredFilters` property to `true`:
 
 ```php
-use Filament\Widgets\ChartWidget\Concerns\HasFiltersSchema;
+use Filament\Widgets\ChartWidget\Concerns\HasFiltersForm;
 
 class BlogPostsChart extends ChartWidget
 {
-    use HasFiltersSchema;
+    use HasFiltersForm;
 
     protected bool $hasDeferredFilters = true;
 
@@ -273,7 +269,9 @@ public function hasDeferredFilters(): bool
 
 #### Resetting filters to defaults
 
-When using deferred filters, a "Reset" link appears in the filter dropdown footer alongside the "Apply" button. Clicking this link restores all filters to their default values as defined in the `filtersSchema()` method. For example, if you set `->default(now()->subDays(30))` on a `DatePicker`, the reset action will restore that default date, not an empty value.
+When using deferred filters, a "Reset" link appears in the filter dropdown footer alongside the "Apply" button. Clicking this link restores all filters to their default values as defined in the `filtersForm()` method. For example, if you set `->default(now()->subDays(30))` on a `DatePicker`, the reset action will restore that default date, not an empty value.
+
+You may also call `$this->resetFilters()` from your chart widget to restore the default filter values and refresh the chart data. This applies the defaults immediately, even when filter updates are deferred.
 
 #### Customizing filter actions
 
@@ -355,6 +353,7 @@ public function getEmptyStateDescription(): string | Htmlable | null
 To customize the [icon](../styling/icons) of the empty state, set the `$emptyStateIcon` property:
 
 ```php
+use BackedEnum;
 use Filament\Support\Icons\Heroicon;
 
 protected string | BackedEnum | null $emptyStateIcon = Heroicon::OutlinedChartBar;
@@ -428,7 +427,7 @@ You may place a maximum height on the chart to ensure that it doesn't get too bi
 protected ?string $maxHeight = '300px';
 ```
 
-<AutoScreenshot name="widgets/chart/max-height" alt="Chart with maximum height" version="5.x" />
+<AutoScreenshot name="widgets/chart/max-height" alt="Chart with maximum height" />
 
 ## Setting chart configuration options
 
@@ -480,6 +479,79 @@ protected function getOptions(): RawJs
 }
 ```
 
+## Styling charts in a theme
+
+To style the canvas-rendered chart from a [custom theme](../styling/overview), set these CSS custom properties on `.fi-wi-chart` or a parent element:
+
+```css
+.fi-wi-chart {
+    --chart-border-width: 1;
+    --chart-line-tension: 0.4;
+    --chart-point-radius: 3;
+    --chart-point-style: rect;
+    --chart-bar-border-radius: 4;
+}
+```
+
+- `--chart-border-width`: The thickness of the data outlines.
+- `--chart-line-tension`: The curvature of a line chart, from `0` for straight segments to `1`.
+- `--chart-point-radius`: The marker size for line, radar, and scatter charts.
+- `--chart-point-style`: The marker shape: `circle`, `cross`, `crossRot`, `dash`, `line`, `rect`, `rectRounded`, `rectRot`, `star`, or `triangle`. Use `none` to hide markers.
+- `--chart-bar-border-radius`: The corner radius of bars. Use `0` for square corners instead of the default rounded corners.
+
+Use unitless numbers and the supported keywords, not CSS lengths such as `3px`. You may set different values for light and dark mode.
+
+> [!NOTE]
+> To configure an individual chart, use [`getOptions()`](#setting-chart-configuration-options). Explicit options for these settings take precedence over the CSS custom properties.
+
+### Styling the chart legend
+
+The legend beneath a chart is drawn onto the canvas as well. Two properties control the color swatch next to each label:
+
+```css
+.fi-wi-chart {
+    --chart-legend-box-width: 16;
+    --chart-legend-border-radius: 0;
+}
+```
+
+`--chart-legend-box-width` sets how wide each swatch is, and `--chart-legend-border-radius` rounds its corners, which are slightly rounded by default to match the bars of a bar chart. Set it to `0` for square swatches.
+
+### Styling chart tooltips
+
+The tooltip that appears when hovering over a chart is drawn onto the canvas as well. Its shape comes from two more properties:
+
+```css
+.fi-wi-chart {
+    --chart-tooltip-corner-radius: 0;
+    --chart-tooltip-border-width: 1;
+}
+```
+
+Its colors are set differently, so that you can use the same palette and dark mode variants as the rest of your theme. Filament reads them from elements that you style with an ordinary `color` declaration:
+
+```css
+.fi-wi-chart {
+    & .fi-wi-chart-tooltip-bg-color {
+        @apply text-gray-900 dark:text-white;
+    }
+
+    & .fi-wi-chart-tooltip-text-color {
+        @apply text-white dark:text-gray-900;
+    }
+
+    & .fi-wi-chart-tooltip-border-color {
+        @apply text-gray-700 dark:text-gray-200;
+    }
+}
+```
+
+A tooltip has no border until you give it a width, so `--chart-tooltip-border-width` and `.fi-wi-chart-tooltip-border-color` usually change together.
+
+The colors of the chart itself work in the same way: `.fi-wi-chart-bg-color` and `.fi-wi-chart-border-color` fill and outline the data, `.fi-wi-chart-grid-color` draws the grid lines, and `.fi-wi-chart-text-color` labels the axes.
+
+The small charts inside a [stats overview widget](stats-overview#styling-stat-charts-in-a-theme) are styled separately, with their own set of properties.
+
 ## Adding a description
 
 You may add a description, below the heading of the chart, using the `getDescription()` method:
@@ -491,17 +563,33 @@ public function getDescription(): ?string
 }
 ```
 
-<AutoScreenshot name="widgets/chart/description" alt="Chart with description" version="5.x" />
+<AutoScreenshot name="widgets/chart/description" alt="Chart with description" />
 
 ## Disabling lazy loading
 
 By default, widgets are lazy-loaded. This means that they will only be loaded when they are visible on the page.
 
-To disable this behavior, you may override the `$isLazy` property on the widget class:
+To disable this behavior, you may override the `$isLazyLoaded` property on the widget class:
 
 ```php
-protected static bool $isLazy = false;
+protected static ?bool $isLazyLoaded = false;
 ```
+
+### Customizing the loading placeholder
+
+You may override `getLoadingPlaceholder()` to return a Blade view or an `Htmlable` instance. This placeholder is used during server-side lazy loading and again while the chart's JavaScript is loaded and initialized in the browser, even when `$isLazyLoaded` is `false`:
+
+```php
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View;
+
+public function getLoadingPlaceholder(): View | Htmlable | null
+{
+    return view('widgets.charts.loading-placeholder');
+}
+```
+
+Return `null` to use the default loading placeholder. Keep your placeholder HTML decorative and noninteractive: Filament hides it from assistive technologies and supplies an accessible loading status in the surrounding wrapper. If the chart's JavaScript fails to load or initialize, the placeholder remains visible.
 
 ## Making the chart collapsible
 
@@ -511,7 +599,71 @@ You may allow the chart to be collapsible by setting the `$isCollapsible` proper
 protected bool $isCollapsible = true;
 ```
 
-<AutoScreenshot name="widgets/chart/collapsible" alt="Collapsible chart" version="5.x" />
+<AutoScreenshot name="widgets/chart/collapsible" alt="Collapsible chart" />
+
+## Providing an accessible alternative
+
+Chart.js renders the chart onto a `<canvas>`, so assistive technologies cannot read the plotted values or relationships between them. The widget's heading and description identify and summarize the chart. You should ensure that the description communicates the chart's purpose and important trends or relationships:
+
+```php
+protected ?string $heading = 'Blog posts created';
+
+protected ?string $description = 'Blog post creation peaked in August, before declining through October.';
+```
+
+For charts where the summary does not provide an equivalent alternative, you can return additional content from the `getChartAssistiveContent()` method. This content is visually hidden but available to screen readers. You can return a string for a textual alternative:
+
+```php
+public function getChartAssistiveContent(): string
+{
+    return 'The number of blog posts created increased from 0 in January to 89 in December.';
+}
+```
+
+You may return a `View` or `Htmlable` instance to provide structured content, such as a data table. Avoid including links, buttons, or other interactive elements, since visually hidden controls would not be apparent to sighted keyboard users. The alternative is rendered from the same Livewire request as the chart, so you can use `getCachedData()` to keep it synchronized with the chart's data and applied filters:
+
+```php
+use Illuminate\Contracts\View\View;
+
+public function getChartAssistiveContent(): View
+{
+    return view('filament.widgets.blog-posts-chart-assistive-content', [
+        'data' => $this->getCachedData(),
+    ]);
+}
+```
+
+For the standard Chart.js structure of shared labels and multiple datasets, the view could render each dataset as a column:
+
+```blade
+<table>
+    <caption>Blog posts created each month</caption>
+    <thead>
+        <tr>
+            <th scope="col">Month</th>
+
+            @foreach ($data['datasets'] as $dataset)
+                <th scope="col">{{ $dataset['label'] }}</th>
+            @endforeach
+        </tr>
+    </thead>
+    <tbody>
+        @foreach ($data['labels'] as $index => $label)
+            <tr>
+                <th scope="row">{{ $label }}</th>
+
+                @foreach ($data['datasets'] as $dataset)
+                    <td>{{ $dataset['data'][$index] }}</td>
+                @endforeach
+            </tr>
+        @endforeach
+    </tbody>
+</table>
+```
+
+Chart.js also supports data points represented by tuples or objects, custom parsing keys, mixed dataset types, and plugins that transform data in the browser. For these structures, map the meaningful labels, values, units, and annotations explicitly instead of assuming that the example above applies. For a large dataset, prefer a concise summary or a meaningful subset of the data rather than rendering every point in a long, visually hidden table. If users need to explore or download the complete data, provide that as a separate visible interface.
+
+When polling or filtering updates the chart, Filament updates the alternative without automatically announcing the entire replacement. If an update is important enough to announce immediately, provide a concise, appropriately throttled live region in your alternative instead of making the complete table a live region.
 
 ## Using custom Chart.js plugins
 

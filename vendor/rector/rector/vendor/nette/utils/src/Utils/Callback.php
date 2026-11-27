@@ -5,10 +5,10 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use function explode, func_get_args, ini_get, is_array, is_callable, is_object, is_string, preg_replace, restore_error_handler, set_error_handler, sprintf, str_contains, str_ends_with;
+use RectorPrefix202611\Nette;
+use function func_get_args, ini_get, is_array, is_object, is_string, sprintf;
 /**
  * PHP callable tools.
  */
@@ -70,9 +70,9 @@ final class Callback
     }
     /**
      * Returns reflection for method or function used in PHP callback.
-     * @param mixed $callable type check is escalated to ReflectionException
+     * @param  mixed  $callable  type check is escalated to ReflectionException
      * @throws \ReflectionException  if callback is not valid
-     * @return \ReflectionMethod|\ReflectionFunction
+     * @return \ReflectionFunction|\ReflectionMethod
      */
     public static function toReflection($callable)
     {

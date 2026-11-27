@@ -12,15 +12,23 @@ use Filament\Schemas\Components\Contracts\ExposesStateToActionData;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Components\ViewComponent;
 use Filament\Support\Exceptions\Cancel;
 use Filament\Support\Exceptions\Halt;
 use Filament\Support\Livewire\Partials\PartialsComponentHook;
+use Filament\Support\View\Concerns\InteractsWithLivewireRendering;
+use Filament\Tables\Columns\Column;
 use Filament\Tables\Contracts\HasTable;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Js;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -31,6 +39,7 @@ use function Livewire\store;
 
 trait InteractsWithActions /** @phpstan-ignore trait.unused */
 {
+    use InteractsWithLivewireRendering;
     use WithRateLimiting;
 
     /**
@@ -40,41 +49,60 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
 
     protected ?int $originallyMountedActionIndex = null;
 
+    protected int $mountActionNestingLevel = 0;
+
     /**
      * @var mixed
      */
     #[Url(as: 'action')]
+    #[Locked]
     public $defaultAction = null;
 
     /**
      * @var mixed
      */
     #[Url(as: 'actionArguments')]
+    #[Locked]
     public $defaultActionArguments = null;
 
     /**
      * @var mixed
      */
     #[Url(as: 'actionContext')]
+    #[Locked]
     public $defaultActionContext = null;
 
     /**
      * @var mixed
      */
     #[Url(as: 'tableAction')]
+    #[Locked]
     public $defaultTableAction = null;
 
     /**
      * @var mixed
      */
     #[Url(as: 'tableActionRecord')]
+    #[Locked]
     public $defaultTableActionRecord = null;
 
     /**
      * @var mixed
      */
     #[Url(as: 'tableActionArguments')]
+    #[Locked]
     public $defaultTableActionArguments = null;
+
+    /** @var mixed */
+    #[Url(as: 'actionComponent')]
+    #[Locked]
+    public $defaultActionComponent = null;
+
+    #[Locked]
+    public bool $hasDefaultActionMounted = false;
+
+    #[Locked]
+    public bool $hasDefaultTableActionMounted = false;
 
     /**
      * @var array<string, Action>
@@ -89,12 +117,137 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     protected bool $hasActionsModalRendered = false;
 
     /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
+    #[Unexposed]
+    public function generateActionModalsHtml(): HtmlString
+    {
+        if (ViewComponent::hasPublishedEmbeddedViewOverride('filament-actions::components.modals')) {
+            return new HtmlString(view('filament-actions::components.modals')->render());
+        }
+
+        if ($this->hasActionsModalRendered) {
+            return new HtmlString('');
+        }
+
+        $mountedActions = $this->getMountedActions();
+        $mountedActionsCount = count($mountedActions);
+        $mountedActionIndex = 0;
+
+        ob_start(); ?>
+
+        <div
+            wire:partial="action-modals"
+            x-data="filamentActionModals({
+                    livewireId: <?= Js::from($this->getId()) ?>,
+                })"
+            style="height: 0"
+        >
+            <?= $this->generateMorphMarkerHtml(); ?>
+            <?php foreach ($this->iterateRenderLoop($mountedActions) as $action) { ?>
+                <?= $this->generateMorphMarkerHtml(); ?>
+                <?php if ((++$mountedActionIndex < $mountedActionsCount) || $this->mountedActionShouldOpenModal()) { ?>
+                    <?= e($action->toModalHtmlable()) ?>
+                <?php } ?>
+                <?= $this->generateMorphMarkerHtml(isEnd: true); ?>
+            <?php } ?>
+            <?= $this->generateMorphMarkerHtml(isEnd: true); ?>
+        </div>
+
+        <?php if ($this->shouldMountDefaultActions()) { ?>
+            <div wire:init="mountDefaultActions"></div>
+        <?php } ?>
+
+        <?php
+        $this->hasActionsModalRendered = true;
+
+        return new HtmlString(ob_get_clean());
+    }
+
+    #[Unexposed]
+    public function getDefaultActionUrlIdentifier(): ?string
+    {
+        return null;
+    }
+
+    protected function getDefaultActionUrlTarget(): mixed
+    {
+        return $this->defaultActionComponent;
+    }
+
+    protected function isDefaultActionUrlTarget(): bool
+    {
+        $identifier = $this->getDefaultActionUrlIdentifier();
+        $target = $this->getDefaultActionUrlTarget();
+
+        return filled($identifier) && is_scalar($target) && ((string) $target === $identifier);
+    }
+
+    #[Unexposed]
+    public function shouldMountDefaultActions(): bool
+    {
+        if (! $this->isDefaultActionUrlTarget()) {
+            return false;
+        }
+
+        if ((! $this->hasDefaultTableActionMounted) && is_scalar($this->defaultTableAction) && filled($this->defaultTableAction) && ($this instanceof HasTable) && (! $this->isTableLoaded())) {
+            return false;
+        }
+
+        return ((! $this->hasDefaultActionMounted) && is_scalar($this->defaultAction) && filled($this->defaultAction))
+            || ((! $this->hasDefaultTableActionMounted) && is_scalar($this->defaultTableAction) && filled($this->defaultTableAction) && ($this instanceof HasTable) && $this->isTableLoaded());
+    }
+
+    #[Exposed]
+    public function mountDefaultActions(): void
+    {
+        if (! $this->shouldMountDefaultActions()) {
+            return;
+        }
+
+        $defaultAction = $this->defaultAction;
+        $defaultActionArguments = $this->defaultActionArguments;
+        $defaultActionContext = $this->getDefaultActionUrlContext();
+
+        if ((! $this->hasDefaultTableActionMounted) && is_scalar($this->defaultTableAction) && filled($this->defaultTableAction) && ($this instanceof HasTable) && $this->isTableLoaded()) {
+            $this->hasDefaultTableActionMounted = true;
+
+            if (($this->defaultTableActionRecord === null) || is_string($this->defaultTableActionRecord) || is_int($this->defaultTableActionRecord)) {
+                $this->mountAction(
+                    (string) $this->defaultTableAction,
+                    is_array($this->defaultTableActionArguments) ? $this->defaultTableActionArguments : [],
+                    $this->getDefaultTableActionUrlContext(),
+                );
+            }
+        }
+
+        if ((! $this->hasDefaultActionMounted) && is_scalar($defaultAction) && filled($defaultAction)) {
+            $this->hasDefaultActionMounted = true;
+
+            if (isset($defaultActionContext['schemaComponent']) && (! is_string($defaultActionContext['schemaComponent']))) {
+                return;
+            }
+
+            if (isset($defaultActionContext['recordKey']) && (! is_string($defaultActionContext['recordKey'])) && (! is_int($defaultActionContext['recordKey']))) {
+                return;
+            }
+
+            $this->mountAction(
+                (string) $defaultAction,
+                is_array($defaultActionArguments) ? $defaultActionArguments : [],
+                $defaultActionContext,
+            );
+        }
+    }
+
+    /**
      * Context for the `mountAction()` call that opens the `?action=` default action on
      * page load. `mountedFromUrl` is forced on last, so a crafted `?actionContext=` value
      * cannot unset it to run a modal-less action.
      *
      * @return array<string, mixed>
      */
+    #[Unexposed]
     public function getDefaultActionUrlContext(): array
     {
         return array_merge(
@@ -106,6 +259,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @return array<string, mixed>
      */
+    #[Unexposed]
     public function getDefaultTableActionUrlContext(): array
     {
         return [
@@ -115,6 +269,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         ];
     }
 
+    #[Unexposed]
     public function bootedInteractsWithActions(): void
     {
         if (filled($originallyMountedActionIndex = array_key_last($this->mountedActions))) {
@@ -135,106 +290,167 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
      * @param  array<string, mixed>  $arguments
      * @param  array<string, mixed>  $context
      */
+    #[Exposed]
     public function mountAction(string $name, array $arguments = [], array $context = []): mixed
     {
-        $this->mountedActions[] = [
-            'name' => $name,
-            'arguments' => $arguments,
-            'context' => $context,
-        ];
+        $this->mountActionNestingLevel++;
 
         try {
-            $action = $this->getMountedAction();
-        } catch (ActionNotResolvableException $exception) {
-            $action = null;
-        }
+            $this->mountedActions[] = [
+                'name' => $name,
+                'arguments' => $arguments,
+                'context' => $context,
+            ];
 
-        if (! $action) {
-            $this->unmountAction(cancelParentActions: false);
-
-            return null;
-        }
-
-        if ($action->isDisabled()) {
-            $this->unmountAction(cancelParentActions: false);
-
-            return null;
-        }
-
-        if (($actionComponent = $action->getSchemaComponent()) instanceof ExposesStateToActionData) {
-            foreach ($actionComponent->getChildSchemas() as $actionComponentChildSchema) {
-                $actionComponentChildSchema->validate();
-            }
-        }
-
-        try {
-            if (
-                $action->hasAuthorizationNotification() &&
-                ($response = $action->getAuthorizationResponseWithMessage())->denied()
-            ) {
-                $action->sendUnauthorizedNotification($response);
-
-                throw new Cancel;
+            try {
+                $action = $this->getMountedAction();
+            } catch (ActionNotResolvableException $exception) {
+                $action = null;
             }
 
-            $hasSchema = $this->mountedActionHasSchema(mountedAction: $action);
-
-            if ($hasSchema) {
-                $action->callBeforeFormFilled();
-            }
-
-            $schema = $this->getMountedActionSchema(mountedAction: $action);
-
-            $action->mount([
-                'form' => $schema,
-                'schema' => $schema,
-            ]);
-
-            if ($hasSchema) {
-                $action->callAfterFormFilled();
-            }
-        } catch (Halt $exception) {
-            $this->unmountAction(cancelParentActions: false);
-
-            return null;
-        } catch (Cancel $exception) {
-            $this->unmountAction(cancelParentActions: false);
-
-            return null;
-        } catch (ValidationException $exception) {
-            $this->unmountAction(cancelParentActions: false);
-
-            throw $exception;
-        }
-
-        if (! $this->mountedActionShouldOpenModal(mountedAction: $action)) {
-            if ($context['mountedFromUrl'] ?? false) {
-                // A modal-less action mounted from the URL has nothing to show the user, so
-                // running it here would let a crafted link trigger it with no interaction.
+            if (! $action) {
                 $this->unmountAction(cancelParentActions: false);
 
                 return null;
             }
 
-            return $this->callMountedAction();
+            if (
+                ($this instanceof HasTable) &&
+                $action->hasCanAccessSelectedRecords() &&
+                method_exists($this, 'flushCachedTableRecords')
+            ) {
+                $this->flushCachedTableRecords();
+            }
+
+            if ($action->isDisabled()) {
+                $this->unmountAction(cancelParentActions: false);
+
+                return null;
+            }
+
+            if (($actionComponent = $action->getSchemaComponent()) instanceof ExposesStateToActionData) {
+                foreach ($actionComponent->getChildSchemas() as $actionComponentChildSchema) {
+                    $actionComponentChildSchema->validate();
+                }
+            }
+
+            // Keep a reference to this entry since the action's mount lifecycle may replace it.
+            $mountedActionState = &$this->mountedActions[$action->getNestingIndex()];
+
+            try {
+                if (
+                    $action->hasAuthorizationNotification() &&
+                    ($response = $action->getAuthorizationResponseWithMessage())->denied()
+                ) {
+                    $action->sendUnauthorizedNotification($response);
+
+                    throw new Cancel;
+                }
+
+                $hasSchema = $this->mountedActionHasSchema(mountedAction: $action);
+
+                if ($hasSchema) {
+                    $action->callBeforeFormFilled();
+                }
+
+                $schema = $this->getMountedActionSchema(mountedAction: $action);
+
+                $action->mount([
+                    'form' => $schema,
+                    'schema' => $schema,
+                ]);
+
+                if ($hasSchema) {
+                    $action->callAfterFormFilled();
+                }
+            } catch (Halt $exception) {
+                $this->unmountAction(cancelParentActions: false);
+
+                return null;
+            } catch (Cancel $exception) {
+                $this->unmountAction(cancelParentActions: false);
+
+                return null;
+            } catch (ValidationException $exception) {
+                $this->unmountAction(cancelParentActions: false);
+
+                throw $exception;
+            }
+
+            $mountedActionState['hasUnsavedChangesAlert'] = $action->hasUnsavedChangesAlert();
+            unset($mountedActionState);
+
+            if (! $this->mountedActionShouldOpenModal(mountedAction: $action)) {
+                if ($context['mountedFromUrl'] ?? false) {
+                    // A modal-less action mounted from the URL has nothing to show the user, so
+                    // running it here would let a crafted link trigger it with no interaction.
+                    $this->unmountAction(cancelParentActions: false);
+
+                    return null;
+                }
+
+                $result = $this->callMountedAction();
+
+                // The action can have stopped itself without unmounting, by halting, and it has no
+                // modal to stop in. If another action was mounted while it was running, it must remain
+                // on the stack until that action closes.
+                if ($this->getMountedAction() === $action) {
+                    $this->unmountAction(cancelParentActions: false);
+                }
+
+                return $result;
+            }
+
+            $this->syncActionModals();
+
+            $this->resetErrorBag();
+
+            return null;
+        } finally {
+            $this->mountActionNestingLevel--;
         }
+    }
 
-        $this->syncActionModals();
+    /**
+     * Unmounts every action on top of the stack that has no modal to be seen in.
+     */
+    protected function unmountActionsWithoutModals(): void
+    {
+        while (filled($this->mountedActions ?? [])) {
+            try {
+                $action = $this->getMountedAction();
+            } catch (ActionNotResolvableException $exception) {
+                $action = null;
+            }
 
-        $this->resetErrorBag();
+            if ($action && $this->mountedActionShouldOpenModal(mountedAction: $action)) {
+                break;
+            }
 
-        return null;
+            array_pop($this->mountedActions);
+
+            $this->truncateCachedMountedActions();
+        }
     }
 
     /**
      * @param  array<string, mixed>  $arguments
      */
+    #[Exposed]
     public function callMountedAction(array $arguments = []): mixed
     {
         $action = $this->getMountedAction();
 
         if (! $action) {
             return null;
+        }
+
+        if (
+            ($this instanceof HasTable) &&
+            $action->hasCanAccessSelectedRecords() &&
+            method_exists($this, 'flushCachedTableRecords')
+        ) {
+            $this->flushCachedTableRecords();
         }
 
         $originalActionArguments = $action->getArguments();
@@ -341,7 +557,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
                 $action->arguments($originalActionArguments);
                 $action->resetData();
 
-                $this->unmountAction();
+                $this->unmountAction(cancelParentActions: false);
             }
 
             throw $exception;
@@ -383,6 +599,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         return $result;
     }
 
+    #[Exposed]
     public function forceRender(): void
     {
         app(PartialsComponentHook::class)->forceRender($this);
@@ -416,20 +633,32 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
      * @param  array<string, mixed>  $arguments
      * @param  array<string, mixed>  $context
      */
+    #[Exposed]
     public function replaceMountedAction(string $name, array $arguments = [], array $context = []): void
     {
         $this->mountedActions = [];
+        $this->truncateCachedMountedActions();
         $this->cachedMountedActions = null;
 
-        foreach ($this->cachedSchemas as $schemaName => $schema) {
-            if (str($schemaName)->startsWith('mountedActionSchema')) {
-                unset($this->cachedSchemas[$schemaName]);
-            }
-        }
+        $this->forgetCachedMountedActionSchemas();
 
         $this->mountAction($name, $arguments, $context);
     }
 
+    protected function forgetCachedMountedActionSchemas(int $fromNestingIndex = 0): void
+    {
+        foreach (array_keys($this->cachedSchemas) as $schemaName) {
+            if (! str_starts_with($schemaName, 'mountedActionSchema')) {
+                continue;
+            }
+
+            if (((int) substr($schemaName, strlen('mountedActionSchema'))) >= $fromNestingIndex) {
+                unset($this->cachedSchemas[$schemaName]);
+            }
+        }
+    }
+
+    #[Unexposed]
     public function cacheAction(Action $action): Action
     {
         $action->livewire($this);
@@ -448,6 +677,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         ];
     }
 
+    #[Unexposed]
     public function mountedActionShouldOpenModal(?Action $mountedAction = null): bool
     {
         return ($mountedAction ?? $this->getMountedAction())->shouldOpenModal(
@@ -455,6 +685,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         );
     }
 
+    #[Unexposed]
     public function mountedActionHasSchema(?Action $mountedAction = null): bool
     {
         return (bool) count($this->getMountedActionSchema(mountedAction: $mountedAction)?->getComponents() ?? []);
@@ -463,6 +694,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @deprecated Use `mountedActionHasSchema()` instead.
      */
+    #[Unexposed]
     public function mountedActionHasForm(?Action $mountedAction = null): bool
     {
         return $this->mountedActionHasSchema($mountedAction);
@@ -471,6 +703,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @return array<Action>
      */
+    #[Unexposed]
     public function getMountedActions(): array
     {
         if (blank($this->mountedActions ?? [])) {
@@ -484,6 +717,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         return $this->cacheMountedActions($this->mountedActions);
     }
 
+    #[Unexposed]
     public function cacheTraitActions(): void
     {
         foreach (class_uses_recursive($class = static::class) as $trait) {
@@ -498,6 +732,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         }
     }
 
+    #[Unexposed]
     public function getMountedAction(?int $actionNestingIndex = null): ?Action
     {
         if (! count($this->mountedActions ?? [])) {
@@ -515,6 +750,14 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         );
 
         return Arr::last($this->cachedMountedActions);
+    }
+
+    #[Unexposed]
+    public function isActionMounted(Action $action): bool
+    {
+        $actionNestingIndex = $action->getNestingIndex();
+
+        return ($actionNestingIndex !== null) && (($this->cachedMountedActions[$actionNestingIndex] ?? null) === $action);
     }
 
     /**
@@ -554,6 +797,8 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
             if (! $resolvedAction) {
                 continue;
             }
+
+            $resolvedAction->mountedParentAction(Arr::last($resolvedActions));
 
             if (filled($action['arguments'] ?? [])) {
                 $resolvedAction->mergeArguments($action['arguments']);
@@ -649,6 +894,13 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         $resolvedAction ??= $this->getTable()->getAction($action['name']) ?? throw new ActionNotResolvableException("Action [{$action['name']}] not found on table.");
 
         if (filled($action['context']['recordKey'] ?? null)) {
+            if (
+                (! in_array($resolvedAction, $this->getTable()->getFlatRecordActions(), strict: true)) &&
+                (! Arr::first($this->getTable()->getColumns(), static fn (Column $column): bool => $column->getAction() === $resolvedAction))
+            ) {
+                throw new ActionNotResolvableException("Action [{$action['name']}] is not registered as a table record action.");
+            }
+
             $record = $this->getTableRecord($action['context']['recordKey']);
 
             if (! $record) {
@@ -696,6 +948,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @param  string | array<string | array<string, mixed>>  $actions
      */
+    #[Unexposed]
     public function getAction(string | array $actions, bool $isMounting = true): ?Action
     {
         $actions = array_map(
@@ -706,6 +959,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         return Arr::last($this->resolveActions($actions, $isMounting));
     }
 
+    #[Unexposed]
     public function getMountedActionSchemaName(): ?string
     {
         if (empty($this->mountedActions)) {
@@ -764,6 +1018,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         return null;
     }
 
+    #[Exposed]
     public function unmountAction(bool | string | null $cancelParentActions = null): void
     {
         try {
@@ -797,25 +1052,44 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
             }
         }
 
+        if ($this->mountActionNestingLevel === 0) {
+            // Closing a modal can expose an action that has no modal of its own, which
+            // would then be stuck on the stack with nothing to show.
+            $this->unmountActionsWithoutModals();
+        }
+
         $this->syncActionModals();
 
-        while (count($this->cachedMountedActions ?? []) > count($this->mountedActions)) {
-            array_pop($this->cachedMountedActions);
-        }
+        $this->truncateCachedMountedActions();
+
+        // The schemas of the actions that have just closed, which are cached by nesting index: an
+        // action mounted at one of those indexes later in this request would otherwise be handed
+        // the schema of the action that used to be there, since `getMountedActionSchema()` reads
+        // the cache before it builds anything.
+        $this->forgetCachedMountedActionSchemas(fromNestingIndex: count($this->mountedActions));
 
         if (! count($this->mountedActions)) {
             $action?->clearRecordAfter();
 
-            // Setting these to `null` creates a bug where the properties are
-            // actually set to `'null'` strings and remain in the URL.
-            $this->defaultAction = [];
-            $this->defaultActionArguments = [];
-            $this->defaultActionContext = [];
+            if ($this->isDefaultActionUrlTarget()) {
+                // Setting these to `null` creates a bug where the properties are
+                // actually set to `'null'` strings and remain in the URL.
+                $this->defaultAction = [];
+                $this->defaultActionArguments = [];
+                $this->defaultActionContext = [];
+            }
 
             return;
         }
 
         $this->resetErrorBag();
+    }
+
+    protected function truncateCachedMountedActions(): void
+    {
+        while (count($this->cachedMountedActions ?? []) > count($this->mountedActions)) {
+            array_pop($this->cachedMountedActions)->mountedParentAction(null);
+        }
     }
 
     protected function syncActionModals(): void
@@ -828,6 +1102,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         );
     }
 
+    #[Unexposed]
     public function getOriginallyMountedActionIndex(): ?int
     {
         return $this->originallyMountedActionIndex;
@@ -836,6 +1111,7 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @param  array<string, mixed>  $arguments
      */
+    #[Unexposed]
     public function mergeMountedActionArguments(array $arguments): void
     {
         $this->mountedActions[array_key_last($this->mountedActions)]['arguments'] = array_merge(
@@ -846,11 +1122,13 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
         $this->getMountedAction()->mergeArguments($arguments);
     }
 
+    #[Unexposed]
     public function getDefaultActionRecord(Action $action): ?Model
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionRecordTitle(Action $action): ?string
     {
         return null;
@@ -859,46 +1137,55 @@ trait InteractsWithActions /** @phpstan-ignore trait.unused */
     /**
      * @return ?class-string<Model>
      */
+    #[Unexposed]
     public function getDefaultActionModel(Action $action): ?string
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionModelLabel(Action $action): ?string
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionUrl(Action $action): ?string
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionSuccessRedirectUrl(Action $action): ?string
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionFailureRedirectUrl(Action $action): ?string
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionRelationship(Action $action): ?Relation
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionSchemaResolver(Action $action): ?Closure
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionAuthorizationResponse(Action $action): ?Response
     {
         return null;
     }
 
+    #[Unexposed]
     public function getDefaultActionIndividualRecordAuthorizationResponseResolver(Action $action): ?Closure
     {
         return null;

@@ -20,6 +20,7 @@ use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Exception\TransferException;
+use GuzzleHttp\Exception\ResponseTransferException;
 use Saloon\Exceptions\Request\FatalRequestException;
 use Saloon\Http\Senders\Factories\GuzzleMultipartBodyFactory;
 
@@ -32,6 +33,8 @@ class GuzzleSender implements Sender
 
     /**
      * Guzzle's Handler Stack.
+     *
+     * @var HandlerStack<callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>>
      */
     protected HandlerStack $handlerStack;
 
@@ -84,6 +87,8 @@ class GuzzleSender implements Sender
 
     /**
      * The default handler stack used by the underlying Guzzle client
+     *
+     * @return HandlerStack<callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>>
      */
     protected function defaultHandlerStack(): HandlerStack
     {
@@ -110,21 +115,14 @@ class GuzzleSender implements Sender
 
             return $this->createResponse($guzzleResponse, $pendingRequest, $request);
         } catch (ConnectException $exception) {
-            // ConnectException means a network exception has happened, like Guzzle
-            // not being able to connect to the host.
-
             throw new FatalRequestException($exception, $pendingRequest);
         } catch (RequestException $exception) {
-            // Sometimes, Guzzle will throw a RequestException without a response. This
-            // means that it was fatal, so we should still throw a fatal request exception.
+            return $this->responseFromRequestException($exception, $pendingRequest, $request);
+        } catch (TransferException $exception) {
+            // Guzzle 8: timeouts and network errors before a response (NetworkException, etc.)
+            // are no longer ConnectException. Matches processPromise() behaviour.
 
-            $guzzleResponse = $exception->getResponse();
-
-            if (is_null($guzzleResponse)) {
-                throw new FatalRequestException($exception, $pendingRequest);
-            }
-
-            return $this->createResponse($guzzleResponse, $pendingRequest, $request, $exception);
+            throw new FatalRequestException($exception, $pendingRequest);
         }
     }
 
@@ -163,26 +161,59 @@ class GuzzleSender implements Sender
                         throw new FatalRequestException($guzzleException, $pendingRequest);
                     }
 
-                    // Sometimes, Guzzle will throw a RequestException without a response. This
-                    // means that it was fatal, so we should still throw a fatal request exception.
-
-                    $guzzleResponse = $guzzleException->getResponse();
-
-                    if (is_null($guzzleResponse)) {
-                        throw new FatalRequestException($guzzleException, $pendingRequest);
-                    }
-
-                    // Otherwise we'll create a response to convert into an exception.
-                    // This will run the exception through the exception handlers
-                    // which allows the user to handle their own exceptions.
-
-                    $response = $this->createResponse($guzzleResponse, $pendingRequest, $psrRequest, $guzzleException);
-
-                    // Throw the exception our way
+                    $response = $this->responseFromRequestException($guzzleException, $pendingRequest, $psrRequest);
 
                     return ($exception = $response->toException()) ? throw $exception : $response;
                 }
             );
+    }
+
+    /**
+     * Build a Saloon response from a Guzzle RequestException, or throw when the transfer was fatal.
+     *
+     * @throws FatalRequestException
+     */
+    protected function responseFromRequestException(
+        RequestException $exception,
+        PendingRequest $pendingRequest,
+        RequestInterface $psrRequest,
+    ): Response {
+        if ($this->isIncompleteResponseTransfer($exception)) {
+            throw new FatalRequestException($exception, $pendingRequest);
+        }
+
+        $guzzleResponse = $this->guzzleResponseFromRequestException($exception);
+
+        if ($guzzleResponse === null) {
+            throw new FatalRequestException($exception, $pendingRequest);
+        }
+
+        return $this->createResponse($guzzleResponse, $pendingRequest, $psrRequest, $exception);
+    }
+
+    /**
+     * Guzzle 7: getResponse() is on RequestException. Guzzle 8: only on ResponseException subclasses.
+     */
+    protected function guzzleResponseFromRequestException(RequestException $exception): ?ResponseInterface
+    {
+        if (class_exists('GuzzleHttp\Exception\ResponseException') && $exception instanceof \GuzzleHttp\Exception\ResponseException) {
+            return $exception->getResponse();
+        }
+
+        if (! method_exists($exception, 'getResponse')) {
+            return null;
+        }
+
+        return $exception->getResponse();
+    }
+
+    /**
+     * Guzzle 8 may return a partial response when the body transfer fails (ResponseTransferException).
+     */
+    protected function isIncompleteResponseTransfer(RequestException $exception): bool
+    {
+        return class_exists(ResponseTransferException::class)
+            && $exception instanceof ResponseTransferException;
     }
 
     /**
@@ -211,6 +242,8 @@ class GuzzleSender implements Sender
     /**
      * Overwrite the entire handler stack.
      *
+     * @param HandlerStack<callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>> $handlerStack
+     *
      * @return $this
      */
     public function setHandlerStack(HandlerStack $handlerStack): static
@@ -222,6 +255,8 @@ class GuzzleSender implements Sender
 
     /**
      * Get the handler stack.
+     *
+     * @return HandlerStack<callable(RequestInterface, array<array-key, mixed>): PromiseInterface<ResponseInterface, mixed>>
      */
     public function getHandlerStack(): HandlerStack
     {

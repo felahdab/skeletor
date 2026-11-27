@@ -8,11 +8,11 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\String;
+namespace RectorPrefix202611\Symfony\Component\String;
 
-use RectorPrefix202608\Symfony\Component\String\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\String\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\String\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\String\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\String\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\String\Exception\RuntimeException;
 /**
  * Represents a string of abstract characters.
  *
@@ -385,7 +385,7 @@ abstract class AbstractString implements \JsonSerializable
      */
     abstract public function replace(string $from, string $to);
     /**
-     * @param string|callable $to
+     * @param callable|string $to
      * @return static
      */
     abstract public function replaceMatches(string $fromRegexp, $to);
@@ -484,7 +484,7 @@ abstract class AbstractString implements \JsonSerializable
         try {
             $b->string = mb_convert_encoding($this->string, $toEncoding, 'UTF-8');
         } catch (\ValueError $e) {
-            if (!\function_exists('iconv') && !\function_exists('RectorPrefix202608\iconv')) {
+            if (!\function_exists('iconv') && !\function_exists('RectorPrefix202611\iconv')) {
                 throw new InvalidArgumentException($e->getMessage(), $e->getCode(), $e);
             }
             $b->string = iconv('UTF-8', $toEncoding, $this->string);
@@ -633,7 +633,9 @@ abstract class AbstractString implements \JsonSerializable
         $string = '';
         $j = 0;
         $b = $i = -1;
-        $mask = wordwrap($mask, $width, '#', $cut);
+        // wordwrap() does not recognize a break at the very end of its input and counts it as part of the last line
+        $wrapped = rtrim($mask, '#');
+        $mask = wordwrap($wrapped, $width, '#', $cut) . substr($mask, \strlen($wrapped));
         while (\false !== $b = strpos($mask, '#', $b + 1)) {
             for (++$i; $i < $b; ++$i) {
                 $string .= $chars[$j];

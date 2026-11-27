@@ -3,21 +3,21 @@
 declare (strict_types=1);
 namespace Rector\Console\Command;
 
-use RectorPrefix202608\Composer\Semver\Semver;
-use RectorPrefix202608\Nette\Utils\Strings;
+use RectorPrefix202611\Composer\Semver\Semver;
+use RectorPrefix202611\Nette\Utils\Strings;
 use Rector\Composer\InstalledPackageResolver;
 use Rector\Configuration\Option;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
+use Rector\Console\Style\RectorStyle;
 use Rector\Contract\Rector\RectorInterface;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerBoundRuleConfiguration;
 use ReflectionObject;
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Symfony\Component\Console\Helper\TableCell;
-use RectorPrefix202608\Symfony\Component\Console\Helper\TableSeparator;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Symfony\Component\Console\Helper\TableCell;
+use RectorPrefix202611\Symfony\Component\Console\Helper\TableSeparator;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
 /**
  * @see \Rector\Tests\Console\Command\ComposerBasedCommandTest
  */
@@ -26,7 +26,7 @@ final class ComposerBasedCommand extends Command
     /**
      * @readonly
      */
-    private SymfonyStyle $symfonyStyle;
+    private RectorStyle $rectorStyle;
     /**
      * @readonly
      */
@@ -39,9 +39,9 @@ final class ComposerBasedCommand extends Command
     /**
      * @param RectorInterface[] $rectors
      */
-    public function __construct(SymfonyStyle $symfonyStyle, InstalledPackageResolver $installedPackageResolver, array $rectors)
+    public function __construct(RectorStyle $rectorStyle, InstalledPackageResolver $installedPackageResolver, array $rectors)
     {
-        $this->symfonyStyle = $symfonyStyle;
+        $this->rectorStyle = $rectorStyle;
         $this->installedPackageResolver = $installedPackageResolver;
         $this->rectors = $rectors;
         parent::__construct();
@@ -56,17 +56,17 @@ final class ComposerBasedCommand extends Command
         $tableRows = $this->createTableRows();
         $configurationTableRows = $this->createConfigurationTableRows();
         if ($tableRows === [] && $configurationTableRows === []) {
-            $this->symfonyStyle->warning('No composer package bound rule is loaded');
+            $this->rectorStyle->warning('No composer package bound rule is loaded');
             return Command::SUCCESS;
         }
         if ($tableRows !== []) {
-            $this->symfonyStyle->title('Composer package bound rules');
-            $this->symfonyStyle->table(['Rule', 'Package', 'Requires', 'Installed', 'Active'], $tableRows);
+            $this->rectorStyle->title('Composer package bound rules');
+            $this->rectorStyle->table(['Rule', 'Package', 'Requires', 'Installed', 'Active'], $tableRows);
         }
         if ($configurationTableRows !== []) {
-            $this->symfonyStyle->title('Composer package bound rule configuration');
+            $this->rectorStyle->title('Composer package bound rule configuration');
             $headers = ['Rule', 'Package', 'Requires', 'Installed', 'Active'];
-            $table = $this->symfonyStyle->createTable();
+            $table = $this->rectorStyle->createTable();
             $table->setHeaders($headers);
             $table->setRows($this->createConfigurationDisplayRows($configurationTableRows));
             // keep columns as narrow as their content, so the full-width configuration line does not stretch them
@@ -78,7 +78,7 @@ final class ComposerBasedCommand extends Command
         }
         $allTableRows = array_merge($tableRows, $configurationTableRows);
         $activeCount = count(array_filter($allTableRows, static fn(array $tableRow): bool => $tableRow[4] === 'yes'));
-        $this->symfonyStyle->note(sprintf('%d of %d composer package bound items are active', $activeCount, count($allTableRows)));
+        $this->rectorStyle->note(sprintf('%d of %d composer package bound items are active', $activeCount, count($allTableRows)));
         return Command::SUCCESS;
     }
     /**
@@ -92,11 +92,14 @@ final class ComposerBasedCommand extends Command
                 continue;
             }
             $composerPackageConstraint = $rector->provideComposerPackageConstraint();
-            $packageName = $composerPackageConstraint->getPackageName();
-            $constraint = $composerPackageConstraint->getConstraint();
-            $installedVersion = $this->installedPackageResolver->resolvePackageVersion($packageName);
-            $isActive = $installedVersion !== null && Semver::satisfies($installedVersion, $constraint);
-            $tableRows[] = [$this->printShortClassName(get_class($rector)), $packageName, $constraint, $installedVersion ?? '-', $isActive ? 'yes' : 'no'];
+            $composerPackageConstraints = is_array($composerPackageConstraint) ? $composerPackageConstraint : [$composerPackageConstraint];
+            foreach ($composerPackageConstraints as $composerPackageConstraint) {
+                $packageName = $composerPackageConstraint->getPackageName();
+                $constraint = $composerPackageConstraint->getConstraint();
+                $installedVersion = $this->installedPackageResolver->resolvePackageVersion($packageName);
+                $isActive = $installedVersion !== null && Semver::satisfies($installedVersion, $constraint);
+                $tableRows[] = [$this->printShortClassName(get_class($rector)), $packageName, $constraint, $installedVersion ?? '-', $isActive ? 'yes' : 'no'];
+            }
         }
         // sort by package name first, then by rule class
         usort($tableRows, static fn(array $firstTableRow, array $secondTableRow): int => [$firstTableRow[1], $firstTableRow[0]] <=> [$secondTableRow[1], $secondTableRow[0]]);
@@ -158,6 +161,9 @@ final class ComposerBasedCommand extends Command
             $printedPropertyValues = [];
             $reflectionObject = new ReflectionObject($value);
             foreach ($reflectionObject->getProperties() as $reflectionProperty) {
+                if (\PHP_VERSION_ID < 80100) {
+                    $reflectionProperty->setAccessible(\true);
+                }
                 // lazy-initialized property, e.g. PHPStan UnionType::$normalized
                 if (!$reflectionProperty->isInitialized($value)) {
                     continue;

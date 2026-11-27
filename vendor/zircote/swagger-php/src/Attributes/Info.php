@@ -9,6 +9,9 @@ namespace OpenApi\Attributes;
 use OpenApi\Annotations as OA;
 use OpenApi\Undefined;
 
+/**
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\Info` instead
+ */
 #[\Attribute(\Attribute::TARGET_CLASS)]
 class Info extends OA\Info
 {
@@ -20,6 +23,7 @@ class Info extends OA\Info
         ?string $version = null,
         ?string $description = Undefined::UNDEFINED,
         ?string $title = null,
+        ?string $summary = null,
         ?string $termsOfService = null,
         ?Contact $contact = null,
         ?License $license = null,
@@ -32,6 +36,7 @@ class Info extends OA\Info
                 'version' => $version ?? Undefined::UNDEFINED,
                 'description' => $description,
                 'title' => $title ?? Undefined::UNDEFINED,
+                'summary' => $summary ?? Undefined::UNDEFINED,
                 'termsOfService' => $termsOfService ?? Undefined::UNDEFINED,
                 'x' => $x ?? Undefined::UNDEFINED,
                 'attachables' => $attachables ?? Undefined::UNDEFINED,

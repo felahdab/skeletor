@@ -8,12 +8,12 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\String;
+namespace RectorPrefix202611\Symfony\Component\String;
 
 use Random\Randomizer;
-use RectorPrefix202608\Symfony\Component\String\Exception\ExceptionInterface;
-use RectorPrefix202608\Symfony\Component\String\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\String\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\String\Exception\ExceptionInterface;
+use RectorPrefix202611\Symfony\Component\String\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\String\Exception\RuntimeException;
 /**
  * Represents a binary-safe string of bytes.
  *
@@ -99,8 +99,10 @@ class ByteString extends AbstractString
     public function camel()
     {
         $str = clone $this;
-        $parts = explode(' ', trim(ucwords(preg_replace('/[^a-zA-Z0-9\x7f-\xff]++/', ' ', $this->string))));
-        $parts[0] = 1 !== \strlen($parts[0]) && ctype_upper($parts[0]) ? $parts[0] : lcfirst($parts[0]);
+        $words = trim(preg_replace('/[^a-zA-Z0-9\x7f-\xff]++/', ' ', $this->string));
+        $parts = explode(' ', ucwords($words));
+        // a leading uppercase letter followed by another one is kept, as in AbstractUnicodeString::camel()
+        $parts[0] = preg_match('/^[A-Z]{2}/', $words) || 1 !== \strlen($parts[0]) && ctype_upper($parts[0]) ? $parts[0] : lcfirst($parts[0]);
         $str->string = implode('', $parts);
         return $str;
     }
@@ -121,7 +123,7 @@ class ByteString extends AbstractString
         return $chunks;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $suffix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $suffix
      */
     public function endsWith($suffix): bool
     {
@@ -133,7 +135,7 @@ class ByteString extends AbstractString
         return '' !== $suffix && \strlen($this->string) >= \strlen($suffix) && 0 === substr_compare($this->string, $suffix, -\strlen($suffix), null, $this->ignoreCase);
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $string
+     * @param iterable|string|\Symfony\Component\String\AbstractString $string
      */
     public function equalsTo($string): bool
     {
@@ -157,7 +159,7 @@ class ByteString extends AbstractString
         return $str;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOf($needle, int $offset = 0): ?int
     {
@@ -177,7 +179,7 @@ class ByteString extends AbstractString
         return \false === $i ? null : $i;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $needle
+     * @param iterable|string|\Symfony\Component\String\AbstractString $needle
      */
     public function indexOfLast($needle, int $offset = 0): ?int
     {
@@ -289,7 +291,7 @@ class ByteString extends AbstractString
         return $str;
     }
     /**
-     * @param string|callable $to
+     * @param callable|string $to
      * @return static
      */
     public function replaceMatches(string $fromRegexp, $to)
@@ -374,7 +376,7 @@ class ByteString extends AbstractString
         return $chunks;
     }
     /**
-     * @param string|iterable|\Symfony\Component\String\AbstractString $prefix
+     * @param iterable|string|\Symfony\Component\String\AbstractString $prefix
      */
     public function startsWith($prefix): bool
     {
@@ -412,7 +414,7 @@ class ByteString extends AbstractString
             try {
                 $validEncoding = \false !== mb_detect_encoding($this->string, $fromEncoding ?? 'Windows-1252', \true);
             } catch (InvalidArgumentException $e) {
-                if (!\function_exists('iconv') && !\function_exists('RectorPrefix202608\iconv')) {
+                if (!\function_exists('iconv') && !\function_exists('RectorPrefix202611\iconv')) {
                     throw $e;
                 }
                 $u->string = iconv($fromEncoding ?? 'Windows-1252', 'UTF-8', $this->string);

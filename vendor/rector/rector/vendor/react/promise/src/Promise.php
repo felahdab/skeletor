@@ -1,8 +1,8 @@
 <?php
 
-namespace RectorPrefix202608\React\Promise;
+namespace RectorPrefix202611\React\Promise;
 
-use RectorPrefix202608\React\Promise\Internal\RejectedPromise;
+use RectorPrefix202611\React\Promise\Internal\RejectedPromise;
 /**
  * @template T
  * @template-implements PromiseInterface<T>

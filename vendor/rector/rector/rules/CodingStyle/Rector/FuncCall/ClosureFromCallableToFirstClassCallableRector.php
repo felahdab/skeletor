@@ -18,10 +18,10 @@ use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\VariadicPlaceholder;
 use Rector\Rector\AbstractRector;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\CodingStyle\Rector\FuncCall\ClosureFromCallableToFirstClassCallableRector\ClosureFromCallableToFirstClassCallableRectorTest
  */
@@ -59,6 +59,10 @@ final class ClosureFromCallableToFirstClassCallableRector extends AbstractRector
                 return null;
             }
             if ($array->items[0]->value instanceof Variable) {
+                // a string holds a static callable, e.g. 'SomeClass'
+                if (!$this->getType($array->items[0]->value)->isObject()->yes()) {
+                    return null;
+                }
                 return new MethodCall($array->items[0]->value, $array->items[1]->value->value, [new VariadicPlaceholder()]);
             }
             if ($array->items[0]->value instanceof String_) {
@@ -83,7 +87,7 @@ final class ClosureFromCallableToFirstClassCallableRector extends AbstractRector
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::FIRST_CLASS_CALLABLE_SYNTAX;
+        return PhpVersion::PHP_81;
     }
     public function shouldSkip(StaticCall $staticCall): bool
     {

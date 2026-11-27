@@ -19,18 +19,20 @@ class ExceptionMakeCommand extends GeneratorCommand
 
     protected $description = 'Create a new exception class for the specified module.';
 
+    #[\Override]
     public function getDestinationFilePath(): string
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
 
         $filePath = GenerateConfigReader::read('exceptions')->getPath() ?? config('modules.paths.app_folder').'Exceptions';
 
         return $path.$filePath.'/'.$this->getExceptionName().'.php';
     }
 
+    #[\Override]
     protected function getTemplateContents(): string
     {
-        $module = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $module = $this->moduleRepository()->findOrFail($this->getModuleName());
 
         return (new Stub($this->getStubName(), [
             'CLASS_NAMESPACE' => $this->getClassNamespace($module),
@@ -38,36 +40,43 @@ class ExceptionMakeCommand extends GeneratorCommand
         ]))->render();
     }
 
+    #[\Override]
     protected function getArguments(): array
     {
         return [
-            ['name', InputArgument::REQUIRED, 'The name of the action class.'],
+            ['name', InputArgument::REQUIRED, 'The name of the exception class.'],
             ['module', InputArgument::OPTIONAL, 'The name of module will be used.'],
         ];
     }
 
+    #[\Override]
     protected function getOptions(): array
     {
         return [
             ['render', '', InputOption::VALUE_NONE, 'Create the exception with an empty render method', null],
             ['report', '', InputOption::VALUE_NONE, 'Create the exception with an empty report method', null],
-            ['force', 'f', InputOption::VALUE_NONE, 'su.'],
+            ['force', 'f', InputOption::VALUE_NONE, 'Overwrite the file if it already exists'],
         ];
     }
 
+    /**
+     * @return string|array<int, string>
+     */
     protected function getExceptionName(): array|string
     {
         return Str::studly($this->argument('name'));
     }
 
-    private function getClassNameWithoutNamespace(): array|string
+    private function getClassNameWithoutNamespace(): string
     {
         return class_basename($this->getExceptionName());
     }
 
+    #[\Override]
     public function getDefaultNamespace(): string
     {
-        return config('modules.paths.generator.exceptions.namespace', 'Exceptions');
+        return config('modules.paths.generator.exceptions.namespace')
+            ?? $this->strip_app_folder(config('modules.paths.generator.exceptions.path', 'Exceptions'));
     }
 
     protected function getStubName(): string

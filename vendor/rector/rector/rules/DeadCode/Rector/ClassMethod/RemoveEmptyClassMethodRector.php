@@ -9,7 +9,6 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\PhpDocParser\Ast\PhpDoc\DeprecatedTagValueNode;
-use PHPStan\Reflection\ClassReflection;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfo;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
 use Rector\Configuration\Parameter\FeatureFlags;
@@ -19,9 +18,9 @@ use Rector\NodeAnalyzer\ParamAnalyzer;
 use Rector\NodeManipulator\ClassMethodManipulator;
 use Rector\PHPStan\ScopeFetcher;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\ValueObject\MethodName;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector\RemoveEmptyClassMethodRectorTest
  */
@@ -58,7 +57,7 @@ final class RemoveEmptyClassMethodRector extends AbstractRector
     public function getRuleDefinition(): RuleDefinition
     {
         return new RuleDefinition('Remove empty class methods not required by parents', [new CodeSample(<<<'CODE_SAMPLE'
-class OrphanClass
+final class OrphanClass
 {
     public function __construct()
     {
@@ -66,7 +65,7 @@ class OrphanClass
 }
 CODE_SAMPLE
 , <<<'CODE_SAMPLE'
-class OrphanClass
+final class OrphanClass
 {
 }
 CODE_SAMPLE
@@ -114,10 +113,11 @@ CODE_SAMPLE
     }
     private function shouldSkipNonFinalNonPrivateClassMethod(Class_ $class, ClassMethod $classMethod): bool
     {
-        if ($class->isFinal() || FeatureFlags::treatClassesAsFinal($class)) {
+        if ($class->isFinal() || $class->isAnonymous() || FeatureFlags::treatClassesAsFinal($class)) {
             return \false;
         }
-        if ($classMethod->isMagic()) {
+        // child class can call parent::__construct()
+        if ($classMethod->isMagic() && !$this->isName($classMethod, MethodName::CONSTRUCT)) {
             return \false;
         }
         if ($classMethod->isProtected()) {
@@ -158,11 +158,7 @@ CODE_SAMPLE
         if ($this->isName($classMethod, MethodName::INVOKE)) {
             return \true;
         }
-        $classReflection = $scope->getClassReflection();
-        if (!$classReflection instanceof ClassReflection) {
-            return \false;
-        }
-        return $this->isAttributeMarkerConstructor($classMethod, $classReflection);
+        return $this->isAttributeMarkerConstructor($classMethod, $class);
     }
     private function hasDeprecatedAnnotation(ClassMethod $classMethod): bool
     {
@@ -175,14 +171,25 @@ CODE_SAMPLE
     /**
      * Skip constructor in attributes as might be a marker parameter
      */
-    private function isAttributeMarkerConstructor(ClassMethod $classMethod, ClassReflection $classReflection): bool
+    private function isAttributeMarkerConstructor(ClassMethod $classMethod, Class_ $class): bool
     {
         if (!$this->isName($classMethod, MethodName::CONSTRUCT)) {
             return \false;
         }
-        if (!$classReflection->isAttributeClass()) {
+        if (!$this->isAttributeClass($class)) {
             return \false;
         }
         return $classMethod->getDocComment() instanceof Doc;
+    }
+    private function isAttributeClass(Class_ $class): bool
+    {
+        foreach ($class->attrGroups as $attrGroup) {
+            foreach ($attrGroup->attrs as $attr) {
+                if ($this->isName($attr->name, 'Attribute')) {
+                    return \true;
+                }
+            }
+        }
+        return \false;
     }
 }

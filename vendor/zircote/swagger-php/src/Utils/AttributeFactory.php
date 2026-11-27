@@ -7,40 +7,66 @@
 namespace OpenApi\Utils;
 
 use OpenApi\Assembler\DefaultAttributeTranslator;
+use OpenApi\Assembler\OperationMethodsTranslator;
 use OpenApi\Assembler\OptionalPropertyAttributeTranslator;
-use OpenApi\AttributeInterface;
-use OpenApi\AttributeTranslatorInterface;
+use OpenApi\Contracts\AttributeInterface;
+use OpenApi\Contracts\AttributeTranslatorInterface;
+use OpenApi\Contracts\SourceInspectorInterface;
 use OpenApi\OpenApiException;
+use OpenApi\Spec as OA;
+use OpenApi\Specification\ComponentName;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerAwareTrait;
+use Psr\Log\LoggerInterface;
 
 /**
  * Creates spec attribute instances from PHP reflectors.
  *
  * Encapsulates: reading PHP attributes, stack-resolving siblings (merge),
- * and hierarchical absorb (contains). Shared between the Assembler (initial
+ * and hierarchical absorb (contained). Shared between the Assembler (initial
  * collection) and augmenter pipes that need to manufacture spec objects
- * from reflection (e.g. ExpandHierarchy for non-schema ancestor members).
+ * from reflection (e.g. Augmenter\Inheritance for non-schema ancestor members).
  */
-class AttributeFactory
+class AttributeFactory implements LoggerAwareInterface
 {
+    use LoggerAwareTrait;
+
     /**
      * @var TypedList<AttributeTranslatorInterface>
      */
     protected TypedList $translators;
 
-    public function __construct(protected TokenScanner $tokenScanner = new TokenScanner())
+    /**
+     * Kept so each deprecated `getTokenScanner()` call shares one parse cache.
+     */
+    protected ?TokenScanner $fallbackScanner = null;
+
+    /**
+     * @param SourceInspectorInterface $tokenScanner tells a class's own members and traits from inherited ones
+     */
+    public function __construct(protected SourceInspectorInterface $tokenScanner = new SourceInspector())
     {
         /** @var list<AttributeTranslatorInterface> $translators */
         $translators = [
             new DefaultAttributeTranslator(),
             new OptionalPropertyAttributeTranslator(),
+            new OperationMethodsTranslator(),
         ];
 
         $this->translators = new TypedList($translators);
     }
 
-    public function getTokenScanner(): TokenScanner
+    public function getSourceInspector(): SourceInspectorInterface
     {
         return $this->tokenScanner;
+    }
+
+    /**
+     * @deprecated since 7.6, removed in 8.0 - use `getSourceInspector()`
+     */
+    public function getTokenScanner(): TokenScanner
+    {
+        return $this->tokenScanner instanceof TokenScanner ? $this->tokenScanner : $this->fallbackScanner ??= new TokenScanner();
     }
 
     /**
@@ -72,13 +98,17 @@ class AttributeFactory
     }
 
     /**
-     * Reset all translators.
+     * Reset all translators, and give those that log this factory's logger.
      *
      * Called at the start of each top-level collection unit.
      */
     public function resetTranslators(): void
     {
         foreach ($this->translators as $translator) {
+            if ($translator instanceof LoggerAwareInterface && $this->logger instanceof LoggerInterface) {
+                $translator->setLogger($this->logger);
+            }
+
             $translator->reset();
         }
     }
@@ -87,6 +117,8 @@ class AttributeFactory
      * Read and resolve attributes from a single member reflector.
      *
      * For methods, also resolves parameter-level attributes into the method-level ones.
+     *
+     * @param \ReflectionClass<object>|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector
      *
      * @return list<AttributeInterface>
      */
@@ -124,50 +156,74 @@ class AttributeFactory
      * Each member is fully resolved internally (merge + parameter absorption for methods),
      * then all results are returned for hierarchical absorption into class-level containers.
      *
+     * @param \ReflectionClass<object> $class
+     *
      * @return list<AttributeInterface>
      */
     public function membersOf(\ReflectionClass $class): array
     {
         $inner = [];
-        $scannerDetails = $this->tokenScanner->detailsFor($class);
 
         foreach ($class->getProperties() as $property) {
-            if ($property->isPromoted()
-                || $property->getDeclaringClass()->getName() !== $class->getName()
-                || ($scannerDetails && !in_array($property->getName(), $scannerDetails['properties'], true))
-            ) {
+            if ($property->isPromoted() || !$this->tokenScanner->declares($class, $property)) {
                 continue;
             }
 
-            array_push($inner, ...$this->resolveNesting($this->readAttributes($property)));
+            array_push($inner, ...$this->fromMember($property));
         }
 
         $constructor = $class->getConstructor();
-        if ($constructor) {
+        if ($constructor instanceof \ReflectionMethod) {
             foreach ($constructor->getParameters() as $parameter) {
-                array_push($inner, ...$this->resolveNesting($this->readAttributes($parameter)));
+                array_push($inner, ...$this->fromMember($parameter));
             }
+
+            $this->reportConstructorAttributes($class, $constructor);
         }
 
         foreach ($class->getReflectionConstants() as $constant) {
-            if ($constant->getDeclaringClass()->getName() !== $class->getName()
-                || ($scannerDetails && !in_array($constant->getName(), $scannerDetails['consts'], true))
-            ) {
+            if (!$this->tokenScanner->declares($class, $constant)) {
                 continue;
             }
 
-            array_push($inner, ...$this->resolveNesting($this->readAttributes($constant)));
+            array_push($inner, ...$this->fromMember($constant));
         }
 
         foreach ($this->getDirectMethods($class) as $method) {
-            array_push($inner, ...$this->fromReflector($method));
+            array_push($inner, ...$this->fromMember($method));
         }
 
         return $inner;
     }
 
     /**
+     * Read and resolve the attributes of one class member, as {@see self::fromReflector()} does.
+     *
+     * A member that fails assembly, such as an attribute several attributes could hold, is left
+     * out with a warning, so the rest of its class is kept. Without a logger there is nobody to
+     * tell, so the error is thrown as {@see self::fromReflector()} throws it.
+     *
+     * @return list<AttributeInterface>
+     */
+    public function fromMember(\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $member): array
+    {
+        try {
+            return $this->fromReflector($member);
+        } catch (OpenApiException $openApiException) {
+            if (!$this->logger instanceof LoggerInterface) {
+                throw $openApiException;
+            }
+
+            $this->logger->error(sprintf('%s cannot be read, skipped: %s', $this->memberLabel($member), $openApiException->getMessage()));
+
+            return [];
+        }
+    }
+
+    /**
      * Check whether a reflector has any `AttributeInterface` attributes.
+     *
+     * @param \ReflectionClass<object>|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector
      */
     public function hasAttributes(\ReflectionClass|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector): bool
     {
@@ -177,18 +233,15 @@ class AttributeFactory
     /**
      * Get methods directly implemented by a class (not inherited from parents).
      *
+     * @param \ReflectionClass<object> $class
+     *
      * @return list<\ReflectionMethod>
      */
     public function getDirectMethods(\ReflectionClass $class): array
     {
-        $scannerDetails = $this->tokenScanner->detailsFor($class);
-
         $methods = [];
         foreach ($class->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($method->isConstructor()
-                || $method->getDeclaringClass()->getName() !== $class->getName()
-                || ($scannerDetails && !in_array($method->getName(), $scannerDetails['methods'], true))
-            ) {
+            if ($method->isConstructor() || !$this->tokenScanner->declares($class, $method)) {
                 continue;
             }
 
@@ -201,56 +254,40 @@ class AttributeFactory
     /**
      * Get interfaces directly implemented by a class (not inherited from parents).
      *
-     * @return list<\ReflectionClass>
+     * @param \ReflectionClass<object> $class
+     *
+     * @return list<\ReflectionClass<object>>
      */
     public function getDirectInterfaces(\ReflectionClass $class): array
     {
-        $interfaces = $class->getInterfaces();
-
         $parent = $class->getParentClass();
-        if ($parent !== false) {
-            $parentInterfaceNames = array_map(
-                fn (\ReflectionClass $i): string => $i->getName(),
-                $parent->getInterfaces(),
-            );
-            $interfaces = array_filter(
-                $interfaces,
-                fn (\ReflectionClass $i): bool => !in_array($i->getName(), $parentInterfaceNames, true),
-            );
-        }
+        // both are keyed by interface name
+        $interfaces = $parent !== false
+            ? array_diff_key($class->getInterfaces(), $parent->getInterfaces())
+            : $class->getInterfaces();
 
         return array_values($interfaces);
     }
 
     /**
-     * Get traits directly used by the given class (excludes inherited trait-uses).
+     * The traits the class uses itself, without those of its parents or of other traits.
      *
-     * PHP's ReflectionClass::getTraits() flattens the entire trait tree, so we
-     * must exclude traits that come from a parent class or from another trait's use.
+     * @param \ReflectionClass<object> $class
      *
-     * @return list<\ReflectionClass>
+     * @return list<\ReflectionClass<object>>
      */
     public function getDirectTraits(\ReflectionClass $class): array
     {
-        $scannerDetails = $this->tokenScanner->detailsFor($class);
-
-        if ($scannerDetails !== null) {
-            return array_filter(
-                array_map(
-                    fn (string $name): ?\ReflectionClass => class_exists($name) || trait_exists($name) ? new \ReflectionClass($name) : null,
-                    $scannerDetails['traits'],
-                ),
-            );
-        }
-
-        return [];
+        return $this->tokenScanner->directTraits($class);
     }
 
     /**
      * Hierarchical absorb: inner-level attributes declare which outer-level types can contain them.
      *
-     * Inner attributes that match an outer attribute via contained() are nested into it (first match wins).
-     * Inner attributes that find no container pass through alongside outer.
+     * An inner attribute matching one outer attribute via contained() is nested into it. Matching
+     * more than one is an error, unless the inner attribute fans out to all of them. Inner
+     * attributes that find no container pass through alongside outer, and are no container for
+     * the inner attributes after them: one member's attribute does not nest into another's.
      *
      * @param  list<AttributeInterface> $outer
      * @param  list<AttributeInterface> $inner
@@ -258,32 +295,125 @@ class AttributeFactory
      */
     public function resolveHierarchy(array $outer, array $inner): array
     {
+        // kept apart from $outer while iterating, so a passing attribute is no container for the next ones
+        $passing = [];
         foreach ($inner as $innerAttribute) {
-            $absorbed = false;
-            $containedTargets = $innerAttribute->contained();
-
-            if ($containedTargets !== []) {
-                foreach ($outer as $outerAttribute) {
-                    foreach ($containedTargets as $parentClass => $slot) {
-                        if ($outerAttribute instanceof $parentClass) {
-                            $this->nestChild($outerAttribute, $innerAttribute, $slot);
-                            $absorbed = true;
-                            break 2;
-                        }
-                    }
+            $matches = [];
+            foreach ($outer as $outerAttribute) {
+                $match = $this->matchTarget($innerAttribute, $outerAttribute, $innerAttribute->contained());
+                if ($match !== null) {
+                    $matches[] = $match;
                 }
             }
 
-            if (!$absorbed) {
-                $outer[] = $innerAttribute;
+            if ($matches === []) {
+                $passing[] = $innerAttribute;
+                continue;
+            }
+
+            $this->nestIntoMatches($innerAttribute, $matches, 'Ambiguous hierarchy: %s matches multiple containers');
+        }
+
+        return [...$outer, ...$passing];
+    }
+
+    /**
+     * The class's attributes without the named components its members declare, unless the class
+     * carries `OA\Components`.
+     *
+     * A component declared on a member is one only in a class carrying `OA\Components`. Without
+     * it, the name alone does not say which is meant: on a property the same schema is the
+     * property's own, and on a method it would be a component. So a named component left over
+     * from a member is dropped, and said so.
+     *
+     * A schema on a property arrives inside the `OA\Property` the shortcut adds, so its name is
+     * looked for there. Unnamed attributes are left alone: a parent class without a schema leaves
+     * its properties unabsorbed on purpose, for `Augmenter\Inheritance` to read again.
+     *
+     * @param list<AttributeInterface> $outer    the class's own attributes
+     * @param list<AttributeInterface> $resolved the class's attributes after absorbing its members
+     *
+     * @return list<AttributeInterface>
+     */
+    public function withoutStrayComponents(array $outer, array $resolved): array
+    {
+        foreach ($outer as $attribute) {
+            if ($attribute instanceof OA\Components) {
+                return $resolved;
             }
         }
 
-        return $outer;
+        $kept = [];
+        foreach ($resolved as $attribute) {
+            $component = $attribute instanceof OA\Property ? $attribute->schema : $attribute;
+            $key = $component instanceof AttributeInterface && ($component->isRoot() || $attribute instanceof OA\Property)
+                ? ComponentName::of($component)
+                : null;
+
+            if ($key === null || in_array($attribute, $outer, true)) {
+                $kept[] = $attribute;
+                continue;
+            }
+
+            $this->logger?->error(sprintf(
+                '%s "%s" is declared on a member without %s on its class, ignored in %s',
+                (new \ReflectionClass($component))->getShortName(),
+                $key,
+                OA\Components::class,
+                $attribute->getSourceLocation(),
+            ));
+        }
+
+        return $kept;
+    }
+
+    protected function memberLabel(\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $member): string
+    {
+        return match (true) {
+            $member instanceof \ReflectionMethod => 'Method ' . $member->class . '::' . $member->name . '()',
+            $member instanceof \ReflectionProperty => 'Property ' . $member->class . '::$' . $member->name,
+            $member instanceof \ReflectionClassConstant => 'Constant ' . $member->class . '::' . $member->name,
+            default => 'Parameter $' . $member->name . ' of ' . $member->getDeclaringClass()?->getName() . '::' . $member->getDeclaringFunction()->name . '()',
+        };
+    }
+
+    /**
+     * Report the attributes declared on a constructor, which are ignored.
+     *
+     * The constructor is not a place to declare anything: only its parameters, as promoted
+     * properties, are read. What sits on it is ignored, and said so; the class takes the same
+     * attributes.
+     *
+     * @param \ReflectionClass<object> $class
+     */
+    protected function reportConstructorAttributes(\ReflectionClass $class, \ReflectionMethod $constructor): void
+    {
+        // inherited or brought in by a trait, it is reported where it is declared
+        if (!$this->tokenScanner->declares($class, $constructor)) {
+            return;
+        }
+
+        $attributes = $constructor->getAttributes(AttributeInterface::class, \ReflectionAttribute::IS_INSTANCEOF);
+        if ($attributes === []) {
+            return;
+        }
+
+        $this->logger?->error(sprintf(
+            '%s on a constructor, ignored; declare %s on the class in %s',
+            implode(', ', array_map(static fn (\ReflectionAttribute $attribute): string => $attribute->getName(), $attributes)),
+            count($attributes) === 1 ? 'it' : 'them',
+            SourceLocation::fromReflector($constructor),
+        ));
     }
 
     /**
      * Stack-resolve: merge sibling attributes on the same reflector using merge().
+     *
+     * Chains resolve inner-to-outer regardless of declaration order: an attribute is
+     * held back while another sibling still wants to merge into it, so a MediaType
+     * finds its Response before the Response is folded into the Operation. Mutual
+     * targets — possible with custom attachables, not among the native attributes —
+     * cannot be ordered that way and resolve in declaration order instead.
      *
      * @param  list<AttributeInterface> $attributes
      * @return list<AttributeInterface>
@@ -296,37 +426,30 @@ class AttributeFactory
 
         $merged = [];
 
+        $pending = [];
         foreach ($attributes as $index => $attribute) {
-            $mergeTargets = $attribute->merge();
-
-            if ($mergeTargets === []) {
-                continue;
+            if ($attribute->merge() !== []) {
+                $pending[$index] = true;
             }
+        }
 
-            $matchingTarget = null;
-            $matchingSlot = null;
-            foreach ($attributes as $candidateIndex => $candidate) {
-                if ($candidateIndex === $index || isset($merged[$candidateIndex])) {
+        while ($pending !== []) {
+            $progress = false;
+
+            foreach (array_keys($pending) as $index) {
+                if ($this->isMergeTarget($attributes, $pending, $index)) {
                     continue;
                 }
 
-                foreach ($mergeTargets as $targetClass => $slot) {
-                    if ($candidate instanceof $targetClass) {
-                        if ($matchingTarget instanceof AttributeInterface) {
-                            throw OpenApiException::fromSource(
-                                sprintf('Ambiguous merge: %s matches multiple siblings on the same target', $attribute::class),
-                                $attribute->getSourceLocation(),
-                            );
-                        }
-                        $matchingTarget = $candidate;
-                        $matchingSlot = $slot;
-                    }
-                }
+                $this->mergeIntoSibling($attributes, $index, $merged);
+                unset($pending[$index]);
+                $progress = true;
             }
 
-            if ($matchingTarget instanceof AttributeInterface) {
-                $this->nestChild($matchingTarget, $attribute, $matchingSlot);
-                $merged[$index] = true;
+            if (!$progress) {
+                $index = array_key_first($pending);
+                $this->mergeIntoSibling($attributes, $index, $merged);
+                unset($pending[$index]);
             }
         }
 
@@ -340,40 +463,172 @@ class AttributeFactory
         return $roots;
     }
 
-    protected function nestChild(AttributeInterface $parent, AttributeInterface $child, string $slot): void
+    /**
+     * Whether another pending sibling names this attribute's type as a merge target.
+     *
+     * @param list<AttributeInterface> $attributes
+     * @param array<int,true>          $pending
+     */
+    protected function isMergeTarget(array $attributes, array $pending, int $index): bool
     {
-        $validateSlot = function (AttributeInterface $parent, AttributeInterface $child, string $slot): void {
-            if (!property_exists($parent, $slot)) {
-                throw OpenApiException::fromSource(
-                    sprintf('Invalid slot: "%s" not found in %s for child %s', $slot, $parent::class, $child::class),
-                    $child->getSourceLocation(),
-                );
+        foreach (array_keys($pending) as $otherIndex) {
+            if ($otherIndex === $index) {
+                continue;
             }
 
-        };
-
-        if (str_ends_with($slot, '[]')) {
-            $property = substr($slot, 0, -2);
-
-            $validateSlot($parent, $child, $property);
-
-            $current = $parent->{$property} ?? [];
-            $current[] = $child;
-            $parent->{$property} = $current;
-        } else {
-            $validateSlot($parent, $child, $slot);
-
-            if ($parent->{$slot} instanceof AttributeInterface) {
-                throw OpenApiException::fromSource(
-                    sprintf('Duplicate merge: %s already has a %s in slot "%s"', $parent::class, $parent->{$slot}::class, $slot),
-                    $child->getSourceLocation(),
-                );
+            foreach (array_keys($attributes[$otherIndex]->merge()) as $targetClass) {
+                if ($attributes[$index] instanceof $targetClass) {
+                    return true;
+                }
             }
-            $parent->{$slot} = $child;
+        }
+
+        return false;
+    }
+
+    /**
+     * Merge one attribute into its matching unmerged sibling.
+     *
+     * Matching more than one is an error, unless the attribute fans out to all of them.
+     *
+     * @param list<AttributeInterface> $attributes
+     * @param array<int,true>          $merged
+     */
+    protected function mergeIntoSibling(array $attributes, int $index, array &$merged): void
+    {
+        $attribute = $attributes[$index];
+
+        $matches = [];
+        foreach ($attributes as $candidateIndex => $candidate) {
+            if ($candidateIndex === $index || isset($merged[$candidateIndex])) {
+                continue;
+            }
+
+            $match = $this->matchTarget($attribute, $candidate, $attribute->merge());
+            if ($match !== null) {
+                $matches[] = $match;
+            }
+        }
+
+        if ($matches !== []) {
+            $this->nestIntoMatches($attribute, $matches, 'Ambiguous merge: %s matches multiple siblings on the same target');
+            $merged[$index] = true;
         }
     }
 
     /**
+     * Nest a child into the one parent it matched, or with `Fan::All` into each of several that
+     * match by the same target type.
+     *
+     * The child itself goes into the first, a copy into every other. Several matches are an error
+     * otherwise, and so are matches of different target types, whatever the child's `fan`.
+     *
+     * @param non-empty-list<array{AttributeInterface, string, list<class-string>}> $matches parent, slot and the target types it matched by
+     */
+    protected function nestIntoMatches(AttributeInterface $child, array $matches, string $ambiguous): void
+    {
+        if (count($matches) > 1) {
+            // one type when a target type is shared by every match, whichever order they come in
+            $shared = array_intersect(...array_column($matches, 2));
+            $fanned = $child->getFan() === OA\Fan::All;
+
+            if (!$fanned || $shared === []) {
+                throw OpenApiException::fromSource(
+                    sprintf(
+                        '%s (%s). %s',
+                        sprintf($ambiguous, $child::class),
+                        implode(', ', array_map($this->matchLabel(...), array_column($matches, 0))),
+                        $fanned
+                            ? 'Fan::All only puts it into several attributes of one type. Nest it explicitly in the one it belongs to.'
+                            : 'Nest it explicitly in the one it belongs to, give it a `component` and reference it from each, or set `fan: Fan::All` to put it in all of them.',
+                    ),
+                    $child->getSourceLocation(),
+                );
+            }
+        }
+
+        foreach ($matches as $position => [$parent, $slot]) {
+            $this->nestChild($parent, $position === 0 ? $child : $child->copy(), $slot);
+        }
+    }
+
+    /**
+     * The slot a child takes in a candidate parent, with the target types of `$targets` the
+     * candidate is an instance of, or null when it is none of them.
+     *
+     * A candidate matching several target types that name different slots is an error: the slot
+     * would be decided by the order of `$targets`.
+     *
+     * @param array<class-string, string> $targets target type and slot, from `merge()` or `contained()`
+     *
+     * @return array{AttributeInterface, string, list<class-string>}|null
+     */
+    protected function matchTarget(AttributeInterface $child, AttributeInterface $candidate, array $targets): ?array
+    {
+        $matched = array_filter($targets, static fn (string $slot, string $type): bool => $candidate instanceof $type, ARRAY_FILTER_USE_BOTH);
+        if ($matched === []) {
+            return null;
+        }
+
+        $slots = array_values(array_unique($matched));
+        if (count($slots) > 1) {
+            throw OpenApiException::fromSource(
+                sprintf(
+                    'Ambiguous slot: %s matches %s as more than one target type (%s), and they name different slots (%s)',
+                    $child::class,
+                    $this->matchLabel($candidate),
+                    implode(', ', array_keys($matched)),
+                    implode(', ', $slots),
+                ),
+                $child->getSourceLocation(),
+            );
+        }
+
+        return [$candidate, $slots[0], array_keys($matched)];
+    }
+
+    /**
+     * An attribute as an ambiguity message names it: its class, and its component name if it has one.
+     */
+    protected function matchLabel(AttributeInterface $attribute): string
+    {
+        $component = ComponentName::isComponentType($attribute) ? ComponentName::of($attribute) : null;
+
+        return $component !== null ? sprintf('%s "%s"', $attribute::class, $component) : $attribute::class;
+    }
+
+    protected function nestChild(AttributeInterface $parent, AttributeInterface $child, string $slot): void
+    {
+        $isList = str_ends_with($slot, '[]');
+        $property = $isList ? substr($slot, 0, -2) : $slot;
+
+        if (!property_exists($parent, $property)) {
+            throw OpenApiException::fromSource(
+                sprintf('Invalid slot: "%s" not found in %s for child %s', $property, $parent::class, $child::class),
+                $child->getSourceLocation(),
+            );
+        }
+
+        if ($isList) {
+            $current = $parent->{$property} ?? [];
+            $current[] = $child;
+            $parent->{$property} = $current;
+
+            return;
+        }
+
+        if ($parent->{$property} instanceof AttributeInterface) {
+            throw OpenApiException::fromSource(
+                sprintf('Duplicate merge: %s already has a %s in slot "%s"', $parent::class, $parent->{$property}::class, $property),
+                $child->getSourceLocation(),
+            );
+        }
+        $parent->{$property} = $child;
+    }
+
+    /**
+     * @param \ReflectionClass<object>|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector
+     *
      * @return list<AttributeInterface>
      */
     protected function readAttributes(\ReflectionClass|\ReflectionMethod|\ReflectionProperty|\ReflectionParameter|\ReflectionClassConstant $reflector): array
@@ -386,11 +641,11 @@ class AttributeFactory
             foreach ($translator->getAttributes($reflector) as $attribute) {
                 try {
                     $instance = $attribute->newInstance();
-                } catch (\Error $e) {
+                } catch (\Error $error) {
                     throw OpenApiException::fromSource(
-                        sprintf('Failed to instantiate attribute "%s": %s', $attribute->getName(), $e->getMessage()),
+                        sprintf('Failed to instantiate attribute "%s": %s', $attribute->getName(), $error->getMessage()),
                         SourceLocation::fromReflector($reflector),
-                        $e,
+                        $error,
                     );
                 }
 

@@ -23,6 +23,7 @@ use PhpParser\Node\Stmt\While_;
 use PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode;
 use PHPStan\PhpDocParser\Ast\Type\GenericTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
+use PHPStan\PhpDocParser\Ast\Type\NameNode;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
 use Rector\Comments\NodeDocBlock\DocBlockUpdater;
 use Rector\NodeManipulator\StmtsManipulator;
@@ -30,8 +31,8 @@ use Rector\PhpParser\Enum\NodeGroup;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PhpParser\Node\Value\ValueResolver;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\DeadCode\Rector\Node\RemoveNonExistingVarAnnotationRector\RemoveNonExistingVarAnnotationRectorTest
  */
@@ -235,6 +236,8 @@ CODE_SAMPLE
         if ($newClassName === null) {
             return \false;
         }
-        return strcasecmp($varTagValueNode->type->type->name, $newClassName) === 0;
+        $genericName = $varTagValueNode->type->type;
+        $genericClassName = $genericName instanceof NameNode ? $genericName->toString() : $genericName->name;
+        return strcasecmp($genericClassName, $newClassName) === 0;
     }
 }

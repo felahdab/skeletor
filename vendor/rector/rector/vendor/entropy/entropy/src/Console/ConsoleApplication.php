@@ -1,44 +1,28 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console;
+namespace RectorPrefix202611\Entropy\Console;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\Console\Contract\CommandInterface;
-use RectorPrefix202608\Entropy\Console\Enum\ExitCode;
-use RectorPrefix202608\Entropy\Console\Input\InputParser;
-use RectorPrefix202608\Entropy\Console\Mapper\CLIRequestMapper;
-use RectorPrefix202608\Entropy\Console\Output\CommandHelpFactory;
-use RectorPrefix202608\Entropy\Console\Output\HelpPrinter;
-use RectorPrefix202608\Entropy\Console\Output\OutputPrinter;
-use RectorPrefix202608\Entropy\Tests\Console\ConsoleApplication\ConsoleApplicationTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\Console\Contract\CommandInterface;
+use RectorPrefix202611\Entropy\Console\Enum\ExitCode;
+use RectorPrefix202611\Entropy\Console\Exception\ConsoleInputMappingException;
+use RectorPrefix202611\Entropy\Console\Input\InputParser;
+use RectorPrefix202611\Entropy\Console\Mapper\CLIRequestMapper;
+use RectorPrefix202611\Entropy\Console\Output\CommandHelpFactory;
+use RectorPrefix202611\Entropy\Console\Output\HelpPrinter;
+use RectorPrefix202611\Entropy\Console\Output\OutputPrinter;
+use RectorPrefix202611\Entropy\Tests\Console\ConsoleApplication\ConsoleApplicationTest;
 use Throwable;
 final class ConsoleApplication
 {
-    /**
-     * @readonly
-     */
     private HelpPrinter $helpPrinter;
-    /**
-     * @readonly
-     */
     private OutputPrinter $outputPrinter;
-    /**
-     * @readonly
-     */
     private CommandHelpFactory $commandHelpFactory;
-    /**
-     * @readonly
-     */
     private InputParser $inputParser;
-    /**
-     * @readonly
-     */
     private CommandRegistry $commandRegistry;
-    /**
-     * @readonly
-     */
     private CLIRequestMapper $cliRequestMapper;
+    private ?string $version = null;
     public function __construct(HelpPrinter $helpPrinter, OutputPrinter $outputPrinter, CommandHelpFactory $commandHelpFactory, InputParser $inputParser, CommandRegistry $commandRegistry, CLIRequestMapper $cliRequestMapper)
     {
         $this->helpPrinter = $helpPrinter;
@@ -49,12 +33,23 @@ final class ConsoleApplication
         $this->cliRequestMapper = $cliRequestMapper;
     }
     /**
+     * Printed on "--version" or "-V", e.g. "Rector 2.1.0"
+     */
+    public function setVersion(string $version): void
+    {
+        $this->version = $version;
+    }
+    /**
      * @param mixed[] $argv
      * @return ExitCode::*
      */
     public function run(array $argv): int
     {
         $cliRequest = $this->inputParser->parse($argv);
+        if ($this->version !== null && array_intersect(['version', 'V'], array_keys($cliRequest->getOptions())) !== []) {
+            $this->outputPrinter->writeln($this->version);
+            return ExitCode::SUCCESS;
+        }
         $commandName = $cliRequest->getCommandName();
         // no command name given - fall back to the default command, or show help
         if ($commandName === null) {
@@ -87,6 +82,10 @@ final class ConsoleApplication
             }
             $runArguments = $this->cliRequestMapper->resolveArguments($command, $cliRequest);
             return $command->run(...$runArguments);
+        } catch (ConsoleInputMappingException $consoleInputMappingException) {
+            // user input error - show a clean message without a stack trace
+            $this->outputPrinter->redBackground('Run failed: ' . $consoleInputMappingException->getMessage());
+            return ExitCode::ERROR;
         } catch (Throwable $throwable) {
             $this->outputPrinter->redBackground('Run failed: ' . $throwable->getMessage());
             $this->outputPrinter->newline();

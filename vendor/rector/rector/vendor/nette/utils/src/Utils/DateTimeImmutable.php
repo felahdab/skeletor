@@ -5,9 +5,9 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use function array_merge, checkdate, implode, is_int, is_string, preg_match, preg_replace_callback, sprintf, trim;
+use function is_int, is_string;
 /**
  * Extends PHP's DateTimeImmutable with strict validation and additional factory methods.
  * Invalid dates and times are rejected with an exception instead of being silently adjusted.
@@ -20,7 +20,7 @@ class DateTimeImmutable extends \DateTimeImmutable implements \JsonSerializable
     /**
      * Creates a DateTimeImmutable object from a string, UNIX timestamp, or other DateTimeInterface object.
      * @throws \Exception if the date and time are not valid.
-     * @param string|int|\DateTimeInterface|null $time
+     * @param \DateTimeInterface|int|string|null $time
      * @return static
      */
     public static function from($time)
@@ -46,8 +46,7 @@ class DateTimeImmutable extends \DateTimeImmutable implements \JsonSerializable
     }
     /**
      * Returns a new DateTimeImmutable object formatted according to the specified format.
-     * @return static|false
-     * @param string|\DateTimeZone|null $timezone
+     * @param \DateTimeZone|string|null $timezone
      */
     public static function createFromFormat(string $format, string $datetime, $timezone = null)
     {
@@ -107,7 +106,7 @@ class DateTimeImmutable extends \DateTimeImmutable implements \JsonSerializable
             return '';
         }, $input);
         if ($base === null) {
-            $result = new \DateTimeImmutable($absPart, $timezone);
+            $result = new \DateTimeImmutable(trim($absPart), $timezone);
             self::handleErrors($input);
         } else {
             $result = \DateTimeImmutable::createFromInterface($base);

@@ -20,12 +20,12 @@ use Rector\PhpParser\NodeFinder\PropertyFetchFinder;
 use Rector\Privatization\NodeManipulator\VisibilityManipulator;
 use Rector\Rector\AbstractRector;
 use Rector\Reflection\ReflectionResolver;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\ValueObject\MethodName;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\ValueObject\PhpVersion;
 use Rector\ValueObject\Visibility;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\DeadCode\Rector\ClassMethod\RemoveUnusedPromotedPropertyRector\RemoveUnusedPromotedPropertyRectorTest
  */
@@ -80,8 +80,8 @@ final class RemoveUnusedPromotedPropertyRector extends AbstractRector implements
 class SomeClass
 {
     public function __construct(
-        private $someUnusedDependency,
-        private $usedDependency
+        private $usedDependency,
+        private $someUnusedDependency
     ) {
     }
 
@@ -130,28 +130,31 @@ CODE_SAMPLE
             return null;
         }
         $hasChanged = \false;
-        $phpDocInfo = $this->phpDocInfoFactory->createFromNode($constructClassMethod);
-        foreach ($constructClassMethod->params as $key => $param) {
+        $phpDocInfo = null;
+        // only trailing params can be removed, removing earlier ones would shift positional arguments of callers
+        $isTrailingParam = \true;
+        foreach (array_reverse($constructClassMethod->params, \true) as $key => $param) {
             // only private local scope; removing public property might be dangerous
             if (!$this->visibilityManipulator->hasVisibility($param, Visibility::PRIVATE)) {
+                $isTrailingParam = \false;
                 continue;
             }
             $paramName = $this->getName($param);
             $propertyFetches = $this->propertyFetchFinder->findLocalPropertyFetchesByName($node, $paramName);
             if ($propertyFetches !== []) {
-                continue;
-            }
-            if (!$this->propertyWriteonlyAnalyzer->arePropertyFetchesExclusivelyBeingAssignedTo($propertyFetches)) {
+                $isTrailingParam = \false;
                 continue;
             }
             // always changed on below code
             $hasChanged = \true;
-            // is variable used? only remove property, keep param
+            // is variable used or param is followed by other params? only remove property, keep param
             $variable = $this->betterNodeFinder->findVariableOfName((array) $constructClassMethod->stmts, $paramName);
-            if ($variable instanceof Variable) {
+            if ($variable instanceof Variable || !$isTrailingParam) {
                 $param->flags = 0;
+                $isTrailingParam = \false;
                 continue;
             }
+            $phpDocInfo ??= $this->phpDocInfoFactory->createFromNode($constructClassMethod);
             if ($phpDocInfo instanceof PhpDocInfo) {
                 $paramTagValueNode = $phpDocInfo->getParamTagValueByName($paramName);
                 if ($paramTagValueNode instanceof ParamTagValueNode) {
@@ -169,7 +172,7 @@ CODE_SAMPLE
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::PROPERTY_PROMOTION;
+        return PhpVersion::PHP_80;
     }
     private function shouldSkipClass(Class_ $class): bool
     {

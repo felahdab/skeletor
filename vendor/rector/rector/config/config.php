@@ -1,7 +1,7 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608;
+namespace RectorPrefix202611;
 
 use Rector\Bootstrap\ExtensionConfigResolver;
 use Rector\Config\RectorConfig;

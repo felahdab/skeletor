@@ -7,7 +7,7 @@
 namespace OpenApi\Spec;
 
 /**
- * Represents a Server.
+ * A host the API is available on, optionally templated with `ServerVariable` substitutions.
  *
  * @see [Server Object](https://spec.openapis.org/oas/v3.1.1.html#server-object)
  */
@@ -20,6 +20,8 @@ class Server extends AbstractAttribute
      * @param list<ServerVariable>|null $variables   Variables for server URL template substitution
      * @param array<string,mixed>|null  $x           Vendor extensions (x-* properties)
      * @param list<Attachable>|null     $attachables Reusable custom attachable attributes
+     * @param Fan|null                  $fan         Where this attribute goes when more than one attribute could hold it
+     * @param string|null               $name        A unique name for the server, for use in tooling, from OpenAPI 3.2 on
      */
     public function __construct(
         public ?string $url = null,
@@ -27,8 +29,10 @@ class Server extends AbstractAttribute
         public ?array $variables = null,
         ?array $x = null,
         ?array $attachables = null,
+        ?Fan $fan = null,
+        public ?string $name = null,
     ) {
-        parent::__construct(x: $x, attachables: $attachables);
+        parent::__construct(x: $x, attachables: $attachables, fan: $fan);
     }
 
     public function isRoot(): bool

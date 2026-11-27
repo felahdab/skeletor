@@ -6,13 +6,13 @@ namespace Rector\TypeDeclarationDocblocks\TagNodeAnalyzer;
 use PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode;
 use PHPStan\PhpDocParser\Ast\PhpDoc\ReturnTagValueNode;
 use PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode;
+use PHPStan\PhpDocParser\Ast\Type\ArrayTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
 use PHPStan\PhpDocParser\Ast\Type\TypeNode;
-use Rector\BetterPhpDocParser\ValueObject\Type\SpacingAwareArrayTypeNode;
 final class UsefulArrayTagNodeAnalyzer
 {
     /**
-     * @param null|\PHPStan\PhpDocParser\Ast\PhpDoc\ReturnTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode $tagValueNode
+     * @param \PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\ReturnTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode|null $tagValueNode
      */
     public function isUsefulArrayTag($tagValueNode): bool
     {
@@ -25,8 +25,8 @@ final class UsefulArrayTagNodeAnalyzer
         }
         return !in_array($type->name, ['array', 'mixed', 'iterable'], \true);
     }
-    public function isMixedArray(TypeNode $typeNode): bool
+    private function isMixedArray(TypeNode $typeNode): bool
     {
-        return $typeNode instanceof SpacingAwareArrayTypeNode && $typeNode->type instanceof IdentifierTypeNode && $typeNode->type->name === 'mixed';
+        return $typeNode instanceof ArrayTypeNode && $typeNode->type instanceof IdentifierTypeNode && $typeNode->type->name === 'mixed';
     }
 }

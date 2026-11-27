@@ -5,10 +5,10 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use function array_unique, ini_get, levenshtein, max, min, ob_end_clean, ob_get_clean, ob_start, preg_replace, strlen;
+use RectorPrefix202611\Nette;
+use function ini_get, strlen;
 use const PHP_OS_FAMILY;
 /**
  * Miscellaneous utilities.
@@ -54,9 +54,9 @@ class Helpers
     /**
      * Returns value clamped to the inclusive range of min and max.
      * @return ($value is float ? float : ($min is float ? float : ($max is float ? float : int)))
-     * @param int|float $value
-     * @param int|float $min
-     * @param int|float $max
+     * @param float|int $value
+     * @param float|int $min
+     * @param float|int $max
      */
     public static function clamp($value, $min, $max)
     {

@@ -14,6 +14,7 @@ use Throwable;
 use function array_map;
 use function assert;
 use function clearstatcache;
+use function count;
 use function file_get_contents;
 use function filesize;
 use function implode;
@@ -41,22 +42,27 @@ final class WrapperWorker
     public readonly SplFileInfo $teamcityFile;
     public readonly SplFileInfo $testdoxFile;
 
-    private ?string $currentlyExecuting = null;
+    /** @var list<non-empty-string> */
+    private array $currentlyExecuting = [];
     private Process $process;
     private int $inExecution = 0;
     private InputStream $input;
     private int $exitCode = -1;
 
-    /** @param non-empty-string[] $parameters */
+    /**
+     * @param non-empty-string[] $parameters
+     * @param non-empty-string   $tmpDir     Private directory, owned by the current run, holding worker files
+     */
     public function __construct(
         private readonly OutputInterface $output,
         private readonly Options $options,
         array $parameters,
-        private readonly int $token
+        private readonly int $token,
+        string $tmpDir,
     ) {
         $commonTmpFilePath = sprintf(
             '%s%sworker_%02s_stdout_%s_',
-            $options->tmpDir,
+            $tmpDir,
             DIRECTORY_SEPARATOR,
             $token,
             uniqid(),
@@ -130,11 +136,11 @@ final class WrapperWorker
 
             foreach ($value as $innerValue) {
                 $phpunitArguments[] = "--{$key}";
-                $phpunitArguments[] = $innerValue;
+                $phpunitArguments[] = (string) $innerValue;
             }
         }
 
-        $phpunitArguments[] = '--do-not-cache-result';
+        $phpunitArguments[] = '--do-not-record-test-run-history';
         $phpunitArguments[] = '--no-logging';
         $phpunitArguments[] = '--no-coverage';
         $phpunitArguments[] = '--no-output';
@@ -177,27 +183,31 @@ final class WrapperWorker
     {
         return WorkerCrashedException::fromProcess(
             $this->process,
-            $this->currentlyExecuting ?? 'N.A.',
+            $this->currentlyExecuting !== [] ? implode(', ', $this->currentlyExecuting) : 'N.A.',
             $previousException,
         );
     }
 
-    public function assign(string $test): void
+    /** @param non-empty-list<non-empty-string> $tests Run in this order, by this same process */
+    public function assign(array $tests): void
     {
-        assert($this->currentlyExecuting === null);
+        assert($this->currentlyExecuting === []);
 
-        if ($this->options->verbose) {
-            $this->output->write("Process {$this->token} executing: {$test}\n");
+        foreach ($tests as $test) {
+            if ($this->options->verbose) {
+                $this->output->write("Process {$this->token} executing: {$test}\n");
+            }
+
+            $this->input->write($test . "\n");
         }
 
-        $this->input->write($test . "\n");
-        $this->currentlyExecuting = $test;
-        ++$this->inExecution;
+        $this->currentlyExecuting = $tests;
+        $this->inExecution       += count($tests);
     }
 
     public function reset(): void
     {
-        $this->currentlyExecuting = null;
+        $this->currentlyExecuting = [];
     }
 
     public function stop(): void

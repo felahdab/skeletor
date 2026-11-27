@@ -1,10 +1,10 @@
 <?php
 
 declare (strict_types=1);
-namespace RectorPrefix202608\Entropy\Console\Output;
+namespace RectorPrefix202611\Entropy\Console\Output;
 
-use RectorPrefix202608\Entropy\Attributes\RelatedTest;
-use RectorPrefix202608\Entropy\Tests\Console\Output\ProgressBarTest;
+use RectorPrefix202611\Entropy\Attribute\RelatedTest;
+use RectorPrefix202611\Entropy\Tests\Console\Output\ProgressBarTest;
 /**
  * Lightweight progress bar rendered on a single, re-written terminal line.
  *
@@ -12,36 +12,32 @@ use RectorPrefix202608\Entropy\Tests\Console\Output\ProgressBarTest;
  * tested without writing to the terminal.
  *
  * @api used by console applications to report progress
+ * @see \Entropy\Tests\Console\Output\ProgressBarTest
  */
 final class ProgressBar
 {
-    /**
-     * @var int
-     */
     private const BAR_WIDTH = 28;
-    /**
-     * @var string
-     */
     private const COMPLETE_CHAR = '▓';
-    /**
-     * @var string
-     */
     private const REMAINING_CHAR = '░';
+    // in non-interactive output (CI) print a line only every N percent, to avoid spamming the log
+    private const CI_PERCENT_STEP = 20;
     private int $current = 0;
     private int $maxSteps = 0;
-    /**
-     * @readonly
-     */
     private bool $isSilent;
+    private bool $isDecorated;
+    private int $lastPrintedPercent = -self::CI_PERCENT_STEP;
     public function __construct()
     {
         // avoid printing to stdout during unit tests
         $this->isSilent = defined('PHPUNIT_COMPOSER_INSTALL');
+        // a non-interactive stream (CI, piped output) cannot rewrite a line, so fall back to milestone lines
+        $this->isDecorated = !$this->isSilent && stream_isatty(\STDOUT);
     }
     public function start(int $maxSteps): void
     {
         $this->maxSteps = max(0, $maxSteps);
         $this->current = 0;
+        $this->lastPrintedPercent = -self::CI_PERCENT_STEP;
         $this->display();
     }
     public function advance(int $step = 1): void
@@ -57,7 +53,8 @@ final class ProgressBar
     {
         $this->current = $this->maxSteps;
         $this->display();
-        if (!$this->isSilent) {
+        // only the in-place bar needs a closing newline; milestone lines already end with one
+        if (!$this->isSilent && $this->isDecorated) {
             fwrite(\STDOUT, \PHP_EOL);
         }
     }
@@ -69,7 +66,7 @@ final class ProgressBar
         $percent = $this->resolvePercent();
         $completeWidth = (int) floor($percent * self::BAR_WIDTH);
         $bar = str_repeat(self::COMPLETE_CHAR, $completeWidth) . str_repeat(self::REMAINING_CHAR, max(0, self::BAR_WIDTH - $completeWidth));
-        return sprintf('%d/%d [%s] %3d%%', $this->current, $this->maxSteps, $bar, (int) round($percent * 100));
+        return sprintf(' %d/%d [%s] %3d%%', $this->current, $this->maxSteps, $bar, (int) round($percent * 100));
     }
     private function resolvePercent(): float
     {
@@ -83,7 +80,19 @@ final class ProgressBar
         if ($this->isSilent) {
             return;
         }
-        // \r returns the cursor to the line start, so the bar is re-written in place
-        fwrite(\STDOUT, "\r" . $this->render());
+        if ($this->isDecorated) {
+            // \r returns the cursor to the line start, so the bar is re-written in place
+            fwrite(\STDOUT, "\r" . $this->render());
+            return;
+        }
+        // CI: print a standalone line only when a new percent milestone is reached
+        $percent = (int) round($this->resolvePercent() * 100);
+        $isMilestone = $percent >= $this->lastPrintedPercent + self::CI_PERCENT_STEP;
+        $isFinalStep = $percent === 100 && $this->lastPrintedPercent !== 100;
+        if (!$isMilestone && !$isFinalStep) {
+            return;
+        }
+        $this->lastPrintedPercent = $percent;
+        fwrite(\STDOUT, $this->render() . \PHP_EOL);
     }
 }

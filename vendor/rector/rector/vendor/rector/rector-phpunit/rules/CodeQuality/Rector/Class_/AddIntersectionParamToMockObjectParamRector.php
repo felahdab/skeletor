@@ -18,17 +18,17 @@ use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode;
 use PHPStan\PhpDocParser\Ast\Type\IdentifierTypeNode;
+use PHPStan\PhpDocParser\Ast\Type\IntersectionTypeNode;
 use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
 use Rector\BetterPhpDocParser\PhpDocManipulator\PhpDocTypeChanger;
-use Rector\BetterPhpDocParser\ValueObject\Type\BracketsAwareIntersectionTypeNode;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\PHPUnit\Enum\PHPUnitClassName;
 use Rector\PHPUnit\NodeAnalyzer\TestsNodeAnalyzer;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\PHPUnit\Tests\CodeQuality\Rector\Class_\AddIntersectionParamToMockObjectParamRector\AddIntersectionParamToMockObjectParamRectorTest
  */
@@ -146,7 +146,7 @@ CODE_SAMPLE
                 if ($phpDocInfo->getParamTagValueByName($paramName) instanceof ParamTagValueNode) {
                     continue;
                 }
-                $intersectionTypeNode = new BracketsAwareIntersectionTypeNode([new IdentifierTypeNode('\\' . $mockedClass), new IdentifierTypeNode('\\' . PHPUnitClassName::MOCK_OBJECT)]);
+                $intersectionTypeNode = new IntersectionTypeNode([new IdentifierTypeNode('\\' . $mockedClass), new IdentifierTypeNode('\\' . PHPUnitClassName::MOCK_OBJECT)]);
                 $this->phpDocTypeChanger->changeParamTypeNode($classMethod, $phpDocInfo, $param, $paramName, $intersectionTypeNode);
                 $hasChanged = \true;
             }

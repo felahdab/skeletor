@@ -2,6 +2,88 @@
 
 All notable changes to `laravel-query-builder` will be documented in this file
 
+## 7.3.8 - 2026-11-06
+
+### Fixed
+
+- Resolve model-bound arguments for nested scope filters on the related query model, including deeply nested relationships and scopes whose names also exist on the root model.
+- Preserve root scope behavior and custom route model binding; unresolved related model values now raise the documented `InvalidFilterValue` exception instead of a PHP `TypeError`.
+- Add public regressions for related bindings, unresolved values, matching scope names, and deep relationships.
+
+Thanks to @AleksandrSpicyn in #1075.
+
+### Maintenance
+
+- Include the previously merged CI-only PHP 8.6/Laravel 13 test lane and explicit runtime-version verification from #1074.
+
+PHP and Laravel requirements and public APIs are unchanged.
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.7...7.3.8
+
+## 7.3.7 - 2026-10-26
+
+### Fixed
+
+- Ignore unsupported nested array values in sort, include, fields, and partial-filter parameters instead of raising PHP errors. Preserve supported scalar siblings, sorting, included relations, and model-specific field selections.
+- Prevent malformed model field mappings from overriding valid unqualified fields, and avoid adding relation-existence constraints when all related partial-filter values are ignored.
+- Throw `InvalidFilterValue` when a model-valued scope argument is missing, consistently with unresolved model values.
+- Add result-level regressions for malformed and valid sibling values, numeric zero, empty values, field mappings, and scope binding. Document the malformed-input behavior.
+
+Thanks to @AlexVanderbist for the fix and Michael Stochl (ICT IronByte) for reporting these issues.
+
+### Maintenance
+
+- Move the README ad-image URL to spatie.be.
+
+PHP and Laravel support requirements are unchanged.
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.6...7.3.7
+
+## 7.3.6 - 2026-10-19
+
+### Fixed
+
+- Preserve the complete value when a dynamic operator filter contains an equals sign that is not a leading operator (including Base64 padding and URL query strings). Thanks to @123mousab in #1072.
+- Expand regression coverage to verify implicit and explicit equality, Base64 values, and URLs.
+
+### Maintenance
+
+- Require PHP 8.4 or newer; retain Laravel 12 and 13 support.
+- Test PHP 8.4 and 8.5 with Pest 4/PHPUnit 12 on Laravel 12 and Pest 5/PHPUnit 13 on Laravel 13. Laravel 12 Testbench requires Symfony Process 7 and cannot use Pest 5.
+- Update PHPUnit configuration and PHPStan tooling; fix the Pest HTML coverage command and source configuration.
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.5...7.3.6
+
+## 7.3.5 - 2026-09-03
+
+### What's Changed
+
+* Remove ignored values from array filter values by @danielebarbaro in https://github.com/spatie/laravel-query-builder/pull/1071
+
+### New Contributors
+
+* @danielebarbaro made their first contribution in https://github.com/spatie/laravel-query-builder/pull/1071
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.4...7.3.5
+
+## 7.3.4 - 2026-09-01
+
+### What's Changed
+
+* Allow model-specific closures in AllowedFilter::callback() and AllowedSort::callback() by @Pronesti in https://github.com/spatie/laravel-query-builder/pull/1070
+
+### New Contributors
+
+* @Pronesti made their first contribution in https://github.com/spatie/laravel-query-builder/pull/1070
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.3...7.3.4
+
+## 7.3.3 - 2026-08-07
+
+- Allow model-specific custom filters, sorts and includes by @freekmurze in https://github.com/spatie/laravel-query-builder/pull/1069
+
+**Full Changelog**: https://github.com/spatie/laravel-query-builder/compare/7.3.2...7.3.3
+
 ## 7.3.2 - 2026-08-07
 
 ### What's Changed

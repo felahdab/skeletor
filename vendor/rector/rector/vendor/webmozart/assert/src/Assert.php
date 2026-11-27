@@ -9,7 +9,7 @@ declare (strict_types=1);
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Webmozart\Assert;
+namespace RectorPrefix202611\Webmozart\Assert;
 
 use ArrayAccess;
 use Closure;
@@ -89,7 +89,7 @@ class Assert
      * @param string|callable():string $message
      *
      * @throws InvalidArgumentException
-     * @return int|float|string
+     * @return float|int|string
      * @param mixed $value
      */
     public static function integerish($value, $message = '')
@@ -185,7 +185,7 @@ class Assert
      * @param string|callable():string $message
      *
      * @throws InvalidArgumentException
-     * @return int|float|string
+     * @return float|int|string
      * @param mixed $value
      */
     public static function numeric($value, $message = '')
@@ -242,7 +242,7 @@ class Assert
      * @param string|callable():string $message
      *
      * @throws InvalidArgumentException
-     * @return int|bool|float|string
+     * @return bool|float|int|string
      * @param mixed $value
      */
     public static function scalar($value, $message = '')
@@ -1277,7 +1277,7 @@ class Assert
     public static function unicodeLetters($value, $message = ''): string
     {
         static::string($value, $message);
-        if (!\preg_match('/^\p{L}+$/u', $value)) {
+        if (!\preg_match('/^\p{L}+$/uD', $value)) {
             $message = self::resolveMessage($message);
             static::reportInvalidArgument(\sprintf($message ?: 'Expected a value to contain only Unicode letters. Got: %s', static::valueToString($value)));
         }
@@ -1648,11 +1648,12 @@ class Assert
     /**
      * @psalm-pure
      *
+     * @template T as class-string|object
      * @param mixed $classOrObject
      * @param string|callable():string $message
      *
+     * @return T
      * @throws InvalidArgumentException
-     * @return object|string
      * @param mixed $property
      */
     public static function propertyExists($classOrObject, $property, $message = '')
@@ -1744,6 +1745,32 @@ class Assert
     /**
      * @psalm-pure
      *
+     * @param mixed $keys
+     * @param string|callable():string $message
+     *
+     * @throws InvalidArgumentException
+     * @param mixed $array
+     */
+    public static function keysExist($array, $keys, $message = ''): array
+    {
+        static::isArray($array, $message);
+        static::isIterable($keys);
+        $missing = [];
+        foreach ($keys as $key) {
+            static::validArrayKey($key, 'Expected an array key. Got: %s');
+            if (!(isset($array[$key]) || \array_key_exists($key, $array))) {
+                $missing[] = $key;
+            }
+        }
+        if ([] !== $missing) {
+            $message = self::resolveMessage($message);
+            static::reportInvalidArgument(\sprintf($message ?: 'Expected the keys %s to exist.', \implode(', ', \array_map(\Closure::fromCallable([static::class, 'valueToString']), $missing))));
+        }
+        return $array;
+    }
+    /**
+     * @psalm-pure
+     *
      * @param string|int $key
      * @param string|callable():string $message
      *
@@ -1769,7 +1796,7 @@ class Assert
      * @param string|callable():string $message
      *
      * @throws InvalidArgumentException
-     * @return string|int
+     * @return int|string
      * @param mixed $value
      */
     public static function validArrayKey($value, $message = '')
@@ -2125,7 +2152,7 @@ class Assert
     }
     protected static function strlen(string $value): int
     {
-        if (!\function_exists('mb_detect_encoding') && !\function_exists('RectorPrefix202608\mb_detect_encoding')) {
+        if (!\function_exists('mb_detect_encoding') && !\function_exists('RectorPrefix202611\mb_detect_encoding')) {
             return \strlen($value);
         }
         if (\false === $encoding = \mb_detect_encoding($value)) {

@@ -62,7 +62,12 @@ return [
             'oauth2_callback' => 'api/oauth2-callback',
 
             /*
-             * Middleware allows to prevent unexpected access to API documentation
+             * Middleware allows to prevent unexpected access to API documentation.
+             *
+             * WARNING: By default these are empty, meaning your API docs are publicly
+             * accessible. For production deployments, add authentication middleware
+             * to restrict access, e.g.:
+             *   'api' => ['auth:sanctum'],
              */
             'middleware' => [
                 'api' => [],
@@ -103,6 +108,36 @@ return [
 
         'scanOptions' => [
             /**
+             * The swagger-php mode: `classic`, `hybrid` or `spec`.
+             *
+             * - classic: classic attributes and docblock annotations, through the processors.
+             * - hybrid: classic attributes, docblock annotations and spec attributes, through the
+             *   augmenters. Custom `processors` run without the classic processors around them.
+             * - spec: spec attributes only. `processors`, `analyser` and `generator_factory` do not apply.
+             *
+             * In hybrid and spec mode `default_processors_configuration` takes augmenter keys,
+             * apart from `generator.*` in hybrid mode. `analysis` requires classic mode, and
+             * `builder_factory` sets the mode on its builder instead.
+             *
+             * @link https://zircote.github.io/swagger-php/guide/modes.html
+             */
+            'mode' => env('L5_SWAGGER_SCAN_MODE', 'classic'),
+
+            /**
+             * swagger-php plugins, in the order they configure the builder: a class name, or a class
+             * name mapped to the plugin's settings. Requires zircote/swagger-php 7.3 or later, and the
+             * `hybrid` or `spec` mode. With `builder_factory`, add the plugins on the builder instead.
+             *
+             * 'plugins' => [
+             *     \Vendor\Package\SomePlugin::class,
+             *     \Vendor\Package\OtherPlugin::class => ['setting' => 'value'],
+             * ],
+             *
+             * @link https://zircote.github.io/swagger-php/guide/extension-points.html#plugins
+             */
+            'plugins' => [],
+
+            /**
              * Optional CustomGeneratorInterface implementation that creates an OpenApi\Generator instance.
              * Use this to provide a custom pre-configured generator.
              * Accepts an instance or a class name (FQCN) implementing the interface.
@@ -110,6 +145,15 @@ return [
              * @see \L5Swagger\CustomGeneratorInterface
              */
             'generator_factory' => null,
+
+            /**
+             * Optional CustomBuilderInterface implementation that creates an OpenApi\Builder instance.
+             * Use this instead of `generator_factory` to generate through a pre-configured builder.
+             * Accepts an instance or a class name (FQCN) implementing the interface.
+             *
+             * @see \L5Swagger\CustomBuilderInterface
+             */
+            'builder_factory' => null,
 
             /**
              * Configuration for default processors. Allows to pass processors configuration to swagger-php.
@@ -138,6 +182,10 @@ return [
 
             /**
              * analysis: defaults to a new \OpenApi\Analysis .
+             *
+             * Deprecated: when set, the documentation is generated through \OpenApi\Generator
+             * directly instead of \OpenApi\Builder. swagger-php 7 deprecates the generator,
+             * and swagger-php 8 removes it.
              *
              * @see \OpenApi\scan
              */

@@ -17,7 +17,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use League\Csv\Writer;
-use SplTempFileObject;
+use League\Flysystem\UnableToWriteFile;
 use Throwable;
 
 class ExportCsv implements ShouldQueue
@@ -76,10 +76,14 @@ class ExportCsv implements ShouldQueue
             $processedRows = 0;
             $successfulRows = 0;
 
-            $csv = Writer::from(new SplTempFileObject);
+            $csv = Writer::fromString();
             $csv->setDelimiter($this->exporter::getCsvDelimiter());
 
             $query = EloquentSerializeFacade::unserialize($this->query);
+
+            // Pagination was already applied when selecting the record keys for this job.
+            $query->getQuery()->limit = null;
+            $query->getQuery()->offset = null;
 
             foreach ($this->exporter->getCachedColumns() as $column) {
                 $column->applyRelationshipAggregates($query);
@@ -125,7 +129,9 @@ class ExportCsv implements ShouldQueue
                         'successful_rows' => new Expression('total_rows'),
                     ]);
 
-                $this->export->getFileDisk()->put($filePath, $csv->toString(), Filesystem::VISIBILITY_PRIVATE);
+                if (! $this->export->getFileDisk()->put($filePath, $csv->toString(), Filesystem::VISIBILITY_PRIVATE)) {
+                    throw UnableToWriteFile::atLocation($filePath);
+                }
             });
         } finally {
             auth()->forgetGuards();

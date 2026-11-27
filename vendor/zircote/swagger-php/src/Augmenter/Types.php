@@ -6,23 +6,41 @@
 
 namespace OpenApi\Augmenter;
 
+use OpenApi\Contracts\TypeResolverAwareInterface;
+use OpenApi\HybridBridge;
 use OpenApi\Spec as OA;
 use OpenApi\Specification;
+use OpenApi\Specification\ComponentIndex;
+use OpenApi\Specification\ComponentKey;
 use OpenApi\Type\SchemaType;
+use OpenApi\Type\TypeMapper;
 use OpenApi\Type\TypeResolver;
 use OpenApi\Undefined;
 use OpenApi\Utils\PipeInterface;
+use Psr\Log\LoggerAwareInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Infers schema type, format, nullable, items, etc. from PHP type declarations and docblocks.
  *
- * Walks all properties and parameters in the specification and fills their schema
- * fields from the attached reflector's type information.
+ * Fills the schema of each property, parameter and request body that
+ * `Specification\Walker::eachTypedAttribute()` lists, from its reflector's type information.
  *
  * @implements PipeInterface<Specification>
  */
-class Types implements PipeInterface
+class Types implements PipeInterface, LoggerAwareInterface, TypeResolverAwareInterface
 {
+    protected ?LoggerInterface $logger = null;
+
+    /** the components a class type is looked up in, by its plain key, in the bucket its use means */
+    protected ?ComponentIndex $index = null;
+
+    /** the member whose type is being applied, for the warning when a class in it has no schema */
+    protected ?\Reflector $subject = null;
+
+    /** @var \SplObjectStorage<OA\Schema, null> schemas whose `type` this augmenter inferred, not the author */
+    protected \SplObjectStorage $inferredTypes;
+
     public function __construct(
         protected TypeResolver $typeResolver = new TypeResolver(),
     ) {
@@ -30,43 +48,36 @@ class Types implements PipeInterface
 
     public function __invoke(mixed $payload): mixed
     {
-        $payload->getWalker()->eachSchema(function (OA\Schema $schema): void {
-            $this->inferSchemaType($schema);
-            $this->walkSchema($schema);
+        $this->index = $payload->buildComponentIndex();
+        $this->inferredTypes = new \SplObjectStorage();
+
+        $walker = $payload->getWalker();
+        $walker->eachSchema($this->inferSchemaType(...));
+        $walker->eachTypedAttribute(function (OA\Property|OA\Parameter|OA\RequestBody $attribute): void {
+            match (true) {
+                $attribute instanceof OA\Property => $this->augmentProperty($attribute),
+                $attribute instanceof OA\Parameter => $this->augmentParameter($attribute),
+                $attribute instanceof OA\RequestBody => $this->augmentRequestBody($attribute),
+            };
         });
-
-        foreach ($payload->operations as $operation) {
-            $this->augmentOperationParameters($operation);
-            $this->walkOperationSchemas($operation);
-        }
-
-        foreach ($payload->parameters as $parameter) {
-            $this->augmentParameter($parameter);
-        }
-
-        foreach ($payload->requestBodies as $requestBody) {
-            $this->augmentRequestBody($requestBody);
-        }
-
-        foreach ($payload->responses as $response) {
-            $this->walkMediaTypes($response->content);
-        }
-
-        foreach ($payload->headers as $header) {
-            $this->walkSchema($header->schema);
-        }
 
         return null;
     }
 
-    /**
-     * Override the type resolver used to infer schema types from PHP type declarations.
-     */
     public function setTypeResolver(TypeResolver $typeResolver): static
     {
         $this->typeResolver = $typeResolver;
+        if ($this->logger instanceof LoggerInterface) {
+            $this->typeResolver->setLogger($this->logger);
+        }
 
         return $this;
+    }
+
+    public function setLogger(LoggerInterface $logger): void
+    {
+        $this->logger = $logger;
+        $this->typeResolver->setLogger($logger);
     }
 
     public function group(): string|\BackedEnum
@@ -82,69 +93,22 @@ class Types implements PipeInterface
 
         if ($schema->items instanceof OA\Schema) {
             $schema->type = 'array';
-        } elseif ($schema->properties || $schema->allOf || $schema->patternProperties) {
+            $this->inferredTypes->offsetSet($schema);
+        } elseif ($schema->properties || $schema->patternProperties) {
             $schema->type = 'object';
-        }
-    }
-
-    protected function walkSchema(?OA\Schema $schema): void
-    {
-        if (!$schema instanceof OA\Schema) {
-            return;
-        }
-
-        $this->inferSchemaType($schema);
-
-        if ($schema->properties) {
-            foreach ($schema->properties as $property) {
-                if (!$property instanceof OA\Property) {
-                    continue;
-                }
-
-                $this->augmentProperty($property);
-
-                if ($property->schema instanceof OA\Schema) {
-                    $this->walkSchema($property->schema);
-                }
-            }
-        }
-
-        $this->walkSchema($schema->items instanceof OA\Schema ? $schema->items : null);
-        $this->walkSchema($schema->additionalProperties instanceof OA\Schema ? $schema->additionalProperties : null);
-
-        foreach ($schema->allOf ?? [] as $child) {
-            $this->walkSchema($child);
-        }
-        foreach ($schema->anyOf ?? [] as $child) {
-            $this->walkSchema($child);
-        }
-        foreach ($schema->oneOf ?? [] as $child) {
-            $this->walkSchema($child);
-        }
-    }
-
-    protected function walkOperationSchemas(OA\Operation $operation): void
-    {
-        foreach ($operation->responses ?? [] as $response) {
-            $this->walkMediaTypes($response->content);
-        }
-
-        if ($operation->requestBody instanceof OA\RequestBody) {
-            $this->augmentRequestBody($operation->requestBody);
+            $this->inferredTypes->offsetSet($schema);
         }
     }
 
     protected function augmentRequestBody(OA\RequestBody $requestBody): void
     {
-        $this->walkMediaTypes($requestBody->content);
-
         $reflector = $requestBody->getReflector();
         if ($reflector instanceof \ReflectionParameter) {
             $resolved = $this->typeResolver->resolve($reflector);
 
             if ($resolved instanceof SchemaType) {
                 if ($resolved->type !== null && $resolved->isRef()) {
-                    $requestBody->ref = $resolved->type;
+                    $this->refRequestBody($requestBody, $resolved->type, $reflector);
                 }
 
                 if ($resolved->nullable !== null && $requestBody->required === null) {
@@ -154,25 +118,11 @@ class Types implements PipeInterface
         }
     }
 
-    /**
-     * @param list<OA\MediaType>|null $mediaTypes
-     */
-    protected function walkMediaTypes(?array $mediaTypes): void
-    {
-        if (!$mediaTypes) {
-            return;
-        }
-
-        foreach ($mediaTypes as $mediaType) {
-            $this->walkSchema($mediaType->schema);
-        }
-    }
-
     protected function augmentProperty(OA\Property $property): void
     {
         $reflector = $property->getReflector();
         if ($reflector instanceof \ReflectionMethod) {
-            $this->augmentMethodProperty($property, $reflector);
+            $this->augmentTypedProperty($property, $reflector);
 
             return;
         }
@@ -192,20 +142,7 @@ class Types implements PipeInterface
             return;
         }
 
-        if ($property->schema instanceof OA\Schema && $property->schema->ref !== null) {
-            return;
-        }
-
-        $resolved = $this->typeResolver->resolve($reflector);
-        if (!$resolved instanceof SchemaType) {
-            return;
-        }
-
-        if (!$property->schema instanceof OA\Schema) {
-            $property->schema = $this->schemaTypeToSchema($resolved);
-        } else {
-            $this->mergeIntoSchema($property->schema, $resolved);
-        }
+        $this->augmentTypedProperty($property, $reflector);
     }
 
     protected function augmentConstantProperty(OA\Property $property, \ReflectionClassConstant $reflector): void
@@ -217,44 +154,27 @@ class Types implements PipeInterface
         if (Undefined::isDefault($schema->const)) {
             $schema->const = $value;
         }
-        $schema->type ??= match (true) {
-            is_string($value) => 'string',
-            is_int($value) => 'integer',
-            is_float($value) => 'number',
-            is_bool($value) => 'boolean',
-            default => null,
-        };
+        // an array constant stays untyped, as it always has
+        $schema->type ??= is_array($value) ? null : TypeMapper::valueType($value);
         $property->schema = $schema;
     }
 
-    protected function augmentMethodProperty(OA\Property $property, \ReflectionMethod $method): void
+    /**
+     * Types a property from the PHP type of the member behind it, unless its schema is a reference.
+     */
+    protected function augmentTypedProperty(OA\Property $property, \ReflectionProperty|\ReflectionParameter|\ReflectionMethod $reflector): void
     {
         if ($property->schema instanceof OA\Schema && $property->schema->ref !== null) {
             return;
         }
 
-        $resolved = $this->typeResolver->resolve($method);
+        $resolved = $this->typeResolver->resolve($reflector);
         if (!$resolved instanceof SchemaType) {
             return;
         }
 
-        if (!$property->schema instanceof OA\Schema) {
-            $property->schema = new OA\Schema();
-        }
-
-        $this->applySchemaType($property->schema, $resolved);
-    }
-
-    protected function augmentOperationParameters(OA\Operation $operation): void
-    {
-        if (!$operation->parameters) {
-            return;
-        }
-
-        foreach ($operation->parameters as $parameter) {
-            $this->augmentParameter($parameter);
-            $this->walkMediaTypes($parameter->content);
-        }
+        $this->subject = $reflector;
+        $property->schema = $this->typedSchema($property->schema, $resolved);
     }
 
     protected function augmentParameter(OA\Parameter $parameter): void
@@ -283,13 +203,78 @@ class Types implements PipeInterface
             $resolved->nullable = null;
         }
 
-        if (!$parameter->schema instanceof OA\Schema) {
-            $parameter->schema = $this->schemaTypeToSchema($resolved);
-        } else {
-            $this->mergeIntoSchema($parameter->schema, $resolved);
+        $this->subject = $reflector;
+
+        // a querystring parameter is described by its content, so it takes no schema
+        if ($parameter->in !== OA\ParameterIn::Querystring->value) {
+            $parameter->schema = $this->typedSchema($parameter->schema, $resolved);
         }
 
-        $parameter->required ??= !$isNullable;
+        // a default means a value exists when the parameter is left out, and one converted from classic
+        // keeps classic's rule. A path parameter has `required` already, from `PathParameters`
+        $hasDefault = $reflector->isDefaultValueAvailable()
+            && $parameter->getMeta(HybridBridge::class) !== true;
+
+        $parameter->required ??= !$isNullable && !$hasDefault;
+    }
+
+    /**
+     * Points a request body at the request body component its parameter's class names.
+     *
+     * One left with neither a ref nor content is reported, since it describes nothing.
+     */
+    protected function refRequestBody(OA\RequestBody $requestBody, string $class, \ReflectionParameter $reflector): void
+    {
+        $count = $this->countComponents($class, 'requestBodies');
+        if ($count === 1) {
+            $requestBody->ref = $class;
+
+            return;
+        }
+
+        if ($requestBody->ref !== null || $requestBody->content !== null) {
+            return;
+        }
+
+        $subject = $this->typeResolver->describe($reflector);
+        $this->logger?->error(match (true) {
+            $count > 1 => "Request body \"{$class}\" in {$subject} matches several request bodies, left empty; reference one by name",
+            $this->countComponents($class) === 1 => "Request body \"{$class}\" in {$subject} matches no request body, left empty; its schema belongs in the request body's content",
+            default => "Request body \"{$class}\" in {$subject} matches no request body, left empty",
+        });
+    }
+
+    /**
+     * How many components a class names by its plain key in a bucket.
+     *
+     * The class references one only when it is the only one.
+     */
+    protected function countComponents(string $class, string $bucket = 'schemas'): int
+    {
+        return count($this->index?->findAllByKey(new ComponentKey(ltrim($class, '\\')), $bucket) ?? []);
+    }
+
+    /**
+     * Whether a class ref matching `$count` components falls back to its `unmatched` type: a
+     * collection class with no component is the collection it is.
+     */
+    protected function fallsBack(SchemaType $schemaType, int $count): bool
+    {
+        return $count === 0 && $schemaType->unmatched instanceof SchemaType;
+    }
+
+    /**
+     * The schema typed with the resolved type: a new one where there is none, else the one given.
+     */
+    protected function typedSchema(?OA\Schema $schema, SchemaType $schemaType): OA\Schema
+    {
+        if (!$schema instanceof OA\Schema) {
+            return $this->schemaTypeToSchema($schemaType);
+        }
+
+        $this->mergeIntoSchema($schema, $schemaType);
+
+        return $schema;
     }
 
     protected function schemaTypeToSchema(SchemaType $schemaType): OA\Schema
@@ -304,11 +289,73 @@ class Types implements PipeInterface
     {
         if ($schema->type === null && $schema->oneOf === null && $schema->allOf === null && $schema->anyOf === null) {
             $this->applySchemaType($schema, $schemaType);
+        } elseif (!$this->hasExplicitType($schema) && $schema->items instanceof OA\Schema && $schemaType->items instanceof SchemaType) {
+            // an array by its `items` or by shortcut, so the items are what is left to fill
+            $this->mergeIntoNested($schema->items, $schemaType->items);
         }
 
-        if ($schema->nullable === null) {
-            $schema->nullable = $schemaType->nullable;
+        // a type the author wrote out is the whole type, so the PHP type's `null` is not added to it
+        if (!$this->hasExplicitType($schema)) {
+            $schema->nullable ??= $schemaType->nullable;
         }
+    }
+
+    /**
+     * Fills an `items` or `additionalProperties` schema that has no type of its own from the PHP
+     * type, keeping what the author wrote. One with a `ref` stays as written.
+     */
+    protected function mergeIntoNested(OA\Schema $schema, SchemaType $schemaType): void
+    {
+        if ($schema->ref === null) {
+            $this->mergeIntoSchema($schema, $schemaType);
+        }
+    }
+
+    /**
+     * The type without `null`, for a schema whose author set `nullable: false`.
+     *
+     * @param  string|list<string> $type
+     * @return string|list<string>
+     */
+    protected function withoutNull(string|array $type): string|array
+    {
+        $types = array_values(array_diff((array) $type, ['null']));
+
+        return match (count($types)) {
+            0 => $type,
+            1 => $types[0],
+            default => $types,
+        };
+    }
+
+    /**
+     * Whether the author gave the schema its type, rather than a shortcut or this augmenter.
+     *
+     * `Schema\Items` is always an array, whatever its arguments say, and `inferSchemaType()` types
+     * a schema from its `items` or `properties`.
+     */
+    protected function hasExplicitType(OA\Schema $schema): bool
+    {
+        if ($schema->oneOf !== null || $schema->allOf !== null || $schema->anyOf !== null) {
+            return true;
+        }
+
+        return $schema->type !== null
+            && !$schema instanceof OA\Schema\Items
+            && !$this->inferredTypes->offsetExists($schema);
+    }
+
+    /**
+     * Reports a referenced class that matches no component, or several.
+     *
+     * @param string $omitted what is left out because of it
+     */
+    protected function logUnmatchedClass(string $class, int $count, string $omitted): void
+    {
+        $subject = $this->subject instanceof \Reflector ? $this->typeResolver->describe($this->subject) : 'a schema';
+        $this->logger?->error($count === 0
+            ? "Type \"{$class}\" in {$subject} matches no schema, {$omitted}"
+            : "Type \"{$class}\" in {$subject} matches several schemas, {$omitted}; reference one by name");
     }
 
     protected function applySchemaType(OA\Schema $schema, SchemaType $schemaType): void
@@ -319,23 +366,26 @@ class Types implements PipeInterface
 
         if ($schemaType->type !== null) {
             if ($schemaType->isRef()) {
-                $schema->ref = $schemaType->type;
+                // a class is referenced only when it is a component, and never in place of an explicit enum
+                if ($schema->enum === null) {
+                    $count = $this->countComponents($schemaType->type);
+                    if ($count === 1) {
+                        $schema->ref = $schemaType->type;
+                    } elseif ($this->fallsBack($schemaType, $count)) {
+                        $this->applySchemaType($schema, $schemaType->unmatched);
+                    } else {
+                        $this->logUnmatchedClass($schemaType->type, $count, 'omitted');
+                    }
+                }
             } else {
-                $schema->type = $schemaType->type;
+                $schema->type = $schema->nullable === false ? $this->withoutNull($schemaType->type) : $schemaType->type;
             }
         }
 
-        if ($schema->format === null) {
-            $schema->format = $schemaType->format;
-        }
-
-        if ($schema->minimum === null) {
-            $schema->minimum = $schemaType->minimum;
-        }
-
-        if ($schema->maximum === null) {
-            $schema->maximum = $schemaType->maximum;
-        }
+        $schema->format ??= $schemaType->format;
+        $schema->minimum ??= $schemaType->minimum;
+        $schema->maximum ??= $schemaType->maximum;
+        $schema->minLength ??= $schemaType->minLength;
 
         if ($schemaType->not !== null && !$schema->not instanceof OA\Schema) {
             $schema->not = new OA\Schema(const: $schemaType->not['const']);
@@ -347,26 +397,53 @@ class Types implements PipeInterface
         }
 
         if ($schemaType->additionalProperties instanceof SchemaType) {
-            $schema->additionalProperties ??= $this->schemaTypeToSchema($schemaType->additionalProperties);
+            if ($schema->additionalProperties instanceof OA\Schema) {
+                $this->mergeIntoNested($schema->additionalProperties, $schemaType->additionalProperties);
+            } else {
+                $schema->additionalProperties ??= $this->schemaTypeToSchema($schemaType->additionalProperties);
+            }
         } elseif ($schemaType->additionalProperties === true) {
             $schema->additionalProperties ??= true;
         }
 
         if ($schemaType->oneOf !== null) {
-            $schema->oneOf = array_map($this->schemaTypeToSchema(...), $schemaType->oneOf);
+            // a member typed with a class that is no component matches anything, and so does the union
+            $unmatched = [];
+            foreach ($schemaType->oneOf as $member) {
+                if (!$member->isRef()) {
+                    continue;
+                }
+
+                $count = $this->countComponents($member->type);
+                if ($count === 1 || $this->fallsBack($member, $count)) {
+                    continue;
+                }
+
+                $unmatched[$member->type] = $count;
+            }
+
+            if ($unmatched === []) {
+                $schema->oneOf = array_map($this->schemaTypeToSchema(...), $schemaType->oneOf);
+            } else {
+                foreach ($unmatched as $class => $count) {
+                    $this->logUnmatchedClass($class, $count, 'omitted with the rest of its union');
+                }
+            }
         }
 
         if ($schemaType->allOf !== null) {
             $schema->allOf = array_map($this->schemaTypeToSchema(...), $schemaType->allOf);
         }
 
+        if ($schemaType->anyOf !== null) {
+            $schema->anyOf = array_map($this->schemaTypeToSchema(...), $schemaType->anyOf);
+        }
+
         if ($schemaType->properties !== null) {
             $schema->type = 'object';
             $schema->properties = [];
-            foreach ($schemaType->properties as $name => $propType) {
-                $propSchema = $this->schemaTypeToSchema($propType);
-                $property = new OA\Property(property: $name, schema: $propSchema);
-                $schema->properties[] = $property;
+            foreach ($schemaType->properties as $name => $propertyType) {
+                $schema->properties[] = new OA\Property(property: $name, schema: $this->schemaTypeToSchema($propertyType));
             }
             if ($schemaType->required !== null) {
                 $schema->required = $schemaType->required;

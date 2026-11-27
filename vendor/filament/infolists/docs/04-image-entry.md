@@ -1,9 +1,6 @@
 ---
 title: Image entry
 ---
-import Aside from "@components/Aside.astro"
-import AutoScreenshot from "@components/AutoScreenshot.astro"
-import UtilityInjection from "@components/UtilityInjection.astro"
 
 ## Introduction
 
@@ -19,7 +16,7 @@ In this case, the `header_image` state could contain `posts/header-images/428124
 
 Alternatively, the state could contain an absolute URL to an image, such as `https://example.com/images/header.jpg`.
 
-<AutoScreenshot name="infolists/entries/image/simple" alt="Image entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/simple" alt="Image entry" />
 
 ## Setting the alt text
 
@@ -32,13 +29,12 @@ ImageEntry::make('header_image')
     ->alt('Article header image')
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `alt()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters, including the `$state` of the current image, which is useful when the entry renders multiple images.</UtilityInjection>
+<UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing a static value, the `alt()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters, including the `$state` of the current image, which is useful when the entry renders multiple images.</UtilityInjection>
 
 If you do not set any alt text, the image is rendered with an empty `alt` attribute, which marks it as decorative for assistive technology.
 
-<Aside variant="warning">
-    When an image [links to a URL](overview#opening-a-url-when-an-entry-is-clicked), its alt text becomes the accessible name of the link. Always set meaningful `alt()` text on linked images, otherwise screen reader users will encounter a link with no name.
-</Aside>
+> [!WARNING]
+> When an image [links to a URL](overview#opening-a-url-when-an-entry-is-clicked), its alt text becomes the accessible name of the link. Always set meaningful `alt()` text on linked images, otherwise screen reader users will encounter a link with no name.
 
 ## Managing the image disk
 
@@ -51,11 +47,16 @@ ImageEntry::make('header_image')
     ->disk('s3')
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `disk()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing a static value, the `disk()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Public images
 
-By default, Filament will generate temporary URLs to images in the filesystem, unless the [disk](#managing-the-image-disk) is set to `public`. If your images are stored in a public disk, you can set the `visibility()` to `public`:
+By default, images use `private` visibility unless the [disk](#managing-the-image-disk) is named `public`. Filament attempts to generate temporary URLs for private images if the disk supports them, falling back to permanent URLs if it cannot. The default visibility depends on the disk's name, not its filesystem configuration.
+
+> [!NOTE]
+> If your application uses the `local` disk, you may need to [enable local temporary URLs](https://laravel.com/docs/filesystem#enabling-local-temporary-urls) by adding `'serve' => true` to the disk's configuration in `config/filesystems.php`.
+
+If your images are already publicly accessible, you can set `visibility('public')` to use permanent URLs. This does not change the disk or make private files publicly accessible:
 
 ```php
 use Filament\Infolists\Components\ImageEntry;
@@ -64,7 +65,7 @@ ImageEntry::make('header_image')
     ->visibility('public')
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `visibility()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing a static value, the `visibility()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Customizing the size
 
@@ -83,9 +84,9 @@ ImageEntry::make('author.avatar')
     ->imageSize(40)
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static values, the `imageWidth()`, `imageHeight()` and `imageSize()` methods also accept functions to dynamically calculate them. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static values, the `imageWidth()`, `imageHeight()` and `imageSize()` methods also accept functions to dynamically calculate them. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-<AutoScreenshot name="infolists/entries/image/size" alt="Image entry with custom size" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/size" alt="Image entry with custom size" />
 
 ### Square images
 
@@ -99,7 +100,7 @@ ImageEntry::make('author.avatar')
     ->square()
 ```
 
-<AutoScreenshot name="infolists/entries/image/square" alt="Square image entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/square" alt="Square image entry" />
 
 Optionally, you may pass a boolean value to control if the image should be square or not:
 
@@ -111,7 +112,7 @@ ImageEntry::make('author.avatar')
     ->square(FeatureFlag::active())
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `square()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `square()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Circular images
 
@@ -125,7 +126,7 @@ ImageEntry::make('author.avatar')
     ->circular()
 ```
 
-<AutoScreenshot name="infolists/entries/image/circular" alt="Circular image entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/circular" alt="Circular image entry" />
 
 Optionally, you may pass a boolean value to control if the image should be circular or not:
 
@@ -137,7 +138,7 @@ ImageEntry::make('author.avatar')
     ->circular(FeatureFlag::active())
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `circular()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `circular()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Adding a default image URL
 
@@ -150,7 +151,7 @@ ImageEntry::make('header_image')
     ->defaultImageUrl(url('storage/posts/header-images/default.jpg'))
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `defaultImageUrl()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `defaultImageUrl()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Stacking images
 
@@ -165,7 +166,7 @@ ImageEntry::make('colleagues.avatar')
     ->stacked()
 ```
 
-<AutoScreenshot name="infolists/entries/image/stacked" alt="Stacked image entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/stacked" alt="Stacked image entry" />
 
 Optionally, you may pass a boolean value to control if the images should be stacked or not:
 
@@ -178,11 +179,11 @@ ImageEntry::make('colleagues.avatar')
     ->stacked(FeatureFlag::active())
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `stacked()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `stacked()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ### Customizing the stacked ring width
 
-The default ring width is `3`, but you may customize it to be from `0` to `8`:
+No ring is displayed by default, but you may add one with a width from `0` to `8`:
 
 ```php
 use Filament\Infolists\Components\ImageEntry;
@@ -194,13 +195,13 @@ ImageEntry::make('colleagues.avatar')
     ->ring(5)
 ```
 
-<AutoScreenshot name="infolists/entries/image/stacked-ring" alt="Image entry with stacked ring width" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/stacked-ring" alt="Image entry with stacked ring width" />
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `ring()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `ring()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ### Customizing the stacked overlap
 
-The default overlap is `4`, but you may customize it to be from `0` to `8`:
+The default overlap is `2`, but you may customize it to be from `0` to `8`:
 
 ```php
 use Filament\Infolists\Components\ImageEntry;
@@ -209,12 +210,12 @@ ImageEntry::make('colleagues.avatar')
     ->imageHeight(40)
     ->circular()
     ->stacked()
-    ->overlap(2)
+    ->overlap(4)
 ```
 
-<AutoScreenshot name="infolists/entries/image/stacked-overlap" alt="Image entry with stacked overlap" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/stacked-overlap" alt="Image entry with stacked overlap" />
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `overlap()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `overlap()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Setting a limit
 
@@ -230,9 +231,9 @@ ImageEntry::make('colleagues.avatar')
     ->limit(3)
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `limit()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `limit()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-<AutoScreenshot name="infolists/entries/image/limited" alt="Limited image entry" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/limited" alt="Limited image entry" />
 
 ### Showing the remaining images count
 
@@ -249,7 +250,7 @@ ImageEntry::make('colleagues.avatar')
     ->limitedRemainingText()
 ```
 
-<AutoScreenshot name="infolists/entries/image/limited-remaining-text" alt="Limited image entry with remaining text" version="5.x" />
+<AutoScreenshot name="infolists/entries/image/limited-remaining-text" alt="Limited image entry with remaining text" />
 
 Optionally, you may pass a boolean value to control if the remaining text should be displayed or not:
 
@@ -264,7 +265,7 @@ ImageEntry::make('colleagues.avatar')
     ->limitedRemainingText(FeatureFlag::active())
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `limitedRemainingText()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `limitedRemainingText()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 #### Customizing the limited remaining text size
 
@@ -282,7 +283,26 @@ ImageEntry::make('colleagues.avatar')
     ->limitedRemainingText(size: TextSize::Large)
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `limitedRemainingText()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `limitedRemainingText()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+
+#### Adding a tooltip to the remaining images count
+
+You can add a tooltip to the `+N` count using `limitedRemainingTextTooltip()`. This is separate from `tooltip()`, which applies to each visible image:
+
+```php
+use Filament\Infolists\Components\ImageEntry;
+
+ImageEntry::make('colleagues.avatar')
+    ->circular()
+    ->stacked()
+    ->limit(3)
+    ->limitedRemainingText()
+    ->limitedRemainingTextTooltip('More colleagues')
+```
+
+<UtilityInjection set="infolistEntries">As well as allowing a static value, the `limitedRemainingTextTooltip()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters. The `$state` contains the full entry state, including images hidden by the limit.</UtilityInjection>
+
+The tooltip is only displayed when the remaining images count is visible. Pass `null` to disable it.
 
 ## Prevent file existence checks
 
@@ -295,7 +315,7 @@ ImageEntry::make('attachment')
     ->checkFileExistence(false)
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `checkFileExistence()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing a static value, the `checkFileExistence()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 ## Adding extra HTML attributes to the image
 
@@ -311,6 +331,6 @@ ImageEntry::make('logo')
     ])
 ```
 
-<UtilityInjection set="infolistEntries" version="5.x">As well as allowing a static value, the `extraImgAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing a static value, the `extraImgAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-By default, calling `extraImgAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass `merge: true` to the method.
+Calling `extraImgAttributes()` multiple times will overwrite the previous attributes.

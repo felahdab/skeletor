@@ -14,12 +14,11 @@ use const DIRECTORY_SEPARATOR;
 use function array_filter;
 use function array_values;
 use function assert;
-use function basename;
+use function bin2hex;
 use function debug_backtrace;
 use function dirname;
 use function explode;
 use function extension_loaded;
-use function file_exists;
 use function file_get_contents;
 use function getenv;
 use function in_array;
@@ -27,12 +26,15 @@ use function is_array;
 use function is_file;
 use function is_string;
 use function ltrim;
+use function mkdir;
 use function ob_get_clean;
 use function ob_start;
 use function preg_match;
 use function preg_replace;
 use function preg_replace_callback;
+use function random_bytes;
 use function realpath;
+use function rmdir;
 use function sprintf;
 use function str_contains;
 use function str_replace;
@@ -45,6 +47,7 @@ use function unlink;
 use function unserialize;
 use PHPUnit\Event\Code\Phpt;
 use PHPUnit\Event\Code\ThrowableBuilder;
+use PHPUnit\Event\Emitter;
 use PHPUnit\Event\Facade as EventFacade;
 use PHPUnit\Event\NoPreviousThrowableException;
 use PHPUnit\Event\TestRunner\ChildProcessReason;
@@ -58,7 +61,6 @@ use PHPUnit\Framework\Reorderable;
 use PHPUnit\Framework\SelfDescribing;
 use PHPUnit\Framework\Test;
 use PHPUnit\Runner\CodeCoverage;
-use PHPUnit\Runner\CodeCoverageFileExistsException;
 use PHPUnit\Runner\Exception;
 use PHPUnit\TestRunner\TestResult\Facade as TestResultFacade;
 use PHPUnit\TextUI\Configuration\Registry as ConfigurationRegistry;
@@ -83,32 +85,50 @@ use staabm\SideEffectsDetector\SideEffectsDetector;
  *
  * @phpstan-type CoverageFiles array{coverage: non-empty-string, job: non-empty-string}
  */
-final readonly class TestCase implements Reorderable, SelfDescribing, Test
+final class TestCase implements Reorderable, SelfDescribing, Test
 {
     /**
      * @var non-empty-string
      */
-    private string $filename;
+    private readonly string $filename;
+
+    /**
+     * @var list<string>
+     */
+    private array $groups = [];
 
     /**
      * @var positive-int
      */
-    private int $repetition;
+    private readonly int $repetition;
 
     /**
      * @var positive-int
      */
-    private int $totalRepetitions;
+    private readonly int $totalRepetitions;
 
     /**
      * @var positive-int
      */
-    private int $attempt;
+    private readonly int $attempt;
 
     /**
      * @var positive-int
      */
-    private int $maxAttempts;
+    private readonly int $maxAttempts;
+
+    /**
+     * The directory the temporary files that are used to collect code coverage
+     * for this test are created in.
+     *
+     * @var non-empty-string
+     */
+    private readonly string $coverageFilesDirectory;
+
+    /**
+     * @var CoverageFiles
+     */
+    private readonly array $coverageFiles;
 
     /**
      * @param non-empty-string $filename
@@ -125,7 +145,43 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         $this->attempt          = $attempt;
         $this->maxAttempts      = $maxAttempts;
 
-        $this->ensureCoverageFileDoesNotExist();
+        // The temporary files that are used to collect code coverage for a
+        // PHPT test are created below the system's temporary directory so that
+        // running a PHPT test does not modify the directory the PHPT file is
+        // located in.
+        //
+        // They are created in a directory of their own, and not in the
+        // system's temporary directory itself, so that a PHPT test that
+        // restricts open_basedir can allow access to them without also
+        // allowing access to the system's temporary directory.
+        //
+        // The system's temporary directory can be shared with other users,
+        // for instance /tmp on Linux. The name of the directory therefore
+        // cannot be predicted, and the directory is only used when it is
+        // created when the test is run, with permissions that only allow the
+        // current user to access it. Otherwise, another user could create the
+        // directory beforehand and replace the code that is executed.
+        //
+        // The path of the system's temporary directory is resolved because PHP
+        // reports the resolved path of a file in stack traces and in the list of
+        // included files. Otherwise, the file with the code of a PHPT test would
+        // not be found in $GLOBALS['__PHPUNIT_ISOLATION_EXCLUDE_LIST'] when the
+        // path of the system's temporary directory contains a symbolic link, for
+        // instance on macOS, where /var is a symbolic link to /private/var.
+        $temporaryDirectory = realpath(sys_get_temp_dir());
+
+        if ($temporaryDirectory === false) {
+            // @codeCoverageIgnoreStart
+            $temporaryDirectory = sys_get_temp_dir();
+            // @codeCoverageIgnoreEnd
+        }
+
+        $this->coverageFilesDirectory = $temporaryDirectory . DIRECTORY_SEPARATOR . 'phpunit-phpt-' . bin2hex(random_bytes(16));
+
+        $this->coverageFiles = [
+            'coverage' => $this->coverageFilesDirectory . DIRECTORY_SEPARATOR . 'job.coverage',
+            'job'      => $this->coverageFilesDirectory . DIRECTORY_SEPARATOR . 'job.php',
+        ];
     }
 
     public function count(): int
@@ -232,7 +288,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
             );
         }
 
-        if ($this->shouldTestBeSkipped($sections, $phpSettings)) {
+        if ($this->shouldTestBeSkipped($sections, $phpSettings, $emitter)) {
             return;
         }
 
@@ -270,13 +326,26 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
                 $bootstrap = ConfigurationRegistry::get()->bootstrap();
             }
 
+            if (!@mkdir($this->coverageFilesDirectory, 0o700)) {
+                $emitter->testErrored(
+                    $this->valueObjectForEvents(),
+                    ThrowableBuilder::from(
+                        new CoverageFilesDirectoryCannotBeCreatedException($this->coverageFilesDirectory),
+                    ),
+                );
+
+                $emitter->testFinished($this->valueObjectForEvents(), 0);
+
+                return;
+            }
+
             (new Renderer)->renderForCoverage(
                 $code,
                 CodeCoverage::instance()->collectsBranchCoverage(),
                 CodeCoverage::instance()->collectsPathCoverage(),
                 $codeCoverageCacheDirectory,
                 $bootstrap,
-                $this->coverageFiles(),
+                $this->coverageFiles,
             );
             // @codeCoverageIgnoreEnd
         }
@@ -293,10 +362,10 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
             ),
         );
 
-        EventFacade::emitter()->childProcessFinished(ChildProcessReason::PhptTest, $jobResult->stdout(), $jobResult->stderr());
+        $emitter->childProcessFinished(ChildProcessReason::PhptTest, $jobResult->stdout(), $jobResult->stderr());
 
         if (TestResultFacade::wasInterrupted()) {
-            $this->runClean($sections, CodeCoverage::instance()->isActive());
+            $this->runClean($sections, CodeCoverage::instance()->isActive(), $emitter);
 
             $emitter->testFinished($this->valueObjectForEvents(), 0);
 
@@ -307,7 +376,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
 
         if (CodeCoverage::instance()->isActive()) {
             // @codeCoverageIgnoreStart
-            $coverage = $this->cleanupForCoverage();
+            $coverage = $this->cleanupForCoverage($emitter);
 
             CodeCoverage::instance()->codeCoverage()->start($this->filename, TestSize::Large);
 
@@ -411,7 +480,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
             $emitter->testPassed($this->valueObjectForEvents());
         }
 
-        $this->runClean($sections, CodeCoverage::instance()->isActive());
+        $this->runClean($sections, CodeCoverage::instance()->isActive(), $emitter);
 
         $emitter->testFinished($this->valueObjectForEvents(), 1);
     }
@@ -432,9 +501,39 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         return $this->filename;
     }
 
+    /**
+     * The file that declares this test.
+     *
+     * @return non-empty-string
+     */
+    public function file(): string
+    {
+        return $this->filename;
+    }
+
     public function sortId(): string
     {
         return $this->filename;
+    }
+
+    /**
+     * @return list<string>
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public function groups(): array
+    {
+        return $this->groups;
+    }
+
+    /**
+     * @param list<string> $groups
+     *
+     * @internal This method is not covered by the backward compatibility promise for PHPUnit
+     */
+    public function setGroups(array $groups): void
+    {
+        $this->groups = $groups;
     }
 
     /**
@@ -475,20 +574,6 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
     public function repetition(): int
     {
         return $this->repetition;
-    }
-
-    /**
-     * @internal This method is not covered by the backward compatibility promise for PHPUnit
-     */
-    public function markSkippedForRepeatAbort(int $failedRepetition): void
-    {
-        EventFacade::emitter()->testSkipped(
-            $this->valueObjectForEvents(),
-            sprintf(
-                'Remaining repetition skipped after failure in repetition %d',
-                $failedRepetition,
-            ),
-        );
     }
 
     /**
@@ -536,7 +621,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
      * @param array<non-empty-string, string>               $sections
      * @param array<non-empty-string, array<string>|string> $settings
      */
-    private function shouldTestBeSkipped(array &$sections, array $settings): bool
+    private function shouldTestBeSkipped(array &$sections, array $settings, Emitter $emitter): bool
     {
         if (!isset($sections['SKIPIF']) || $sections['SKIPIF'] === '') {
             return false;
@@ -555,12 +640,12 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
 
             $output = $jobResult->stdout();
 
-            EventFacade::emitter()->childProcessFinished(ChildProcessReason::PhptSkipIfSection, $output, $jobResult->stderr());
+            $emitter->childProcessFinished(ChildProcessReason::PhptSkipIfSection, $output, $jobResult->stderr());
         } else {
             $output = $this->runCodeInLocalSandbox($skipIfCode);
         }
 
-        $this->triggerRunnerWarningOnPhpErrors('SKIPIF', $output);
+        $this->triggerRunnerWarningOnPhpErrors('SKIPIF', $output, $emitter);
 
         if (strncasecmp('skip', ltrim($output), 4) === 0) {
             $message = '';
@@ -573,12 +658,12 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
                 $message = 'Skipped';
             }
 
-            EventFacade::emitter()->testSkipped(
+            $emitter->testSkipped(
                 $this->valueObjectForEvents(),
                 $message,
             );
 
-            EventFacade::emitter()->testFinished($this->valueObjectForEvents(), 0);
+            $emitter->testFinished($this->valueObjectForEvents(), 0);
 
             return true;
         }
@@ -600,7 +685,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         if (trim($output) !== '') {
             if (!str_contains($output, 'Parse error:') &&
                 !str_contains($output, 'Fatal error:')) {
-                EventFacade::emitter()->testConsideredRisky(
+                $emitter->testConsideredRisky(
                     $this->valueObjectForEvents(),
                     sprintf(
                         'SKIPIF section produced unrecognized output: %s',
@@ -616,7 +701,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
 
         if (!in_array(SideEffect::STANDARD_OUTPUT, $sideEffects, true) &&
             !in_array(SideEffect::SCOPE_POLLUTION, $sideEffects, true)) {
-            EventFacade::emitter()->testConsideredRisky(
+            $emitter->testConsideredRisky(
                 $this->valueObjectForEvents(),
                 'SKIPIF section does not produce output that could result in the test being skipped',
             );
@@ -681,7 +766,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
     /**
      * @param array<non-empty-string, string> $sections
      */
-    private function runClean(array $sections, bool $collectCoverage): void
+    private function runClean(array $sections, bool $collectCoverage, Emitter $emitter): void
     {
         if (!isset($sections['CLEAN']) || $sections['CLEAN'] === '') {
             return;
@@ -700,12 +785,12 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
 
             $output = $jobResult->stdout();
 
-            EventFacade::emitter()->childProcessFinished(ChildProcessReason::PhptCleanSection, $jobResult->stdout(), $jobResult->stderr());
+            $emitter->childProcessFinished(ChildProcessReason::PhptCleanSection, $jobResult->stdout(), $jobResult->stderr());
         } else {
             $output = $this->runCodeInLocalSandbox($cleanCode);
         }
 
-        $this->triggerRunnerWarningOnPhpErrors('CLEAN', $output);
+        $this->triggerRunnerWarningOnPhpErrors('CLEAN', $output, $emitter);
     }
 
     /**
@@ -713,13 +798,13 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
      *
      * @phpstan-ignore return.internalClass
      */
-    private function cleanupForCoverage(): RawCodeCoverageData
+    private function cleanupForCoverage(Emitter $emitter): RawCodeCoverageData
     {
         /**
          * @phpstan-ignore staticMethod.internalClass
          */
         $coverage = RawCodeCoverageData::fromLineCoverage([]);
-        $files    = $this->coverageFiles();
+        $files    = $this->coverageFiles;
 
         $buffer = false;
 
@@ -741,6 +826,13 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
             /** @phpstan-ignore instanceof.internalClass */
             if ($unserialized instanceof RawCodeCoverageData) {
                 $coverage = $unserialized;
+            } else {
+                $emitter->testRunnerTriggeredPhpunitWarning(
+                    sprintf(
+                        'Code coverage could not be collected for %s',
+                        $this->filename,
+                    ),
+                );
             }
         }
 
@@ -748,27 +840,9 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
             @unlink($file);
         }
 
+        @rmdir($this->coverageFilesDirectory);
+
         return $coverage;
-    }
-
-    /**
-     * @return CoverageFiles
-     */
-    private function coverageFiles(): array
-    {
-        $realPath = realpath($this->filename);
-
-        if ($realPath === false) {
-            $realPath = $this->filename;
-        }
-
-        $baseDir  = dirname($realPath) . DIRECTORY_SEPARATOR;
-        $basename = basename($this->filename, 'phpt');
-
-        return [
-            'coverage' => $baseDir . $basename . 'coverage',
-            'job'      => $baseDir . $basename . 'php',
-        ];
     }
 
     /**
@@ -972,10 +1046,10 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         return $settings;
     }
 
-    private function triggerRunnerWarningOnPhpErrors(string $section, string $output): void
+    private function triggerRunnerWarningOnPhpErrors(string $section, string $output, Emitter $emitter): void
     {
         if (str_contains($output, 'Parse error:')) {
-            EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+            $emitter->testRunnerTriggeredPhpunitWarning(
                 sprintf(
                     '%s section triggered a parse error: %s',
                     $section,
@@ -985,7 +1059,7 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         }
 
         if (str_contains($output, 'Fatal error:')) {
-            EventFacade::emitter()->testRunnerTriggeredPhpunitWarning(
+            $emitter->testRunnerTriggeredPhpunitWarning(
                 sprintf(
                     '%s section triggered a fatal error: %s',
                     $section,
@@ -1004,23 +1078,5 @@ final readonly class TestCase implements Reorderable, SelfDescribing, Test
         assert(isset($sections[$key]));
 
         return (int) $sections[$key];
-    }
-
-    /**
-     * @throws CodeCoverageFileExistsException
-     */
-    private function ensureCoverageFileDoesNotExist(): void
-    {
-        $files = $this->coverageFiles();
-
-        if (file_exists($files['coverage'])) {
-            throw new CodeCoverageFileExistsException(
-                sprintf(
-                    'File %s exists, PHPT test %s will not be executed',
-                    $files['coverage'],
-                    $this->filename,
-                ),
-            );
-        }
     }
 }

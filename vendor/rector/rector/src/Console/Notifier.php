@@ -4,9 +4,9 @@ declare (strict_types=1);
 namespace Rector\Console;
 
 use Rector\Exception\Configuration\InvalidConfigurationException;
-use RectorPrefix202608\Symfony\Component\Console\Input\ArgvInput;
-use RectorPrefix202608\Symfony\Component\Console\Output\ConsoleOutput;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
+use RectorPrefix202611\Symfony\Component\Console\Input\ArgvInput;
+use RectorPrefix202611\Symfony\Component\Console\Output\ConsoleOutput;
+use RectorPrefix202611\Symfony\Component\Console\Style\SymfonyStyle;
 final class Notifier
 {
     public static function notifyNotSuitableMethodForPHP74(string $calledMethod): void
@@ -18,6 +18,18 @@ final class Notifier
         $symfonyStyle = new SymfonyStyle(new ArgvInput(), new ConsoleOutput());
         $symfonyStyle->warning($message);
         sleep(3);
+    }
+    public static function notifyDeprecatedPhpSet(string $set): void
+    {
+        $message = sprintf('The per-version PHP set "%s" is deprecated. Use "withPhpSets()" or "withPhpLevel()" instead, ' . 'they pick the rules by your PHP version automatically.', $set);
+        $symfonyStyle = new SymfonyStyle(new ArgvInput(), new ConsoleOutput());
+        $symfonyStyle->warning($message);
+    }
+    public static function notifyDeprecatedNamingSet(): void
+    {
+        $message = 'The "naming" prepared set is deprecated, as it often causes conflicting variable and param names and removes context. ' . 'Renaming to match types belongs to a coding standard tool rather than Rector.';
+        $symfonyStyle = new SymfonyStyle(new ArgvInput(), new ConsoleOutput());
+        $symfonyStyle->warning($message);
     }
     public static function errorWithPhpSetsNotSuitableForPHP74AndLower(): void
     {

@@ -10,6 +10,8 @@ use OpenApi\OpenApiException;
 
 /**
  * @template T
+ *
+ * @implements \IteratorAggregate<int, T>
  */
 class TypedList implements \IteratorAggregate
 {
@@ -26,6 +28,9 @@ class TypedList implements \IteratorAggregate
         $this->items = $items;
     }
 
+    /**
+     * @return \Traversable<int, T>
+     */
     public function getIterator(): \Traversable
     {
         return new \ArrayIterator($this->items);
@@ -74,27 +79,18 @@ class TypedList implements \IteratorAggregate
         }
 
         if (is_string($item) && !$matcher) {
-            $itemClass = $item;
-            $matcher = (static fn ($item): bool => !$item instanceof $itemClass);
+            $matcher = static fn ($candidate): bool => !$candidate instanceof $item;
         }
 
         if ($matcher) {
-            $tmp = [];
-            foreach ($this->items as $item) {
-                if ($matcher($item)) {
-                    $tmp[] = $item;
-                }
-            }
+            $this->items = array_values(array_filter($this->items, $matcher));
 
-            $this->items = $tmp;
-        } else {
-            if (false === ($key = array_search($item, $this->items, true))) {
-                return $this;
-            }
+            return $this;
+        }
 
-            unset($this->items[$key]);
-
-            $this->items = array_values($this->items);
+        $key = array_search($item, $this->items, true);
+        if ($key !== false) {
+            array_splice($this->items, $key, 1);
         }
 
         return $this;
@@ -104,8 +100,9 @@ class TypedList implements \IteratorAggregate
      * Insert an item into the list at a specific position determined by a matcher.
      *
      * @param T                     $item
-     * @param callable|class-string $matcher either an <code>int</code> from a callable or, in the case of <code>$matcher</code> being
-     *                                       a <code>class-string</code>, the position before the first item of that class
+     * @param callable|class-string $matcher either an <code>int</code> from a callable or, in the case of
+     *                                       <code>$matcher</code> being a <code>class-string</code>, the position
+     *                                       before the first item of that class
      */
     public function insert(mixed $item, callable|string $matcher): static
     {
@@ -140,6 +137,13 @@ class TypedList implements \IteratorAggregate
         foreach ($this->items as $item) {
             $walker($item);
         }
+
+        return $this;
+    }
+
+    public function clear(): static
+    {
+        $this->items = [];
 
         return $this;
     }

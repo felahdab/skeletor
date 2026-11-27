@@ -57,6 +57,10 @@ final class ArrowFunctionAndClosureFirstClassCallableGuard
         if ($arrowFunctionOrClosure->getAttribute(AttributeKey::HAS_CLOSURE_WITH_VARIADIC_ARGS) === \true) {
             return \true;
         }
+        // $this is rebound, e.g. (fn () => $this->method())->call($object)
+        if ($arrowFunctionOrClosure->getAttribute(AttributeKey::IS_REBOUND_CLOSURE) === \true) {
+            return \true;
+        }
         if ($arrowFunctionOrClosure->getAttribute(AttributeKey::IS_ASSIGNED_TO) === \true || $arrowFunctionOrClosure->getAttribute(AttributeKey::IS_BEING_ASSIGNED)) {
             return \true;
         }
@@ -102,7 +106,7 @@ final class ArrowFunctionAndClosureFirstClassCallableGuard
         if ($this->isBuiltinReflection($reflection)) {
             return \false;
         }
-        return count($parameters) > 1;
+        return count($parameters) !== count($args);
     }
     /**
      * @param \PHPStan\Reflection\FunctionReflection|\PHPStan\Reflection\MethodReflection $reflection
@@ -116,7 +120,7 @@ final class ArrowFunctionAndClosureFirstClassCallableGuard
     }
     /**
      * @param Param[] $params
-     * @param \PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\FuncCall $expr
+     * @param \PhpParser\Node\Expr\FuncCall|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $expr
      */
     private function isDependantMethod($expr, array $params): bool
     {

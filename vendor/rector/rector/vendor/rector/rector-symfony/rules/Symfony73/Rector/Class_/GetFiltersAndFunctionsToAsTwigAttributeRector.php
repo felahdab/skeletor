@@ -7,12 +7,12 @@ use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PHPStan\Type\ObjectType;
 use Rector\Rector\AbstractRector;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 use Rector\Symfony\Enum\TwigClass;
 use Rector\Symfony\Symfony73\GetMethodsToAsTwigAttributeTransformer;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
 use Rector\VersionBonding\ValueObject\ComposerPackageConstraint;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see https://symfony.com/blog/new-in-symfony-7-3-twig-extension-attributes
  *
@@ -28,9 +28,14 @@ final class GetFiltersAndFunctionsToAsTwigAttributeRector extends AbstractRector
     {
         $this->getMethodsToAsTwigAttributeTransformer = $getMethodsToAsTwigAttributeTransformer;
     }
-    public function provideComposerPackageConstraint(): ComposerPackageConstraint
+    /**
+     * @return array{ComposerPackageConstraint, ComposerPackageConstraint}
+     */
+    public function provideComposerPackageConstraint(): array
     {
-        return new ComposerPackageConstraint('twig/twig', '>=3.21');
+        // the #[AsTwig*] attributes exist in twig/twig 3.21, but Symfony only autoregisters extension-less
+        // classes from them in symfony/twig-bridge 7.3; without both, the stripped TwigExtension is silently lost
+        return [new ComposerPackageConstraint('twig/twig', '>=3.21'), new ComposerPackageConstraint('symfony/twig-bridge', '>=7.3')];
     }
     public function getRuleDefinition(): RuleDefinition
     {

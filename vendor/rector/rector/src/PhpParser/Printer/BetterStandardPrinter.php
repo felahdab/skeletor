@@ -3,8 +3,7 @@
 declare (strict_types=1);
 namespace Rector\PhpParser\Printer;
 
-use RectorPrefix202608\Nette\Utils\Strings;
-use Override;
+use RectorPrefix202611\Nette\Utils\Strings;
 use PhpParser\Comment;
 use PhpParser\Internal\TokenStream;
 use PhpParser\Node;
@@ -18,6 +17,7 @@ use PhpParser\Node\Expr\AssignRef;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\BinaryOp\BooleanAnd;
 use PhpParser\Node\Expr\BinaryOp\BooleanOr;
+use PhpParser\Node\Expr\BinaryOp\Coalesce;
 use PhpParser\Node\Expr\BinaryOp\Pipe;
 use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\Instanceof_;
@@ -29,8 +29,11 @@ use PhpParser\Node\Expr\YieldFrom;
 use PhpParser\Node\InterpolatedStringPart;
 use PhpParser\Node\Scalar\InterpolatedString;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Declare_;
+use PhpParser\Node\Stmt\Enum_;
 use PhpParser\Node\Stmt\InlineHTML;
+use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Nop;
 use PhpParser\PrettyPrinter\Standard;
 use PhpParser\Token;
@@ -43,8 +46,6 @@ use Rector\Util\NewLineSplitter;
 use Rector\Util\Reflection\PrivatesAccessor;
 /**
  * @see \Rector\Tests\PhpParser\Printer\BetterStandardPrinterTest
- *
- * @property array<string, array{string, bool, string, null}> $insertionMap
  */
 final class BetterStandardPrinter extends Standard
 {
@@ -62,6 +63,14 @@ final class BetterStandardPrinter extends Standard
      * @var string
      */
     private const EXTRA_SPACE_BEFORE_NOP_REGEX = '#^[ \t]+$#m';
+    /**
+     * php-parser cannot emptying a node list, it falls back to a full reprint of the parent node
+     * and drops blank lines between its statements; these keyword tokens let us cut just the
+     * emptied clause instead, e.g. the "implements" of a class that loses its last interface
+     *
+     * @var array<string, int>
+     */
+    private const EMPTIED_LIST_KEYWORD_TOKENS = [Class_::class . '->implements' => \T_IMPLEMENTS, Enum_::class . '->implements' => \T_IMPLEMENTS, Interface_::class . '->extends' => \T_EXTENDS];
     public function __construct(ExprAnalyzer $exprAnalyzer, PrivatesAccessor $privatesAccessor)
     {
         $this->exprAnalyzer = $exprAnalyzer;
@@ -73,7 +82,6 @@ final class BetterStandardPrinter extends Standard
      * @param Node[] $origStmts
      * @param mixed[] $origTokens
      */
-    #[Override]
     public function printFormatPreserving(array $stmts, array $origStmts, array $origTokens): string
     {
         $newStmts = $this->unwrapFileNode($stmts);
@@ -90,9 +98,7 @@ final class BetterStandardPrinter extends Standard
      */
     public function print($node): string
     {
-        if ($node === null) {
-            $node = [];
-        }
+        $node ??= [];
         if (!is_array($node)) {
             $node = [$node];
         }
@@ -102,7 +108,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * @param Node[] $stmts
      */
-    #[Override]
     public function prettyPrintFile(array $stmts): string
     {
         // to keep indexes from 0
@@ -117,25 +122,20 @@ final class BetterStandardPrinter extends Standard
     {
         return $interpolatedStringPart->value;
     }
-    #[Override]
     protected function p(Node $node, int $precedence = self::MAX_PRECEDENCE, int $lhsPrecedence = self::MAX_PRECEDENCE, bool $parentFormatPreserved = \false): string
     {
-        $this->wrapBinaryOpWithBrackets($node);
-        $content = parent::p($node, $precedence, $lhsPrecedence, $parentFormatPreserved);
         // remove once its fixed in php-parser, https://github.com/nikic/PHP-Parser/pull/1126
         if ($node instanceof CallLike) {
             $this->cleanVariadicPlaceHolderTrailingComma($node);
+        } else {
+            $this->wrapBinaryOpWithBrackets($node);
         }
+        $content = parent::p($node, $precedence, $lhsPrecedence, $parentFormatPreserved);
         if ($node->getAttribute(AttributeKey::WRAPPED_IN_PARENTHESES)) {
             return '(' . $content . ')';
         }
         return $content;
     }
-    protected function pStmt_FileNode(FileNode $fileNode): string
-    {
-        return $this->pStmts($fileNode->stmts);
-    }
-    #[Override]
     protected function pExpr_ArrowFunction(ArrowFunction $arrowFunction, int $precedence, int $lhsPrecedence): string
     {
         if (!$arrowFunction->hasAttribute(AttributeKey::COMMENTS)) {
@@ -164,7 +164,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * This allows to use both spaces and tabs vs. original space-only
      */
-    #[Override]
     protected function setIndentLevel(int $level): void
     {
         $level = max($level, 0);
@@ -174,7 +173,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * This allows to use both spaces and tabs vs. original space-only
      */
-    #[Override]
     protected function indent(): void
     {
         $indentSize = SimpleParameterProvider::provideIntParameter(Option::INDENT_SIZE);
@@ -184,7 +182,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * This allows to use both spaces and tabs vs. original space-only
      */
-    #[Override]
     protected function outdent(): void
     {
         if ($this->getIndentCharacter() === ' ') {
@@ -202,14 +199,20 @@ final class BetterStandardPrinter extends Standard
      * @param mixed[] $nodes
      * @param mixed[] $origNodes
      */
-    #[Override]
     protected function pArray(array $nodes, array $origNodes, int &$pos, int $indentAdjustment, string $parentNodeClass, string $subNodeName, ?int $fixup): ?string
     {
-        // reindex positions for printer
-        $nodes = array_values($nodes);
+        $startPos = $pos;
         $content = parent::pArray($nodes, $origNodes, $pos, $indentAdjustment, $parentNodeClass, $subNodeName, $fixup);
         if ($content === null) {
-            return $content;
+            $cutToPos = $this->resolveEmptiedNodeListEndPos($nodes, $origNodes, $startPos, $parentNodeClass, $subNodeName);
+            if ($cutToPos === null) {
+                // restore the position possibly advanced by the parent before falling back
+                $pos = $startPos;
+                return null;
+            }
+            // drop the whole clause: whitespace + keyword + type list
+            $pos = $cutToPos;
+            return '';
         }
         if (!$this->containsNop($nodes)) {
             return $content;
@@ -217,10 +220,52 @@ final class BetterStandardPrinter extends Standard
         return Strings::replace($content, self::EXTRA_SPACE_BEFORE_NOP_REGEX);
     }
     /**
+     * php-parser bails on emptying a node list, which forces the parent node to be fully reprinted
+     * and loses blank lines between statements; when the whole list is removed we can instead cut
+     * just the emptied clause (keyword + types) and keep the rest format-preserved
+     *
+     * Returns the token position right after the removed clause, or null when not handled.
+     *
+     * @param mixed[] $nodes
+     * @param array<int, mixed> $origNodes
+     */
+    private function resolveEmptiedNodeListEndPos(array $nodes, array $origNodes, int $startPos, string $parentNodeClass, string $subNodeName): ?int
+    {
+        // only the "whole list removed" case is handled here
+        if ($nodes !== [] || $origNodes === []) {
+            return null;
+        }
+        if (!$this->origTokens instanceof TokenStream) {
+            return null;
+        }
+        $keywordToken = self::EMPTIED_LIST_KEYWORD_TOKENS[$parentNodeClass . '->' . $subNodeName] ?? null;
+        if ($keywordToken === null) {
+            return null;
+        }
+        $firstOrigNode = $origNodes[0];
+        $lastOrigNode = $origNodes[count($origNodes) - 1];
+        if (!$firstOrigNode instanceof Node || !$lastOrigNode instanceof Node) {
+            return null;
+        }
+        $firstStartPos = $firstOrigNode->getStartTokenPos();
+        $lastEndPos = $lastOrigNode->getEndTokenPos();
+        if ($firstStartPos < 0 || $lastEndPos < 0) {
+            return null;
+        }
+        // the keyword must sit between the previous sub-node and the removed list
+        if (!$this->origTokens->haveTokenInRange($startPos, $firstStartPos, $keywordToken)) {
+            return null;
+        }
+        // bail on php tags in the removed range to avoid dropping them
+        if ($this->origTokens->haveTagInRange($startPos, $lastEndPos + 1)) {
+            return null;
+        }
+        return $lastEndPos + 1;
+    }
+    /**
      * Do not add "()" on Expressions
      * @see https://github.com/rectorphp/rector/pull/401#discussion_r181487199
      */
-    #[Override]
     protected function pExpr_Yield(Yield_ $yield, int $precedence, int $lhsPrecedence): string
     {
         if (!$yield->value instanceof Expr) {
@@ -233,7 +278,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * Print new lined array items when newlined_array_print is set to true
      */
-    #[Override]
     protected function pExpr_Array(Array_ $array): string
     {
         if ($array->getAttribute(AttributeKey::NEWLINED_ARRAY_PRINT) === \true) {
@@ -243,7 +287,6 @@ final class BetterStandardPrinter extends Standard
         }
         return parent::pExpr_Array($array);
     }
-    #[Override]
     protected function pExpr_BinaryOp_Pipe(Pipe $node, int $precedence, int $lhsPrecedence): string
     {
         return $this->pInfixOp(Pipe::class, $node->left, "\n" . $this->resolveIndentSpaces() . '|> ', $node->right, $precedence, $lhsPrecedence);
@@ -251,7 +294,6 @@ final class BetterStandardPrinter extends Standard
     /**
      * Fixes escaping of regular patterns
      */
-    #[Override]
     protected function pScalar_String(String_ $string): string
     {
         if ($string->getAttribute(AttributeKey::DOC_INDENTATION) === '__REMOVED__') {
@@ -274,26 +316,14 @@ final class BetterStandardPrinter extends Standard
     /**
      * It remove all spaces extra to parent
      */
-    #[Override]
     protected function pStmt_Declare(Declare_ $declare): string
     {
         $declareString = parent::pStmt_Declare($declare);
         return Strings::replace($declareString, '#\s+#');
     }
-    #[Override]
-    protected function pExpr_Ternary(Ternary $ternary, int $precedence, int $lhsPrecedence): string
-    {
-        $kind = $ternary->getAttribute(AttributeKey::KIND);
-        if ($kind === AttributeKey::WRAPPED_IN_PARENTHESES) {
-            $pExprTernary = parent::pExpr_Ternary($ternary, $precedence, $lhsPrecedence);
-            return '(' . $pExprTernary . ')';
-        }
-        return parent::pExpr_Ternary($ternary, $precedence, $lhsPrecedence);
-    }
     /**
      * Used in rector-downgrade-php
      */
-    #[Override]
     protected function pScalar_InterpolatedString(InterpolatedString $interpolatedString): string
     {
         $content = parent::pScalar_InterpolatedString($interpolatedString);
@@ -302,7 +332,6 @@ final class BetterStandardPrinter extends Standard
         }
         return $content;
     }
-    #[Override]
     protected function pExpr_MethodCall(MethodCall $methodCall): string
     {
         if (!$methodCall->var instanceof CallLike) {
@@ -321,13 +350,11 @@ final class BetterStandardPrinter extends Standard
         }
         return $this->pDereferenceLhs($methodCall->var) . "\n" . $this->resolveIndentSpaces() . '->' . $this->pObjectProperty($methodCall->name) . '(' . $this->pMaybeMultiline($methodCall->args) . ')';
     }
-    #[Override]
     protected function pInfixOp(string $class, Node $leftNode, string $operatorString, Node $rightNode, int $precedence, int $lhsPrecedence): string
     {
         $this->wrapAssign($leftNode, $rightNode);
         return parent::pInfixOp($class, $leftNode, $operatorString, $rightNode, $precedence, $lhsPrecedence);
     }
-    #[Override]
     protected function pExpr_Instanceof(Instanceof_ $instanceof, int $precedence, int $lhsPrecedence): string
     {
         $this->wrapAssign($instanceof->expr, $instanceof->class);
@@ -377,8 +404,16 @@ final class BetterStandardPrinter extends Standard
         if ($node->getAttribute(AttributeKey::ORIGINAL_NODE) instanceof Node) {
             return;
         }
-        if ($node->left instanceof Assign && $this->origTokens instanceof TokenStream && !$this->origTokens->haveParens($node->left->getStartTokenPos(), $node->left->getEndTokenPos())) {
-            $node->left->setAttribute(AttributeKey::ORIGINAL_NODE, null);
+        // A reused ternary needs parentheses in its new, tighter-binding coalesce context.
+        if ($node instanceof Coalesce && $node->right instanceof Ternary) {
+            $node->right->setAttribute(AttributeKey::WRAPPED_IN_PARENTHESES, \true);
+        }
+        if ($node->left instanceof Assign && $this->origTokens instanceof TokenStream) {
+            if ($this->origTokens->haveParens($node->left->getStartTokenPos(), $node->left->getEndTokenPos())) {
+                $node->left->setAttribute(AttributeKey::WRAPPED_IN_PARENTHESES, \true);
+            } else {
+                $node->left->setAttribute(AttributeKey::ORIGINAL_NODE, null);
+            }
         }
         if ($node->right instanceof Assign && $this->origTokens instanceof TokenStream) {
             $node->right->setAttribute(AttributeKey::ORIGINAL_NODE, null);
@@ -391,10 +426,37 @@ final class BetterStandardPrinter extends Standard
             $this->reprintLowerPrecedenceOperand($node->right);
         }
         if ($node->left instanceof BinaryOp && $node->left->getAttribute(AttributeKey::ORIGINAL_NODE) instanceof Node) {
+            $this->keepTernaryOperandParentheses($node->left);
             $node->left->setAttribute(AttributeKey::ORIGINAL_NODE, null);
         }
         if ($node->right instanceof BinaryOp && $node->right->getAttribute(AttributeKey::ORIGINAL_NODE) instanceof Node) {
+            $this->keepTernaryOperandParentheses($node->right);
             $node->right->setAttribute(AttributeKey::ORIGINAL_NODE, null);
+        }
+    }
+    /**
+     * The binary op is about to be reprinted, while its unchanged ternary operand is still format-preserved,
+     * which prints it without its original parentheses
+     *
+     * @see https://github.com/rectorphp/rector-src/issues/8910
+     */
+    private function keepTernaryOperandParentheses(BinaryOp $binaryOp): void
+    {
+        $originalBinaryOp = $binaryOp->getAttribute(AttributeKey::ORIGINAL_NODE);
+        if (!$originalBinaryOp instanceof BinaryOp || !$this->origTokens instanceof TokenStream) {
+            return;
+        }
+        foreach ([$binaryOp->left, $binaryOp->right] as $key => $operand) {
+            if (!$operand instanceof Ternary) {
+                continue;
+            }
+            $originalOperand = $key === 0 ? $originalBinaryOp->left : $originalBinaryOp->right;
+            if ($operand->getAttribute(AttributeKey::ORIGINAL_NODE) !== $originalOperand) {
+                continue;
+            }
+            if ($this->origTokens->haveParens($operand->getStartTokenPos(), $operand->getEndTokenPos())) {
+                $operand->setAttribute(AttributeKey::WRAPPED_IN_PARENTHESES, \true);
+            }
         }
     }
     /**
@@ -421,7 +483,7 @@ final class BetterStandardPrinter extends Standard
      */
     private function wrapAssign(Node $leftNode, Node $rightNode): void
     {
-        if ($leftNode instanceof Assign && $leftNode->getStartTokenPos() > 0 && $rightNode->getStartTokenPos() < 0) {
+        if (($leftNode instanceof Assign || $leftNode instanceof AssignOp) && $leftNode->getStartTokenPos() > 0 && $rightNode->getStartTokenPos() < 0) {
             $leftNode->setAttribute(AttributeKey::WRAPPED_IN_PARENTHESES, \true);
         }
     }
@@ -458,7 +520,7 @@ final class BetterStandardPrinter extends Standard
         return $stmts;
     }
     /**
-     * @param Node[] $nodes
+     * @param array<Node|null> $nodes Null in case of array destructuring
      */
     private function containsNop(array $nodes): bool
     {

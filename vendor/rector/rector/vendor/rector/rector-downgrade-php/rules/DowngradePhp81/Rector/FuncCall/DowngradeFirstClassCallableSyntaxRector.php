@@ -17,8 +17,8 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Scalar\String_;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @changelog https://wiki.php.net/rfc/first_class_callable_syntax
  *
@@ -56,7 +56,7 @@ CODE_SAMPLE
     }
     /**
      * @param \PhpParser\Node\Expr\FuncCall|\PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\StaticCall $node
-     * @return \PhpParser\Node\Scalar\String_|\PhpParser\Node\Expr\Array_|\PhpParser\Node\Expr
+     * @return \PhpParser\Node\Expr|\PhpParser\Node\Expr\Array_|\PhpParser\Node\Scalar\String_
      */
     private function createCallback($node)
     {
@@ -74,7 +74,7 @@ CODE_SAMPLE
         return $this->nodeFactory->createArray([$class, $method]);
     }
     /**
-     * @param \PhpParser\Node\Scalar\String_|\PhpParser\Node\Expr\Array_|\PhpParser\Node\Expr $expr
+     * @param \PhpParser\Node\Expr|\PhpParser\Node\Expr\Array_|\PhpParser\Node\Scalar\String_ $expr
      */
     private function createClosureFromCallableCall($expr): StaticCall
     {

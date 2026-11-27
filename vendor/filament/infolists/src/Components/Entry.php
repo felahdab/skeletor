@@ -10,19 +10,26 @@ use Filament\Schemas\Components\Concerns\CanOpenUrl;
 use Filament\Schemas\Components\Concerns\HasLabel;
 use Filament\Schemas\Components\Concerns\HasName;
 use Filament\Schemas\Schema;
+use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Concerns\CanLazyLoadState;
 use Filament\Support\Concerns\HasAlignment;
 use Filament\Support\Concerns\HasPlaceholder;
+use Filament\Support\Concerns\HasRelatedRecord;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Size;
+use Filament\Support\State\LazyLoadedState;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\View\ComponentSlot;
+use Livewire\Attributes\Renderless;
 use LogicException;
 
 use function Filament\Support\generate_href_html;
 
 class Entry extends Component
 {
+    use CanLazyLoadState;
     use CanOpenUrl;
     use Concerns\HasExtraEntryWrapperAttributes;
     use Concerns\HasHelperText;
@@ -34,6 +41,7 @@ class Entry extends Component
     }
     use HasName;
     use HasPlaceholder;
+    use HasRelatedRecord;
 
     protected string $viewIdentifier = 'entry';
 
@@ -89,7 +97,67 @@ class Entry extends Component
 
     public function getState(): mixed
     {
+        if ((! $this->isRenderingLazyLoadedState) && $this->isStateLazyLoaded()) {
+            return null;
+        }
+
         return $this->getConstantState();
+    }
+
+    public function toHtml(): string
+    {
+        if ((! $this->isRenderingLazyLoadedState) && $this->isStateLazyLoaded()) {
+            return $this->generateLazyLoadedStatePlaceholderHtml('callSchemaComponentMethod', [
+                'entry' => $this->getKey(),
+            ], arguments: [$this->getKey(), 'loadState']);
+        }
+
+        return parent::toHtml();
+    }
+
+    /**
+     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     */
+    protected function wrapLazyLoadedStatePlaceholderHtml(string $html): string
+    {
+        return $this->wrapEmbeddedHtml($html);
+    }
+
+    /**
+     * @param  array<string, array{entry: string}>  $targets
+     * @return array<string, string>
+     */
+    #[Exposed]
+    #[Renderless]
+    public function loadState(array $targets): array
+    {
+        $components = [];
+
+        foreach ($targets as $identifier => $target) {
+            $entry = $this->getLivewire()->getSchemaComponent($target['entry']);
+
+            abort_unless(($entry instanceof Entry) && $entry->isStateLazyLoaded(), 403);
+
+            $schema = $entry->getContainer();
+
+            while ($schema !== null) {
+                abort_if($schema->isHidden(), 403);
+
+                $schema = $schema->getParentComponent()?->getContainer();
+            }
+
+            $components[$identifier] = $entry;
+        }
+
+        return app(LazyLoadedState::class)->render($components);
+    }
+
+    /**
+     * @return array<Model>
+     */
+    protected function getRelatedRecords(): array
+    {
+        return $this->relatedRecords;
     }
 
     public function getLabel(): string | Htmlable | null
@@ -238,9 +306,6 @@ class Entry extends Component
         return $schema;
     }
 
-    /**
-     * @internal This method is not part of the public API and should not be used. Its parameters may change at any time without notice.
-     */
     public function wrapEmbeddedHtml(string $html): string
     {
         $view = $this->getEntryWrapperAbsoluteView();
@@ -283,10 +348,17 @@ class Entry extends Component
         $belowLabelSchema = $this->getChildSchema($this::BELOW_LABEL_SCHEMA_KEY)?->toHtmlString();
         $beforeLabelSchema = $this->getChildSchema($this::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
         $afterLabelSchema = $this->getChildSchema($this::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-        $beforeContentSchema = $this->getChildSchema($this::BEFORE_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+        $aboveContentSchema = $this->getChildSchema($this::ABOVE_CONTENT_SCHEMA_KEY);
+        $hasAboveContentSchema = $this->hasChildSchemaConfiguration($this::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema;
+
+        $beforeContentSchema = $this->getChildSchema($this::BEFORE_CONTENT_SCHEMA_KEY);
+        $hasBeforeContentSchema = $this->hasChildSchemaConfiguration($this::BEFORE_CONTENT_SCHEMA_KEY) || $beforeContentSchema;
+        $beforeContentSchema = $beforeContentSchema?->toHtmlString();
+
         $afterContentSchema = $this->getChildSchema($this::AFTER_CONTENT_SCHEMA_KEY)?->toHtmlString();
 
-        $attributes = $this->getExtraEntryWrapperAttributesBag()
+        $attributes = $this->getExtraEntryWrapperAttributeBag()
             ->class([
                 'fi-in-entry',
                 'fi-in-entry-has-inline-label' => $hasInlineLabel,
@@ -336,10 +408,18 @@ class Entry extends Component
             <?php } ?>
 
             <div class="fi-in-entry-content-col">
-                <?= $this->getChildSchema($this::ABOVE_CONTENT_SCHEMA_KEY)?->toHtml() ?>
+                <?php if ($hasAboveContentSchema) { ?>
+                    <div class="fi-in-entry-content-slot">
+                        <?= $aboveContentSchema?->toHtml() ?>
+                    </div>
+                <?php } ?>
 
                 <div class="fi-in-entry-content-ctn" role="definition">
-                    <?= $beforeContentSchema?->toHtml() ?>
+                    <?php if ($hasBeforeContentSchema) { ?>
+                        <div class="fi-in-entry-content-slot">
+                            <?= $beforeContentSchema?->toHtml() ?>
+                        </div>
+                    <?php } ?>
 
                     <<?= $wrapperTag ?> <?php if ($wrapperTag === 'a') {
                         echo generate_href_html($url, $this->shouldOpenUrlInNewTab())->toHtml();

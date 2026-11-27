@@ -34,6 +34,9 @@ use PHPStan\PhpDocParser\Ast\PhpDoc\UsesTagValueNode;
 
 class ClassDefinition implements ClassDefinitionContract
 {
+    /** @var array<string, Type|null> Case names mapped to backing types; unit cases have no backing type. */
+    public array $enumCases = [];
+
     private bool $propagatesTemplates = false;
 
     /** @var array<string, true> */
@@ -92,6 +95,14 @@ class ClassDefinition implements ClassDefinitionContract
         }
 
         $this->loadedMethods[$name] = true;
+
+        if (
+            isset($this->methods[$name])
+            && $this->methods[$name]->definingClassName === $this->name
+            && $this->methods[$name]->isFullyAnalyzed()
+        ) {
+            return $this->methods[$name];
+        }
 
         /** @var \ReflectionMethod|null $reflectionMethod */
         $reflectionMethod = rescue(

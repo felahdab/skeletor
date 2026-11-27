@@ -1,5 +1,6 @@
 <?php
 
+use L5Swagger\ConfigFactory;
 use L5Swagger\Exceptions\L5SwaggerException;
 
 if (! function_exists('swagger_ui_dist_path')) {
@@ -25,19 +26,34 @@ if (! function_exists('swagger_ui_dist_path')) {
         ];
 
         $defaultPath = 'vendor/swagger-api/swagger-ui/dist/';
-        $path = base_path(
-            config('l5-swagger.documentations.'.$documentation.'.paths.swagger_ui_assets_path', $defaultPath)
-        );
+        $paths = resolve(ConfigFactory::class)->documentationConfig($documentation)['paths'] ?? [];
+        $path = base_path($paths['swagger_ui_assets_path'] ?? $defaultPath);
 
         if (! $asset) {
-            return realpath($path) ?: '';
+            $resolved = realpath($path);
+
+            if ($resolved === false) {
+                throw new L5SwaggerException(
+                    sprintf('Swagger UI assets directory not found at: "%s"', e($path))
+                );
+            }
+
+            return $resolved;
         }
 
         if (! in_array($asset, $allowedFiles, true)) {
             throw new L5SwaggerException(sprintf('(%s) - this L5 Swagger asset is not allowed', $asset));
         }
 
-        return realpath($path.$asset) ?: '';
+        $fullPath = $path.$asset;
+
+        if (! file_exists($fullPath)) {
+            throw new L5SwaggerException(
+                sprintf('Swagger UI asset not found at: "%s"', e($fullPath))
+            );
+        }
+
+        return $fullPath;
     }
 }
 
@@ -55,11 +71,8 @@ if (! function_exists('l5_swagger_asset')) {
     {
         $file = swagger_ui_dist_path($documentation, $asset);
 
-        if (! file_exists($file)) {
-            throw new L5SwaggerException(sprintf('Requested L5 Swagger asset file (%s) does not exists', $asset));
-        }
-
-        $useAbsolutePath = config('l5-swagger.documentations.'.$documentation.'.paths.use_absolute_path', true);
+        $paths = resolve(ConfigFactory::class)->documentationConfig($documentation)['paths'] ?? [];
+        $useAbsolutePath = $paths['use_absolute_path'] ?? true;
 
         return route('l5-swagger.'.$documentation.'.asset', $asset, $useAbsolutePath).'?v='.md5_file($file);
     }

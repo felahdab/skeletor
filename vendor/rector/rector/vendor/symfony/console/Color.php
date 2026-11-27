@@ -8,9 +8,9 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console;
+namespace RectorPrefix202611\Symfony\Component\Console;
 
-use RectorPrefix202608\Symfony\Component\Console\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\InvalidArgumentException;
 /**
  * @author Fabien Potencier <fabien@symfony.com>
  */
@@ -49,7 +49,7 @@ final class Color
         foreach ($this->options as $option) {
             $setCodes[] = $option['set'];
         }
-        if (0 === \count($setCodes)) {
+        if (!$setCodes) {
             return '';
         }
         return \sprintf("\x1b[%sm", implode(';', $setCodes));
@@ -66,7 +66,7 @@ final class Color
         foreach ($this->options as $option) {
             $unsetCodes[] = $option['unset'];
         }
-        if (0 === \count($unsetCodes)) {
+        if (!$unsetCodes) {
             return '';
         }
         return \sprintf("\x1b[%sm", implode(';', $unsetCodes));

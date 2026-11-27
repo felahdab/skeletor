@@ -3,9 +3,11 @@
 namespace Nwidart\Modules\Commands\Make;
 
 use Illuminate\Support\Str;
+use Nwidart\Modules\Module;
 use Nwidart\Modules\Support\Config\GenerateConfigReader;
 use Nwidart\Modules\Support\Stub;
 use Nwidart\Modules\Traits\ModuleCommandTrait;
+use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
@@ -34,12 +36,17 @@ class ModelMakeCommand extends GeneratorCommand
      */
     protected $description = 'Create a new model for the specified module.';
 
+    /**
+     * Whether a generator called for an option (-m, -c, ...) failed during this run.
+     */
+    private bool $generatorFailed = false;
+
+    #[\Override]
     public function handle(): int
     {
-        if (parent::handle() === E_ERROR) {
-            return E_ERROR;
-        }
+        $this->generatorFailed = false;
 
+        // Resolve --all before the model is rendered: the model stub depends on --factory.
         if ($this->option('all')) {
             $this->input->setOption('controller', true);
             $this->input->setOption('factory', true);
@@ -50,14 +57,39 @@ class ModelMakeCommand extends GeneratorCommand
             $this->input->setOption('seed', true);
         }
 
+        if (parent::handle() === E_ERROR) {
+            return E_ERROR;
+        }
+
         $this->handleOptionalControllerOption();
         $this->handleOptionalFactoryOption();
         $this->handleOptionalMigrationOption();
         $this->handleOptionalRequestOption();
         $this->handleOptionalResourceOption();
         $this->handleOptionalSeedOption();
+        $this->handleOptionalPolicyOption();
 
-        return 0;
+        // Each failed generator printed its own error line, for example "File : ... already exists."
+        return $this->generatorFailed ? E_ERROR : 0;
+    }
+
+    /**
+     * Call the generator for an option and remember when it fails, so the
+     * command exits with a failure status after running the other options.
+     *
+     * --force is passed on, so the generator overwrites its existing file like the model.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    protected function callGenerator(string $command, array $arguments): void
+    {
+        if ($this->option('force') === true) {
+            $arguments['--force'] = true;
+        }
+
+        if ($this->call($command, $arguments) !== self::SUCCESS) {
+            $this->generatorFailed = true;
+        }
     }
 
     /**
@@ -84,6 +116,7 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Get the console command arguments.
      */
+    #[\Override]
     protected function getArguments(): array
     {
         return [
@@ -95,10 +128,12 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Get the console command options.
      */
+    #[\Override]
     protected function getOptions(): array
     {
         return [
             ['all', 'a', InputOption::VALUE_NONE, 'Flag to create all associated files', null],
+            ['attributes', null, InputOption::VALUE_NONE, 'Use Eloquent attributes such as #[Fillable] instead of model properties', null],
             ['controller', 'c', InputOption::VALUE_NONE, 'Flag to create associated controllers', null],
             ['fillable', null, InputOption::VALUE_OPTIONAL, 'The fillable attributes.', null],
             ['factory', 'f', InputOption::VALUE_NONE, 'Create a new factory for the model', null],
@@ -117,7 +152,7 @@ class ModelMakeCommand extends GeneratorCommand
     {
         if ($this->option('migration') === true) {
             $migrationName = 'create_'.$this->createMigrationName().'_table';
-            $this->call('module:make-migration', ['name' => $migrationName, 'module' => $this->argument('module')]);
+            $this->callGenerator('module:make-migration', ['name' => $migrationName, 'module' => $this->argument('module')]);
         }
     }
 
@@ -129,7 +164,7 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('controller') === true) {
             $controllerName = "{$this->getModelName()}Controller";
 
-            $this->call('module:make-controller', array_filter([
+            $this->callGenerator('module:make-controller', array_filter([
                 'controller' => $controllerName,
                 'module' => $this->argument('module'),
             ]));
@@ -142,7 +177,7 @@ class ModelMakeCommand extends GeneratorCommand
     protected function handleOptionalFactoryOption(): void
     {
         if ($this->option('factory') === true) {
-            $this->call('module:make-factory', array_filter([
+            $this->callGenerator('module:make-factory', array_filter([
                 'name' => $this->getModelName(),
                 'module' => $this->argument('module'),
             ]));
@@ -157,7 +192,7 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('request') === true) {
             $requestName = "{$this->getModelName()}Request";
 
-            $this->call('module:make-request', array_filter([
+            $this->callGenerator('module:make-request', array_filter([
                 'name' => $requestName,
                 'module' => $this->argument('module'),
             ]));
@@ -172,7 +207,7 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('resource') === true) {
             $resourceName = "{$this->getModelName()}Resource";
 
-            $this->call('module:make-resource', array_filter([
+            $this->callGenerator('module:make-resource', array_filter([
                 'name' => $resourceName,
                 'module' => $this->argument('module'),
             ]));
@@ -187,16 +222,36 @@ class ModelMakeCommand extends GeneratorCommand
         if ($this->option('seed') === true) {
             $seedName = "{$this->getModelName()}Seeder";
 
-            $this->call('module:make-seed', array_filter([
+            $this->callGenerator('module:make-seed', array_filter([
                 'name' => $seedName,
                 'module' => $this->argument('module'),
             ]));
         }
     }
 
+    /**
+     * Create a policy file for the model.
+     */
+    protected function handleOptionalPolicyOption(): void
+    {
+        if ($this->option('policy') === true) {
+            $policyName = "{$this->getModelName()}Policy";
+
+            $this->callGenerator('module:make-policy', array_filter([
+                'name' => $policyName,
+                'module' => $this->argument('module'),
+            ]));
+        }
+    }
+
+    #[\Override]
     protected function getTemplateContents(): string
     {
-        $module = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $module = $this->moduleRepository()->findOrFail($this->getModuleName());
+
+        $withFactory = $this->option('factory') === true;
+        $withAttributes = $this->option('attributes') === true;
+        $factoryClass = $withFactory ? $this->getFactoryClass($module) : '';
 
         return (new Stub('/model.stub', [
             'NAME' => $this->getModelName(),
@@ -206,13 +261,40 @@ class ModelMakeCommand extends GeneratorCommand
             'LOWER_NAME' => $module->getLowerName(),
             'MODULE' => $this->getModuleName(),
             'STUDLY_NAME' => $module->getStudlyName(),
-            'MODULE_NAMESPACE' => $this->laravel['modules']->config('namespace'),
-        ]))->render();
+            'MODULE_NAMESPACE' => $this->moduleRepository()->config('namespace'),
+            'FACTORY' => $withFactory ? class_basename($factoryClass) : '',
+            'FACTORY_CLASS' => $factoryClass,
+        ]))->sections([
+            'ATTRIBUTES' => $withAttributes,
+            'FACTORY' => $withFactory,
+            'PROPERTIES' => ! $withAttributes,
+        ])->render();
     }
 
+    /**
+     * Get the fully qualified class name of the factory that module:make-factory
+     * generates for this model.
+     *
+     * The namespace comes from FactoryMakeCommand itself, so a custom module
+     * namespace or factory path/namespace config gives the same class.
+     */
+    protected function getFactoryClass(Module $module): string
+    {
+        $name = $this->getModelName();
+
+        $command = $this->laravel->make(FactoryMakeCommand::class);
+        $command->setInput(new ArrayInput(
+            ['name' => $name, 'module' => $module->getName()],
+            $command->getDefinition(),
+        ));
+
+        return $command->getClassNamespace($module).'\\'.class_basename($name).'Factory';
+    }
+
+    #[\Override]
     protected function getDestinationFilePath(): string
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
 
         $modelPath = GenerateConfigReader::read('model');
 
@@ -240,9 +322,10 @@ class ModelMakeCommand extends GeneratorCommand
     /**
      * Get default namespace.
      */
+    #[\Override]
     public function getDefaultNamespace(): string
     {
         return config('modules.paths.generator.model.namespace')
-            ?? ltrim(config('modules.paths.generator.model.path', 'Models'), config('modules.paths.app_folder', ''));
+            ?? $this->strip_app_folder(config('modules.paths.generator.model.path', 'Models'));
     }
 }

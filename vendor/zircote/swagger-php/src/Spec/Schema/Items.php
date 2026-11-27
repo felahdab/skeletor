@@ -13,23 +13,28 @@ use OpenApi\Spec as OA;
  *
  * Allows to shorten this:
  *
- *   #[OA\Schema]
- *   class Pet {
- *       #[OA\Property]
- *       #[OA\Schema(type: 'array', items: new OA\Schema(ref: MyModel::class))]
- *       public array $names;
- *   }
+ * ```php
+ * #[OA\Schema]
+ * class Pet {
+ *     #[OA\Property]
+ *     #[OA\Schema(type: 'array', items: new OA\Schema(ref: MyModel::class))]
+ *     public array $names;
+ * }
+ * ```
  *
  * to this:
  *
- *   #[OA\Schema]
- *   class Pet {
- *       #[OA\Property]
- *       #[OA\Schema\Items(ref: MyModel::class)]
- *       public array $names;
- *   }
+ * ```php
+ * #[OA\Schema]
+ * class Pet {
+ *     #[OA\Schema\Items(ref: MyModel::class)]
+ *     public array $names;
+ * }
+ * ```
  *
- * The `Shortcuts` augmenter wraps this into `OA\Schema(type: 'array', items: ...)` automatically.
+ * Since Items extends Schema, the implicit `OA\Property` shortcut applies — no explicit
+ * `#[OA\Property]` is needed. The `Shortcuts` augmenter wraps this into
+ * `OA\Schema(type: 'array', items: ...)` automatically.
  *
  * @see [Schema Object](https://spec.openapis.org/oas/v3.1.1.html#schema-object)
  */

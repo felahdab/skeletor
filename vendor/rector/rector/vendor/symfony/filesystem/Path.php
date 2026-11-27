@@ -8,10 +8,10 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Filesystem;
+namespace RectorPrefix202611\Symfony\Component\Filesystem;
 
-use RectorPrefix202608\Symfony\Component\Filesystem\Exception\InvalidArgumentException;
-use RectorPrefix202608\Symfony\Component\Filesystem\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\Filesystem\Exception\InvalidArgumentException;
+use RectorPrefix202611\Symfony\Component\Filesystem\Exception\RuntimeException;
 /**
  * Contains utility methods for handling path strings.
  *
@@ -186,9 +186,9 @@ final class Path
             return '';
         }
         // Maintain scheme
-        if (\false !== $schemeSeparatorPosition = strpos($path, '://')) {
-            $scheme = (string) substr($path, 0, $schemeSeparatorPosition + 3);
-            $path = (string) substr($path, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path, $m)) {
+            $scheme = $m[0];
+            $path = (string) substr($path, \strlen($scheme));
         } else {
             $scheme = '';
         }
@@ -316,7 +316,7 @@ final class Path
             return \false;
         }
         // URLs and stream wrappers are considered absolute
-        if (strpos($path, '://') !== \false && null !== parse_url($path, \PHP_URL_SCHEME)) {
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path)) {
             return \true;
         }
         if ('/' === $path[0]) {
@@ -393,9 +393,9 @@ final class Path
         if (self::isAbsolute($path)) {
             return self::canonicalize($path);
         }
-        if (\false !== $schemeSeparatorPosition = strpos($basePath, '://')) {
-            $scheme = (string) substr($basePath, 0, $schemeSeparatorPosition + 3);
-            $basePath = (string) substr($basePath, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $basePath, $m)) {
+            $scheme = $m[0];
+            $basePath = (string) substr($basePath, \strlen($scheme));
         } else {
             $scheme = '';
         }
@@ -463,7 +463,16 @@ final class Path
         if ('' === $root && '' !== $baseRoot) {
             // If base path is already in its root
             if ('' === $relativeBasePath) {
-                $relativePath = ltrim($relativePath, './' . \DIRECTORY_SEPARATOR);
+                // The base path is the root directory, so any number of leading
+                // "../" segments resolves to the root itself and "./" prefixes
+                // carry no information. Remove them as segments: a leading dot
+                // that is not one (e.g. ".htaccess") must survive.
+                while (strncmp($relativePath, './', strlen('./')) === 0 || strncmp($relativePath, '../', strlen('../')) === 0) {
+                    $relativePath = (string) substr($relativePath, strncmp($relativePath, '../', strlen('../')) === 0 ? 3 : 2);
+                }
+                if ('..' === $relativePath) {
+                    $relativePath = '';
+                }
             }
             return $relativePath;
         }
@@ -501,7 +510,7 @@ final class Path
      */
     public static function isLocal(string $path): bool
     {
-        return '' !== $path && strpos($path, '://') === \false;
+        return '' !== $path && !preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path);
     }
     /**
      * Returns the longest common base path in canonical form of a set of paths or
@@ -643,7 +652,7 @@ final class Path
             }
             // Collapse ".." with the previous part, if one exists
             // Don't collapse ".." if the previous part is also ".."
-            if ('..' === $part && \count($canonicalParts) > 0 && '..' !== $canonicalParts[\count($canonicalParts) - 1]) {
+            if ('..' === $part && $canonicalParts && '..' !== $canonicalParts[\count($canonicalParts) - 1]) {
                 array_pop($canonicalParts);
                 continue;
             }
@@ -677,9 +686,9 @@ final class Path
             return ['', ''];
         }
         // Remember scheme as part of the root, if any
-        if (\false !== $schemeSeparatorPosition = strpos($path, '://')) {
-            $root = (string) substr($path, 0, $schemeSeparatorPosition + 3);
-            $path = (string) substr($path, $schemeSeparatorPosition + 3);
+        if (preg_match('{^[a-zA-Z0-9+.-]{2,}://}', $path, $m)) {
+            $root = $m[0];
+            $path = (string) substr($path, \strlen($root));
         } else {
             $root = '';
         }

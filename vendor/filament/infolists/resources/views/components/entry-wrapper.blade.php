@@ -9,6 +9,7 @@
 @php
     use Filament\Support\Enums\Alignment;
     use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
+    use Illuminate\View\ComponentSlot;
 
     if ($entry) {
         $action ??= $entry->getAction();
@@ -26,7 +27,14 @@
 
     $beforeLabelContainer = $entry?->getChildSchema($entry::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
     $afterLabelContainer = $entry?->getChildSchema($entry::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-    $beforeContentContainer = $entry?->getChildSchema($entry::BEFORE_CONTENT_SCHEMA_KEY)?->toHtmlString();
+
+    $aboveContentSchema = $entry?->getChildSchema($entry::ABOVE_CONTENT_SCHEMA_KEY);
+    $hasAboveContentSchema = $entry?->hasChildSchemaConfiguration($entry::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema;
+
+    $beforeContentContainer = $entry?->getChildSchema($entry::BEFORE_CONTENT_SCHEMA_KEY);
+    $hasBeforeContentSchema = $entry?->hasChildSchemaConfiguration($entry::BEFORE_CONTENT_SCHEMA_KEY) || $beforeContentContainer;
+    $beforeContentContainer = $beforeContentContainer?->toHtmlString();
+
     $afterContentContainer = $entry?->getChildSchema($entry::AFTER_CONTENT_SCHEMA_KEY)?->toHtmlString();
 @endphp
 
@@ -53,7 +61,7 @@
             <div
                 @class([
                     'fi-in-entry-label-ctn',
-                    ($label instanceof \Illuminate\View\ComponentSlot) ? $label->attributes->get('class') : null,
+                    ($label instanceof ComponentSlot) ? $label->attributes->get('class') : null,
                 ])
             >
                 {{ $beforeLabelContainer }}
@@ -62,7 +70,7 @@
                     <div
                         {{
                             (
-                                ($label instanceof \Illuminate\View\ComponentSlot)
+                                ($label instanceof ComponentSlot)
                                 ? $label->attributes
                                 : (new FilamentComponentAttributeBag)
                             )
@@ -82,10 +90,18 @@
     </div>
 
     <div class="fi-in-entry-content-col">
-        {{ $entry?->getChildSchema($entry::ABOVE_CONTENT_SCHEMA_KEY) }}
+        @if ($hasAboveContentSchema)
+            <div class="fi-in-entry-content-slot">
+                {{ $aboveContentSchema }}
+            </div>
+        @endif
 
         <div class="fi-in-entry-content-ctn" role="definition">
-            {{ $beforeContentContainer }}
+            @if ($hasBeforeContentSchema)
+                <div class="fi-in-entry-content-slot">
+                    {{ $beforeContentContainer }}
+                </div>
+            @endif
 
             @if (filled($url))
                 <a

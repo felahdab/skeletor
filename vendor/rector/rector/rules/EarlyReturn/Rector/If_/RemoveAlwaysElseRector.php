@@ -6,6 +6,7 @@ namespace Rector\EarlyReturn\Rector\If_;
 use PhpParser\Node;
 use PhpParser\Node\Expr\Exit_;
 use PhpParser\Node\Expr\Throw_;
+use PhpParser\Node\Stmt;
 use PhpParser\Node\Stmt\Continue_;
 use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\ElseIf_;
@@ -13,8 +14,8 @@ use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\If_;
 use PhpParser\Node\Stmt\Return_;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\EarlyReturn\Rector\If_\RemoveAlwaysElseRector\RemoveAlwaysElseRectorTest
  */
@@ -63,6 +64,18 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?array
     {
+        $nodesToReturn = $this->splitAlwaysElse($node);
+        if ($nodesToReturn === null) {
+            return null;
+        }
+        // the returned stmts are not re-traversed in this pass, so split nested always-else here too
+        return $this->splitNestedAlwaysElse($nodesToReturn);
+    }
+    /**
+     * @return Node[]|null
+     */
+    private function splitAlwaysElse(If_ $node): ?array
+    {
         if ($this->doesNotLastStatementBreakFlow($node)) {
             return null;
         }
@@ -75,6 +88,42 @@ CODE_SAMPLE
             return array_merge([$node], $stmts);
         }
         return null;
+    }
+    /**
+     * @param Node[] $stmts
+     * @return Node[]
+     */
+    private function splitNestedAlwaysElse(array $stmts): array
+    {
+        $splitStmts = [];
+        foreach ($stmts as $stmt) {
+            $this->splitAlwaysElseInSubStmts($stmt);
+            if ($stmt instanceof If_) {
+                $nestedNodesToReturn = $this->splitAlwaysElse($stmt);
+                if ($nestedNodesToReturn !== null) {
+                    $splitStmts = array_merge($splitStmts, $this->splitNestedAlwaysElse($nestedNodesToReturn));
+                    continue;
+                }
+            }
+            $splitStmts[] = $stmt;
+        }
+        return $splitStmts;
+    }
+    private function splitAlwaysElseInSubStmts(Node $node): void
+    {
+        foreach ($node->getSubNodeNames() as $subNodeName) {
+            $subNode = $node->{$subNodeName};
+            if (!is_array($subNode) || $subNode === []) {
+                continue;
+            }
+            // only statement lists are split; expression/argument lists are left untouched
+            foreach ($subNode as $subNodeItem) {
+                if (!$subNodeItem instanceof Stmt) {
+                    continue 2;
+                }
+            }
+            $node->{$subNodeName} = $this->splitNestedAlwaysElse($subNode);
+        }
     }
     /**
      * @return Node[]
@@ -135,7 +184,7 @@ CODE_SAMPLE
         return $statements;
     }
     /**
-     * @param \PhpParser\Node\Stmt\If_|\PhpParser\Node\Stmt\ElseIf_|\PhpParser\Node\Stmt\Else_ $node
+     * @param \PhpParser\Node\Stmt\Else_|\PhpParser\Node\Stmt\ElseIf_|\PhpParser\Node\Stmt\If_ $node
      */
     private function doesNotLastStatementBreakFlow($node): bool
     {
@@ -156,7 +205,7 @@ CODE_SAMPLE
         return !($lastStmt instanceof Return_ || $lastStmt instanceof Expression && $lastStmt->expr instanceof Throw_ || $lastStmt instanceof Continue_ || $lastStmt instanceof Expression && $lastStmt->expr instanceof Exit_);
     }
     /**
-     * @param \PhpParser\Node\Stmt\If_|\PhpParser\Node\Stmt\ElseIf_ $node
+     * @param \PhpParser\Node\Stmt\ElseIf_|\PhpParser\Node\Stmt\If_ $node
      */
     private function createIfFromNode($node): If_
     {

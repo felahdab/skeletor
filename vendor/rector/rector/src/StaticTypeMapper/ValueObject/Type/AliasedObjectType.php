@@ -3,16 +3,16 @@
 declare (strict_types=1);
 namespace Rector\StaticTypeMapper\ValueObject\Type;
 
-use Override;
 use PhpParser\Node\Name;
+use PhpParser\Node\Name\FullyQualified;
 use PhpParser\Node\Stmt\Use_;
 use PhpParser\Node\UseItem;
+use PHPStan\PhpDocParser\Ast\Type\RelativeNameNode;
+use PHPStan\PhpDocParser\Ast\Type\TypeNode;
+use PHPStan\Type\NativeTypePosition;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 use Rector\StaticTypeMapper\Resolver\ClassNameFromObjectTypeResolver;
-/**
- * @api
- */
 final class AliasedObjectType extends ObjectType
 {
     /**
@@ -44,13 +44,12 @@ final class AliasedObjectType extends ObjectType
         return $this->getClassName();
     }
     /**
-     * @param $this|\Rector\StaticTypeMapper\ValueObject\Type\FullyQualifiedObjectType $comparedObjectType
+     * @param mixed $comparedObjectType
      */
     public function areShortNamesEqual($comparedObjectType): bool
     {
         return $this->getShortName() === $comparedObjectType->getShortName();
     }
-    #[Override]
     public function equals(Type $type): bool
     {
         $className = ClassNameFromObjectTypeResolver::resolve($type);
@@ -64,5 +63,13 @@ final class AliasedObjectType extends ObjectType
             }
         }
         return parent::equals($type);
+    }
+    public function toNativePhpTypeNode(NativeTypePosition $position): ?Name
+    {
+        return $position->isClassNameAllowed() ? new FullyQualified($this->fullyQualifiedClass) : null;
+    }
+    public function toPhpDocNode(): TypeNode
+    {
+        return new RelativeNameNode($this->getShortName());
     }
 }

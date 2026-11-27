@@ -5,6 +5,7 @@ namespace Rector\Php71\Rector\BinaryOp;
 
 use PhpParser\Node;
 use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\BinaryOp;
 use PhpParser\Node\Expr\BinaryOp\Coalesce;
 use PhpParser\Node\Expr\BinaryOp\Concat;
@@ -17,10 +18,10 @@ use PhpParser\Node\Scalar\String_;
 use PHPStan\Type\Constant\ConstantStringType;
 use Rector\NodeAnalyzer\ExprAnalyzer;
 use Rector\Rector\AbstractRector;
-use Rector\ValueObject\PhpVersionFeature;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use Rector\ValueObject\PhpVersion;
 use Rector\VersionBonding\Contract\MinPhpVersionInterface;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
 /**
  * @see \Rector\Tests\Php71\Rector\BinaryOp\BinaryOpBetweenNumberAndStringRector\BinaryOpBetweenNumberAndStringRectorTest
  */
@@ -36,7 +37,7 @@ final class BinaryOpBetweenNumberAndStringRector extends AbstractRector implemen
     }
     public function provideMinPhpVersion(): int
     {
-        return PhpVersionFeature::BINARY_OP_NUMBER_STRING;
+        return PhpVersion::PHP_71;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -78,6 +79,10 @@ CODE_SAMPLE
             return null;
         }
         if ($node instanceof Coalesce) {
+            return null;
+        }
+        // array element number type only comes from phpdoc array shape, never a runtime guarantee
+        if ($node->left instanceof ArrayDimFetch || $node->right instanceof ArrayDimFetch) {
             return null;
         }
         if ($this->exprAnalyzer->isNonTypedFromParam($node->left)) {

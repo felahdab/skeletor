@@ -3,8 +3,12 @@
 declare (strict_types=1);
 namespace Rector\StaticTypeMapper\ValueObject\Type;
 
-use Override;
+use PhpParser\Node\Name;
+use PhpParser\Node\Name\FullyQualified;
+use PHPStan\PhpDocParser\Ast\Type\RelativeNameNode;
+use PHPStan\PhpDocParser\Ast\Type\TypeNode;
 use PHPStan\Type\IsSuperTypeOfResult;
+use PHPStan\Type\NativeTypePosition;
 use PHPStan\Type\ObjectType;
 use PHPStan\Type\Type;
 /**
@@ -25,7 +29,6 @@ final class ShortenedObjectType extends ObjectType
         $this->fullyQualifiedName = $fullyQualifiedName;
         parent::__construct($shortName);
     }
-    #[Override]
     public function isSuperTypeOf(Type $type): IsSuperTypeOfResult
     {
         $fullyQualifiedObjectType = new ObjectType($this->fullyQualifiedName);
@@ -42,7 +45,6 @@ final class ShortenedObjectType extends ObjectType
     {
         return $this->fullyQualifiedName;
     }
-    #[Override]
     public function equals(Type $type): bool
     {
         $isEqual = parent::equals($type);
@@ -53,5 +55,13 @@ final class ShortenedObjectType extends ObjectType
             return $type->getClassName() === $this->fullyQualifiedName;
         }
         return \false;
+    }
+    public function toNativePhpTypeNode(NativeTypePosition $position): ?Name
+    {
+        return $position->isClassNameAllowed() ? new FullyQualified($this->fullyQualifiedName) : null;
+    }
+    public function toPhpDocNode(): TypeNode
+    {
+        return new RelativeNameNode($this->getShortName());
     }
 }

@@ -9,6 +9,7 @@ namespace OpenApi\Annotations;
 use OpenApi\Analysis;
 use OpenApi\OpenApiException;
 use OpenApi\Undefined;
+use OpenApi\Utils\SecurityRequirement;
 
 /**
  * This is the root document object for the API specification.
@@ -16,6 +17,8 @@ use OpenApi\Undefined;
  * @see [OpenApi Object](https://spec.openapis.org/oas/v3.1.1.html#openapi-object)
  *
  * @Annotation
+ *
+ * @deprecated since 7.0, removed in 8.0 - use `OpenApi\Spec\OpenApi` instead
  */
 class OpenApi extends AbstractAnnotation
 {
@@ -247,6 +250,13 @@ class OpenApi extends AbstractAnnotation
             unset($data->tags);
         }
 
+        // ensure security elements are object
+        if (isset($data->security) && is_array($data->security)) {
+            foreach ($data->security as $key => $scheme) {
+                $data->security[$key] = (object) SecurityRequirement::normalise((array) $scheme);
+            }
+        }
+
         return $data;
     }
 
@@ -256,7 +266,7 @@ class OpenApi extends AbstractAnnotation
      * @param array|AbstractAnnotation                                     $container
      * @param array<class-string<AbstractAnnotation>,string|array<string>> $mapping
      */
-    private static function resolveRef(string $ref, string $resolved, $container, array $mapping)
+    protected static function resolveRef(string $ref, string $resolved, $container, array $mapping)
     {
         if ($ref === $resolved) {
             return $container;

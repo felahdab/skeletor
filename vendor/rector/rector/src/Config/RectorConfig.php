@@ -3,30 +3,25 @@
 declare (strict_types=1);
 namespace Rector\Config;
 
-use RectorPrefix202608\Composer\Semver\Semver;
-use Deprecated;
-use RectorPrefix202608\Illuminate\Container\Container;
-use Override;
-use Rector\Caching\Contract\ValueObject\Storage\CacheStorageInterface;
+use RectorPrefix202611\Composer\Semver\Semver;
+use RectorPrefix202611\Entropy\Container\Container;
 use Rector\Composer\InstalledPackageResolver;
 use Rector\Configuration\Option;
 use Rector\Configuration\Parameter\SimpleParameterProvider;
 use Rector\Configuration\RectorConfigBuilder;
-use Rector\Contract\DependencyInjection\RelatedConfigInterface;
-use Rector\Contract\DependencyInjection\ResettableInterface;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
 use Rector\Contract\Rector\RectorInterface;
-use Rector\DependencyInjection\Laravel\ContainerMemento;
 use Rector\Enum\Config\Defaults;
 use Rector\Exception\ShouldNotHappenException;
-use Rector\Skipper\SkipCriteriaResolver\SkippedClassResolver;
+use Rector\Php\PhpVersionResolver\ComposerJsonPhpVersionResolver;
+use Rector\Skipper\Skipper\Skipper;
 use Rector\Validation\RectorConfigValidator;
 use Rector\ValueObject\Configuration\LevelOverflow;
 use Rector\ValueObject\PhpVersion;
 use Rector\ValueObject\PolyfillPackage;
 use Rector\VersionBonding\ValueObject\ComposerBoundRuleConfiguration;
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @api
  * @see \Rector\Tests\Config\RectorConfigTest
@@ -46,10 +41,21 @@ final class RectorConfig extends Container
      */
     private array $registeredComposerBoundRuleConfigurations = [];
     /**
-     * @var string[]
+     * Optional override, e.g. injected by a test to read the versions from a standalone "composer.json"
      */
-    private array $autotagInterfaces = [Command::class, ResettableInterface::class];
     private ?InstalledPackageResolver $installedPackageResolver = null;
+    /**
+     * Explicitly registered service ids, used for bound() and to drive forgetting on skip()/reset.
+     *
+     * @var array<class-string, true>
+     */
+    private array $boundAbstracts = [];
+    /**
+     * Service ids that got a factory closure registered on the entropy container.
+     *
+     * @var array<class-string, true>
+     */
+    private array $factoryBound = [];
     private static ?bool $recreated = null;
     /**
      * @internal Resets the root-config detection, so tests that assert on root
@@ -102,7 +108,7 @@ final class RectorConfig extends Container
     {
         SimpleParameterProvider::setParameter(Option::PARALLEL, \false);
     }
-    public function parallel(int $processTimeout = 120, int $maxNumberOfProcess = Defaults::PARALLEL_MAX_NUMBER_OF_PROCESS, int $jobSize = 16): void
+    public function parallel(int $processTimeout = 120, int $maxNumberOfProcess = Defaults::PARALLEL_MAX_NUMBER_OF_PROCESS, int $jobSize = 48): void
     {
         SimpleParameterProvider::setParameter(Option::PARALLEL, \true);
         SimpleParameterProvider::setParameter(Option::PARALLEL_JOB_TIMEOUT_IN_SECONDS, $processTimeout);
@@ -169,10 +175,16 @@ final class RectorConfig extends Container
         Assert::isAOf($rectorClass, ConfigurableRectorInterface::class);
         // store configuration to cache
         $this->ruleConfigurations[$rectorClass] = array_merge($this->ruleConfigurations[$rectorClass] ?? [], $configuration);
+        // feed values into the cache hash, so a changed configuration invalidates the cache
+        SimpleParameterProvider::setParameter(Option::RULE_CONFIGURATIONS, $this->ruleConfigurations);
         $this->rule($rectorClass);
         $this->afterResolving($rectorClass, function (ConfigurableRectorInterface $configurableRector) use ($rectorClass): void {
-            $ruleConfiguration = $this->ruleConfigurations[$rectorClass];
-            $configurableRector->configure($ruleConfiguration);
+            // the rule may have been re-registered without configuration since this callback was
+            // queued (e.g. a later test reusing the rule via a set), so skip when it has no config
+            if (!isset($this->ruleConfigurations[$rectorClass])) {
+                return;
+            }
+            $configurableRector->configure($this->ruleConfigurations[$rectorClass]);
         });
     }
     /**
@@ -200,6 +212,21 @@ final class RectorConfig extends Container
         $this->ruleWithConfiguration($rectorClass, $configuration);
     }
     /**
+     * Register the rule configuration only if the target PHP version is at least $phpVersion.
+     * Useful for a configuration valid from a specific PHP version, e.g. a function renamed in PHP 8.0.
+     *
+     * @param class-string<ConfigurableRectorInterface> $rectorClass
+     * @param mixed[] $configuration
+     * @param PhpVersion::* $phpVersion
+     */
+    public function ruleWithConfigurationPhpVersionBound(string $rectorClass, array $configuration, int $phpVersion): void
+    {
+        if ($this->resolveTargetPhpVersion() < $phpVersion) {
+            return;
+        }
+        $this->ruleWithConfiguration($rectorClass, $configuration);
+    }
+    /**
      * @param class-string<RectorInterface> $rectorClass
      */
     public function rule(string $rectorClass): void
@@ -207,18 +234,12 @@ final class RectorConfig extends Container
         Assert::classExists($rectorClass);
         Assert::isAOf($rectorClass, RectorInterface::class);
         $this->singleton($rectorClass);
-        // the same rule can be registered by multiple sets, tag it only once,
+        // the same rule can be registered by multiple sets, record it only once,
         // otherwise it is run twice on every node and listed twice in the reports
         if (!isset($this->registeredRectorClasses[$rectorClass])) {
             $this->registeredRectorClasses[$rectorClass] = \true;
-            $this->tag($rectorClass, RectorInterface::class);
             // for cache invalidation in case of change
             SimpleParameterProvider::addParameter(Option::REGISTERED_RECTOR_RULES, $rectorClass);
-        }
-        if (is_a($rectorClass, RelatedConfigInterface::class, \true)) {
-            $configFile = $rectorClass::getConfigFile();
-            Assert::file($configFile, sprintf('The config path "%s" in "%s::getConfigFile()" could not be found', $configFile, $rectorClass));
-            $this->import($configFile);
         }
     }
     /**
@@ -227,7 +248,6 @@ final class RectorConfig extends Container
     public function command(string $commandClass): void
     {
         $this->singleton($commandClass);
-        $this->tag($commandClass, Command::class);
     }
     public function import(string $filePath): void
     {
@@ -338,20 +358,6 @@ final class RectorConfig extends Container
         SimpleParameterProvider::setParameter(Option::CONTAINER_CACHE_DIRECTORY, $directoryPath);
     }
     /**
-     * @param class-string<CacheStorageInterface> $cacheClass
-     */
-    public function cacheClass(string $cacheClass): void
-    {
-        Assert::isAOf($cacheClass, CacheStorageInterface::class);
-    }
-    /**
-     * @param class-string $cacheMetaExtensionClass
-     */
-    public function cacheMetaExtension(string $cacheMetaExtensionClass): void
-    {
-        SimpleParameterProvider::addParameter(Option::CACHE_META_EXTENSIONS, $cacheMetaExtensionClass);
-    }
-    /**
      * @see https://github.com/nikic/PHP-Parser/issues/723#issuecomment-712401963
      */
     public function indent(string $character, int $count): void
@@ -374,36 +380,70 @@ final class RectorConfig extends Container
      */
     public function boot(): void
     {
-        $skippedClassResolver = new SkippedClassResolver();
-        $skippedElements = $skippedClassResolver->resolve();
+        $skippedElements = $this->make(Skipper::class)->resolveSkippedClasses();
         foreach ($skippedElements as $skippedClass => $path) {
             if ($path !== null) {
                 continue;
             }
             // completely forget the Rector rule only when no path specified
-            ContainerMemento::forgetService($this, $skippedClass);
+            $this->forgetByContract($skippedClass);
         }
     }
     /**
-     * @internal Use to add tag on service registrations
+     * Register a shared service. Without a $concrete factory the entropy container autowires the
+     * class on demand via reflection; register() makes it discoverable by the interfaces it
+     * implements, so findByContract() can find it without any explicit tagging.
+     *
+     * @param class-string $abstract
+     * @param (callable(self): object)|null $concrete
      */
-    public function autotagInterface(string $interface): void
+    public function singleton(string $abstract, ?callable $concrete = null): void
     {
-        $this->autotagInterfaces[] = $interface;
+        $this->boundAbstracts[$abstract] = \true;
+        if ($concrete === null) {
+            // no factory: let the entropy container discover it by contract
+            $this->register($abstract);
+            return;
+        }
+        if (!isset($this->factoryBound[$abstract])) {
+            $this->factoryBound[$abstract] = \true;
+            // entropy calls the factory with the container instance, which is always this RectorConfig
+            parent::service($abstract, fn(): object => $concrete($this));
+        }
     }
     /**
-     * @param string $abstract
-     * @param mixed $concrete
+     * PSR-11 style accessor, kept for call sites that read services eagerly.
+     *
+     * @template TObject of object
+     * @param class-string<TObject> $id
+     * @return TObject
      */
-    #[Override]
-    public function singleton($abstract, $concrete = null): void
+    public function get(string $id): object
     {
-        parent::singleton($abstract, $concrete);
-        foreach ($this->autotagInterfaces as $autotagInterface) {
-            if (!is_a($abstract, $autotagInterface, \true)) {
+        return $this->make($id);
+    }
+    /**
+     * @param class-string $abstract
+     */
+    public function bound(string $abstract): bool
+    {
+        return isset($this->boundAbstracts[$abstract]);
+    }
+    /**
+     * Forget every service of the contract, both from the entropy container and from the local
+     * bookkeeping, so a skipped or reset service is not seen as bound and cannot be resurrected
+     * through discovery.
+     *
+     * @param class-string $contract
+     */
+    public function forgetByContract(string $contract): void
+    {
+        parent::forgetByContract($contract);
+        foreach (array_keys($this->boundAbstracts) as $abstract) {
+            if (!is_a($abstract, $contract, \true)) {
                 continue;
             }
-            $this->tag($abstract, $autotagInterface);
+            unset($this->boundAbstracts[$abstract], $this->factoryBound[$abstract], $this->registeredRectorClasses[$abstract]);
         }
     }
     public function reportingRealPath(bool $absolute = \true): void
@@ -419,6 +459,17 @@ final class RectorConfig extends Container
         SimpleParameterProvider::setParameter(Option::EDITOR_URL, $editorUrl);
     }
     /**
+     * Backward-compatibility no-op. The former illuminate/container exposed tag()/tagged();
+     * the entropy container discovers services by contract, so tagging is not needed.
+     *
+     * @deprecated Tagging is no longer used, services are discovered by contract. The call is ignored.
+     * @param string|string[] $abstracts
+     * @param string|string[] $tags
+     */
+    public function tag($abstracts, $tags): void
+    {
+    }
+    /**
      * @internal Used only for bridge
      * @return array<class-string<ConfigurableRectorInterface>, mixed>
      */
@@ -432,7 +483,7 @@ final class RectorConfig extends Container
      */
     public function getMainRectorClasses(): array
     {
-        return $this->tags[RectorInterface::class] ?? [];
+        return array_keys($this->registeredRectorClasses);
     }
     /**
      * @internal used to report level overflows in configuration
@@ -444,7 +495,27 @@ final class RectorConfig extends Container
     }
     private function resolveInstalledPackageVersion(string $packageName): ?string
     {
-        $this->installedPackageResolver ??= new InstalledPackageResolver();
+        // an explicitly injected resolver wins, e.g. a test pointing at a standalone "composer.json"
+        if (!$this->installedPackageResolver instanceof InstalledPackageResolver) {
+            // otherwise reuse the container-bound resolver, so a test-provided "composer.json" (via
+            // AbstractRectorTestCase::provideComposerJsonFilePath()) drives the version, not the project root
+            $this->installedPackageResolver = $this->bound(InstalledPackageResolver::class) ? $this->make(InstalledPackageResolver::class) : new InstalledPackageResolver();
+        }
         return $this->installedPackageResolver->resolvePackageVersion($packageName);
+    }
+    private function resolveTargetPhpVersion(): int
+    {
+        // an explicitly picked withPhpSets(phpXX: true) version is the target for its sets,
+        // even when it is above the project composer.json PHP version
+        if (SimpleParameterProvider::hasParameter(Option::POLYFILL_CEILING_PHP_VERSION)) {
+            $ceilingPhpVersion = SimpleParameterProvider::provideIntParameter(Option::POLYFILL_CEILING_PHP_VERSION);
+            if ($ceilingPhpVersion > 0) {
+                return $ceilingPhpVersion;
+            }
+        }
+        if (SimpleParameterProvider::hasParameter(Option::PHP_VERSION_FEATURES)) {
+            return SimpleParameterProvider::provideIntParameter(Option::PHP_VERSION_FEATURES);
+        }
+        return ComposerJsonPhpVersionResolver::resolve(getcwd() . '/composer.json') ?? \PHP_VERSION_ID;
     }
 }

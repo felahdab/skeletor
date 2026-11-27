@@ -88,7 +88,7 @@ final class ReflectionResolver
         return $scope->getClassReflection();
     }
     /**
-     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\NullsafeMethodCall|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticPropertyFetch $node
+     * @param \PhpParser\Node\Expr\MethodCall|\PhpParser\Node\Expr\NullsafeMethodCall|\PhpParser\Node\Expr\PropertyFetch|\PhpParser\Node\Expr\StaticCall|\PhpParser\Node\Expr\StaticPropertyFetch $node
      */
     public function resolveClassReflectionSourceObject($node): ?ClassReflection
     {
@@ -137,6 +137,10 @@ final class ReflectionResolver
     }
     public function resolveMethodReflectionFromStaticCall(StaticCall $staticCall): ?MethodReflection
     {
+        $methodName = $this->nodeNameResolver->getName($staticCall->name);
+        if ($methodName === null) {
+            return null;
+        }
         $objectType = $this->nodeTypeResolver->getType($staticCall->class);
         if ($objectType instanceof ShortenedObjectType || $objectType instanceof AliasedObjectType) {
             /** @var array<class-string> $classNames */
@@ -144,10 +148,6 @@ final class ReflectionResolver
         } else {
             /** @var array<class-string> $classNames */
             $classNames = $objectType->getObjectClassNames();
-        }
-        $methodName = $this->nodeNameResolver->getName($staticCall->name);
-        if ($methodName === null) {
-            return null;
         }
         $scope = $staticCall->getAttribute(AttributeKey::SCOPE);
         foreach ($classNames as $className) {
@@ -160,6 +160,10 @@ final class ReflectionResolver
     }
     public function resolveMethodReflectionFromMethodCall(MethodCall $methodCall): ?MethodReflection
     {
+        $methodName = $this->nodeNameResolver->getName($methodCall->name);
+        if ($methodName === null) {
+            return null;
+        }
         $callerType = $this->nodeTypeResolver->getType($methodCall->var);
         if ($callerType instanceof BenevolentUnionType) {
             $callerType = TypeCombinator::removeFalsey($callerType);
@@ -168,15 +172,11 @@ final class ReflectionResolver
         if ($className === null) {
             return null;
         }
-        $methodName = $this->nodeNameResolver->getName($methodCall->name);
-        if ($methodName === null) {
-            return null;
-        }
         $scope = $methodCall->getAttribute(AttributeKey::SCOPE);
         return $this->resolveMethodReflection($className, $methodName, $scope);
     }
     /**
-     * @return \PHPStan\Reflection\MethodReflection|\PHPStan\Reflection\FunctionReflection|null
+     * @return \PHPStan\Reflection\FunctionReflection|\PHPStan\Reflection\MethodReflection|null
      */
     public function resolveFunctionLikeReflectionFromCall(CallLike $callLike)
     {

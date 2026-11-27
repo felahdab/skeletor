@@ -23,8 +23,8 @@ use Rector\BetterPhpDocParser\PhpDocInfo\PhpDocInfoFactory;
 use Rector\Comments\NodeDocBlock\DocBlockUpdater;
 use Rector\Doctrine\Enum\DoctrineClass;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Doctrine\Tests\TypedCollections\Rector\ClassMethod\NarrowArrayCollectionToCollectionRector\NarrowArrayCollectionToCollectionRectorTest
  */
@@ -89,14 +89,14 @@ CODE_SAMPLE
         return $this->refactorProperty($node);
     }
     /**
-     * @param \PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\ReturnTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode $tagValueNode
+     * @param \PHPStan\PhpDocParser\Ast\PhpDoc\ParamTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\ReturnTagValueNode|\PHPStan\PhpDocParser\Ast\PhpDoc\VarTagValueNode $tagValueNode
      */
     private function processTagValueNode($tagValueNode): bool
     {
         // 1. generic type
         if ($tagValueNode->type instanceof GenericTypeNode) {
             $genericTypeNode = $tagValueNode->type;
-            if ($genericTypeNode->type->name === 'ArrayCollection') {
+            if ($genericTypeNode->type instanceof IdentifierTypeNode && $genericTypeNode->type->name === 'ArrayCollection') {
                 $genericTypeNode->type = new IdentifierTypeNode('\\' . DoctrineClass::COLLECTION);
                 return \true;
             }
@@ -112,7 +112,7 @@ CODE_SAMPLE
                     $unionTypeNode->types[$key] = new IdentifierTypeNode('\\' . DoctrineClass::COLLECTION);
                     return \true;
                 }
-                if ($unionedType instanceof GenericTypeNode && $unionedType->type->name === 'ArrayCollection') {
+                if ($unionedType instanceof GenericTypeNode && $unionedType->type instanceof IdentifierTypeNode && $unionedType->type->name === 'ArrayCollection') {
                     $unionedType->type = new IdentifierTypeNode('\\' . DoctrineClass::COLLECTION);
                     return \true;
                 }
@@ -208,7 +208,7 @@ CODE_SAMPLE
         return $hasChanged;
     }
     /**
-     * @param \PhpParser\Node\Stmt\Property|\PhpParser\Node\Param|\PhpParser\Node\Stmt\ClassMethod $stmts
+     * @param \PhpParser\Node\Param|\PhpParser\Node\Stmt\ClassMethod|\PhpParser\Node\Stmt\Property $stmts
      */
     private function hasCollectionName($stmts): bool
     {

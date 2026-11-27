@@ -3,27 +3,32 @@
 declare (strict_types=1);
 namespace Rector\Console\Command;
 
-use RectorPrefix202608\Nette\Utils\Json;
+use RectorPrefix202611\Nette\Utils\Json;
 use Rector\ChangesReporting\Output\ConsoleOutputFormatter;
 use Rector\Configuration\Option;
+use Rector\Console\Rule\AllRectorRulesProvider;
+use Rector\Console\Style\RectorStyle;
 use Rector\Contract\Rector\RectorInterface;
 use Rector\PostRector\Contract\Rector\PostRectorInterface;
-use Rector\Skipper\SkipCriteriaResolver\SkippedClassResolver;
-use RectorPrefix202608\Symfony\Component\Console\Command\Command;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Input\InputOption;
-use RectorPrefix202608\Symfony\Component\Console\Output\OutputInterface;
-use RectorPrefix202608\Symfony\Component\Console\Style\SymfonyStyle;
+use Rector\Skipper\Skipper\Skipper;
+use RectorPrefix202611\Symfony\Component\Console\Command\Command;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputInterface;
+use RectorPrefix202611\Symfony\Component\Console\Input\InputOption;
+use RectorPrefix202611\Symfony\Component\Console\Output\OutputInterface;
 final class ListRulesCommand extends Command
 {
     /**
      * @readonly
      */
-    private SymfonyStyle $symfonyStyle;
+    private RectorStyle $rectorStyle;
     /**
      * @readonly
      */
-    private SkippedClassResolver $skippedClassResolver;
+    private Skipper $skipper;
+    /**
+     * @readonly
+     */
+    private AllRectorRulesProvider $allRectorRulesProvider;
     /**
      * @var RectorInterface[]
      * @readonly
@@ -32,10 +37,11 @@ final class ListRulesCommand extends Command
     /**
      * @param RectorInterface[] $rectors
      */
-    public function __construct(SymfonyStyle $symfonyStyle, SkippedClassResolver $skippedClassResolver, array $rectors)
+    public function __construct(RectorStyle $rectorStyle, Skipper $skipper, AllRectorRulesProvider $allRectorRulesProvider, array $rectors)
     {
-        $this->symfonyStyle = $symfonyStyle;
-        $this->skippedClassResolver = $skippedClassResolver;
+        $this->rectorStyle = $rectorStyle;
+        $this->skipper = $skipper;
+        $this->allRectorRulesProvider = $allRectorRulesProvider;
         $this->rectors = $rectors;
         parent::__construct();
     }
@@ -46,10 +52,11 @@ final class ListRulesCommand extends Command
         $this->setAliases(['show-rules']);
         $this->addOption(Option::OUTPUT_FORMAT, null, InputOption::VALUE_REQUIRED, 'Select output format', ConsoleOutputFormatter::NAME);
         $this->addOption(Option::ONLY, null, InputOption::VALUE_REQUIRED, 'Fully qualified rule class name');
+        $this->addOption('all', null, InputOption::VALUE_NONE, 'List all existing rules in core and rector-* packages, not only the loaded ones');
     }
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $rectorClasses = $this->resolveRectorClasses();
+        $rectorClasses = $input->getOption('all') ? $this->allRectorRulesProvider->provide() : $this->resolveRectorClasses();
         $skippedClasses = $this->getSkippedRectorClasses();
         $outputFormat = $input->getOption(Option::OUTPUT_FORMAT);
         if ($outputFormat === 'json') {
@@ -57,14 +64,14 @@ final class ListRulesCommand extends Command
             echo Json::encode($data, \true) . \PHP_EOL;
             return Command::SUCCESS;
         }
-        $this->symfonyStyle->title('Loaded Rector rules');
-        $this->symfonyStyle->listing($rectorClasses);
+        $this->rectorStyle->title('Loaded Rector rules');
+        $this->rectorStyle->listing($rectorClasses);
         if ($skippedClasses !== []) {
-            $this->symfonyStyle->title('Skipped Rector rules');
-            $this->symfonyStyle->listing($skippedClasses);
+            $this->rectorStyle->title('Skipped Rector rules');
+            $this->rectorStyle->listing($skippedClasses);
         }
-        $this->symfonyStyle->newLine();
-        $this->symfonyStyle->note(sprintf('Loaded %d rules', count($rectorClasses)));
+        $this->rectorStyle->newLine();
+        $this->rectorStyle->note(sprintf('Loaded %d rules', count($rectorClasses)));
         return Command::SUCCESS;
     }
     /**
@@ -83,7 +90,7 @@ final class ListRulesCommand extends Command
     private function getSkippedRectorClasses(): array
     {
         $skippedRectorClasses = [];
-        foreach ($this->skippedClassResolver->resolve() as $rectorClass => $fileList) {
+        foreach ($this->skipper->resolveSkippedClasses() as $rectorClass => $fileList) {
             // ignore specific skips
             if ($fileList !== null) {
                 continue;

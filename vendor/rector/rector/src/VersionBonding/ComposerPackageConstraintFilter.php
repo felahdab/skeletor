@@ -3,7 +3,7 @@
 declare (strict_types=1);
 namespace Rector\VersionBonding;
 
-use RectorPrefix202608\Composer\Semver\Semver;
+use RectorPrefix202611\Composer\Semver\Semver;
 use Rector\Composer\InstalledPackageResolver;
 use Rector\Contract\Rector\RectorInterface;
 use Rector\VersionBonding\Contract\ComposerPackageConstraintInterface;
@@ -41,10 +41,17 @@ final class ComposerPackageConstraintFilter
     private function satisfiesComposerPackageConstraint(ComposerPackageConstraintInterface $rector): bool
     {
         $composerPackageConstraint = $rector->provideComposerPackageConstraint();
-        $packageVersion = $this->installedPackageResolver->resolvePackageVersion($composerPackageConstraint->getPackageName());
-        if ($packageVersion === null) {
-            return \false;
+        $composerPackageConstraints = is_array($composerPackageConstraint) ? $composerPackageConstraint : [$composerPackageConstraint];
+        // every constraint must be satisfied, so the rule fits every required package at once
+        foreach ($composerPackageConstraints as $composerPackageConstraint) {
+            $packageVersion = $this->installedPackageResolver->resolvePackageVersion($composerPackageConstraint->getPackageName());
+            if ($packageVersion === null) {
+                return \false;
+            }
+            if (!Semver::satisfies($packageVersion, $composerPackageConstraint->getConstraint())) {
+                return \false;
+            }
         }
-        return Semver::satisfies($packageVersion, $composerPackageConstraint->getConstraint());
+        return \true;
     }
 }

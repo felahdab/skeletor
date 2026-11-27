@@ -6,7 +6,7 @@ namespace Doode\MapPicker\Fields;
 
 use Filament\Forms\Components\Field;
 use Doode\MapPicker\Contracts\MapOptions;
-use Filament\Forms\Concerns\HasStateBindingModifiers;
+use Filament\Schemas\Concerns\HasStateBindingModifiers;
 
 class Map extends Field implements MapOptions
 {

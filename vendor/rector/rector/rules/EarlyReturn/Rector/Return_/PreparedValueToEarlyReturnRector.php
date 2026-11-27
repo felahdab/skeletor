@@ -21,8 +21,8 @@ use Rector\NodeManipulator\IfManipulator;
 use Rector\PhpParser\Enum\NodeGroup;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\EarlyReturn\Rector\Return_\PreparedValueToEarlyReturnRector\PreparedValueToEarlyReturnRectorTest
  */
@@ -54,10 +54,6 @@ class SomeClass
             $var = 1;
         }
 
-        if (rand(0, 1)) {
-            $var = 2;
-        }
-
         return $var;
     }
 }
@@ -69,10 +65,6 @@ class SomeClass
     {
         if (rand(0, 1)) {
             return 1;
-        }
-
-        if (rand(0, 1)) {
-            return 2;
         }
 
         return null;
@@ -136,7 +128,8 @@ CODE_SAMPLE
                 return null;
             }
             $matchingBareSingleAssignIfs = $this->getMatchingBareSingleAssignIfs($ifs, $node);
-            if ($matchingBareSingleAssignIfs === []) {
+            // several ifs: the last true one wins, early returns would make the first one win
+            if (count($matchingBareSingleAssignIfs) !== 1) {
                 return null;
             }
             if (!$this->isVariableSharedInAssignIfsAndReturn($matchingBareSingleAssignIfs, $return->expr, $initialAssign)) {
@@ -174,11 +167,11 @@ CODE_SAMPLE
         }
         foreach ($bareSingleAssignIfs as $bareSingleAssignIf) {
             $assign = $bareSingleAssignIf->getAssign();
-            $isVariableUsed = (bool) $this->betterNodeFinder->findFirst([$bareSingleAssignIf->getIfCondExpr(), $assign->expr], fn(Node $node): bool => $this->nodeComparator->areNodesEqual($node, $returnedExpr));
-            if ($isVariableUsed) {
+            if (!$this->nodeComparator->areNodesEqual($assign->var, $returnedExpr)) {
                 return \false;
             }
-            if (!$this->nodeComparator->areNodesEqual($assign->var, $returnedExpr)) {
+            $isVariableUsed = (bool) $this->betterNodeFinder->findFirst([$bareSingleAssignIf->getIfCondExpr(), $assign->expr], fn(Node $node): bool => $this->nodeComparator->areNodesEqual($node, $returnedExpr));
+            if ($isVariableUsed) {
                 return \false;
             }
         }

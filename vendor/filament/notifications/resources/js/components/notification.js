@@ -1,7 +1,42 @@
 import { once } from 'alpinejs/src/utils/once'
 
-export default (Alpine) => {
-    Alpine.data('notificationComponent', ({ notification }) => ({
+const pendingDismissals = []
+let dismissalTimeout
+
+function queueNotificationDismissal(id, livewireRoot) {
+    pendingDismissals.push({ id, livewireRoot })
+
+    if (dismissalTimeout) {
+        return
+    }
+
+    dismissalTimeout = setTimeout(() => {
+        dismissalTimeout = null
+
+        const ids = [
+            ...new Set(
+                pendingDismissals
+                    .splice(0)
+                    .filter(
+                        ({ livewireRoot }) =>
+                            !livewireRoot || livewireRoot.isConnected,
+                    )
+                    .map(({ id }) => id),
+            ),
+        ]
+
+        if (!ids.length) {
+            return
+        }
+
+        window.dispatchEvent(
+            new CustomEvent('notificationsClosed', { detail: { ids } }),
+        )
+    }, 50)
+}
+
+export default function notificationComponent({ notification }) {
+    return {
         isShown: false,
 
         computedStyle: null,
@@ -10,15 +45,45 @@ export default (Alpine) => {
 
         transitionEasing: null,
 
+        closeTimeout: null,
+
+        durationTimeout: null,
+
+        remainingDuration: null,
+
+        durationStartedAt: null,
+
+        isHovered: false,
+
+        isFocusedWithin: false,
+
+        isClosing: false,
+
+        focusOrigin: null,
+
         unsubscribeLivewireHook: null,
 
+        transitionEffect: null,
+
+        isDestroyed: false,
+
         init() {
-            this.computedStyle = window.getComputedStyle(this.$el)
+            // Inline notifications, such as those in the database notifications
+            // modal, are rendered as a list, often dozens at once. Reading their
+            // computed style while Livewire morphs them in forces a style
+            // recalculation for each one. Skip their enter transition as their
+            // closing and repositioning already happen without animation.
+            if (this.$el.classList.contains('fi-inline')) {
+                this.isShown = true
+            } else {
+                this.computedStyle = window.getComputedStyle(this.$el)
 
-            this.transitionDuration =
-                parseFloat(this.computedStyle.transitionDuration) * 1000
+                this.transitionDuration =
+                    parseFloat(this.computedStyle.transitionDuration) * 1000
 
-            this.transitionEasing = this.computedStyle.transitionTimingFunction
+                this.transitionEasing =
+                    this.computedStyle.transitionTimingFunction
+            }
 
             this.configureTransitions()
             this.configureAnimations()
@@ -27,21 +92,155 @@ export default (Alpine) => {
                 notification.duration &&
                 notification.duration !== 'persistent'
             ) {
-                setTimeout(() => {
-                    if (!this.$el.matches(':hover')) {
-                        this.close()
+                if (this.$root.classList.contains('fi-inline')) {
+                    this.durationTimeout = setTimeout(() => {
+                        if (!this.$el.matches(':hover')) {
+                            this.close()
 
-                        return
+                            return
+                        }
+
+                        this.$el.addEventListener('mouseleave', () =>
+                            this.close(),
+                        )
+                    }, notification.duration)
+                } else {
+                    this.remainingDuration = notification.duration
+                    this.isHovered = this.$el.matches(':hover')
+                    this.isFocusedWithin = this.$el.contains(
+                        document.activeElement,
+                    )
+
+                    if (!this.isHovered && !this.isFocusedWithin) {
+                        this.resumeDuration()
                     }
-
-                    this.$el.addEventListener('mouseleave', () => this.close())
-                }, notification.duration)
+                }
             }
 
             this.isShown = true
         },
 
+        pauseDuration(reason) {
+            if (this.isClosing) {
+                return
+            }
+
+            const wasPaused = this.isHovered || this.isFocusedWithin
+
+            if (reason === 'hover') {
+                this.isHovered = true
+            } else {
+                this.isFocusedWithin = true
+            }
+
+            if (wasPaused || !this.durationTimeout) {
+                return
+            }
+
+            this.remainingDuration = Math.max(
+                0,
+                this.remainingDuration -
+                    (performance.now() - this.durationStartedAt),
+            )
+
+            clearTimeout(this.durationTimeout)
+            this.durationTimeout = null
+            this.durationStartedAt = null
+        },
+
+        resumeDuration(reason = null) {
+            if (reason === 'hover') {
+                this.isHovered = false
+            } else if (reason === 'focus') {
+                this.isFocusedWithin = false
+            }
+
+            if (
+                this.isClosing ||
+                this.isHovered ||
+                this.isFocusedWithin ||
+                this.remainingDuration === null ||
+                this.durationTimeout
+            ) {
+                return
+            }
+
+            this.durationStartedAt = performance.now()
+            this.durationTimeout = setTimeout(() => {
+                this.durationTimeout = null
+                this.durationStartedAt = null
+                this.remainingDuration = 0
+                this.close()
+            }, this.remainingDuration)
+        },
+
+        handleFocusIn(event) {
+            if (!this.$el.contains(event.relatedTarget)) {
+                this.focusOrigin =
+                    event.relatedTarget instanceof HTMLElement
+                        ? event.relatedTarget
+                        : null
+            }
+
+            this.pauseDuration('focus')
+        },
+
+        handleFocusOut(event) {
+            if (this.$el.contains(event.relatedTarget)) {
+                return
+            }
+
+            this.resumeDuration('focus')
+        },
+
+        handleEscape(event) {
+            if (!this.$el.contains(document.activeElement)) {
+                return
+            }
+
+            event.preventDefault()
+            event.stopImmediatePropagation()
+
+            this.dismiss()
+        },
+
         configureTransitions() {
+            // Inline notifications appear and disappear without a transition, so
+            // they are shown without reading the element's computed `display`.
+            if (this.$el.classList.contains('fi-inline')) {
+                const display = this.$el.style.getPropertyValue('display')
+                const displayPriority =
+                    this.$el.style.getPropertyPriority('display')
+
+                this.transitionEffect = Alpine.effect(() => {
+                    if (this.isDestroyed) {
+                        return
+                    }
+
+                    const isShown = this.isShown
+
+                    Alpine.mutateDom(() => {
+                        if (isShown) {
+                            this.$el.style.setProperty(
+                                'display',
+                                display,
+                                displayPriority,
+                            )
+                            this.$el.style.setProperty('visibility', 'visible')
+                        } else {
+                            this.$el.style.setProperty(
+                                'display',
+                                'none',
+                                'important',
+                            )
+                        }
+                    })
+                    this.$el._x_isShown = isShown
+                })
+
+                return
+            }
+
             const display = this.computedStyle.display
 
             const show = () => {
@@ -72,7 +271,13 @@ export default (Alpine) => {
                 },
             )
 
-            Alpine.effect(() => toggle(this.isShown))
+            this.transitionEffect = Alpine.effect(() => {
+                if (this.isDestroyed) {
+                    return
+                }
+
+                toggle(this.isShown)
+            })
         },
 
         configureAnimations() {
@@ -94,17 +299,25 @@ export default (Alpine) => {
                     // Calling `el.getBoundingClientRect()` from outside `requestAnimationFrame()` can
                     // occasionally cause the page to scroll to the top.
                     requestAnimationFrame(() => {
+                        if (this.isDestroyed) {
+                            return
+                        }
+
                         const getTop = () =>
                             this.$el.getBoundingClientRect().top
                         const oldTop = getTop()
 
                         onSuccess(({ onRender }) => {
+                            if (this.isDestroyed) {
+                                return
+                            }
+
                             // `onRender` runs once the DOM has been morphed, inside a
                             // `requestAnimationFrame()` before the browser paints, so the
                             // new position can be measured and the animation started
                             // without the notification flashing in its final position.
                             onRender(() => {
-                                if (!this.isShown) {
+                                if (this.isDestroyed || !this.isShown) {
                                     return
                                 }
 
@@ -153,19 +366,27 @@ export default (Alpine) => {
         },
 
         close(isImmediate = false) {
-            const dispatchClosedEvent = () =>
-                window.dispatchEvent(
-                    new CustomEvent('notificationClosed', {
-                        detail: {
-                            id: notification.id,
-                        },
-                    }),
-                )
+            if (this.isClosing) {
+                return
+            }
+
+            this.isClosing = true
+
+            clearTimeout(this.closeTimeout)
+            clearTimeout(this.durationTimeout)
+            this.durationTimeout = null
+            this.durationStartedAt = null
+
+            const livewireRoot = Alpine.findClosest(this.$el, (element) =>
+                element.hasAttribute('wire:id'),
+            )
+            const queueDismissal = () =>
+                queueNotificationDismissal(notification.id, livewireRoot)
 
             if (isImmediate === true) {
                 this.isShown = false
 
-                dispatchClosedEvent()
+                queueDismissal()
 
                 return
             }
@@ -174,14 +395,34 @@ export default (Alpine) => {
             // notifications modal, are part of a list, so they are removed
             // from it as soon as possible instead of fading out first.
             if (this.$root.classList.contains('fi-inline')) {
-                dispatchClosedEvent()
+                queueDismissal()
 
                 return
             }
 
             this.isShown = false
 
-            setTimeout(dispatchClosedEvent, this.transitionDuration)
+            this.closeTimeout = setTimeout(
+                queueDismissal,
+                this.transitionDuration,
+            )
+        },
+
+        dismiss() {
+            const element = this.focusOrigin
+
+            this.focusOrigin = null
+
+            if (
+                this.$el.contains(document.activeElement) &&
+                element instanceof HTMLElement &&
+                element.isConnected &&
+                !this.$el.contains(element)
+            ) {
+                element.focus({ preventScroll: true })
+            }
+
+            this.close()
         },
 
         markAsRead() {
@@ -205,7 +446,14 @@ export default (Alpine) => {
         },
 
         destroy() {
+            this.isDestroyed = true
+            // Keep the pending dismissal if Livewire removes this notification
+            // before its transition ends.
+            clearTimeout(this.durationTimeout)
+            this.durationTimeout = null
             this.unsubscribeLivewireHook?.()
+            this.unsubscribeLivewireHook = null
+            Alpine.release(this.transitionEffect)
         },
-    }))
+    }
 }

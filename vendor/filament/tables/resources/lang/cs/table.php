@@ -6,10 +6,30 @@ return [
 
         'heading' => 'Sloupce',
 
+        'position' => 'Pozice :position z :count.',
+
+        'position_in_group' => 'Pozice :position z :count ve skupině :group.',
+
+        'reordered' => ':column je nyní na pozici :position z :count.',
+
+        'reordered_deferred' => ':column je nyní na pozici :position z :count. Změny uložíte tlačítkem Použít sloupce.',
+
+        'reordered_in_group' => ':column je nyní na pozici :position z :count ve skupině :group.',
+
+        'reordered_in_group_deferred' => ':column je nyní na pozici :position z :count ve skupině :group. Změny uložíte tlačítkem Použít sloupce.',
+
         'actions' => [
 
             'apply' => [
                 'label' => 'Použít sloupce',
+            ],
+
+            'move_up' => [
+                'label' => 'Posunout :column nahoru',
+            ],
+
+            'move_down' => [
+                'label' => 'Posunout :column dolů',
             ],
 
             'reorder' => [
@@ -30,6 +50,13 @@ return [
             'label' => 'Akce|Akce',
         ],
 
+        'editable' => [
+            'saving' => 'Ukládá se změna...',
+            'saved' => 'Změna uložena.',
+            'failure' => 'Uložení se nepodařilo potvrdit. Před dalším pokusem obnovte stránku.',
+            'unavailable' => 'Tuto položku už nelze upravit.',
+        ],
+
         'icon' => [
 
             'boolean' => [
@@ -41,7 +68,7 @@ return [
 
         'select' => [
 
-            'loading_message' => 'Načítává se...',
+            'loading_message' => 'Načítá se...',
 
             'no_options_message' => 'Nejsou dostupné žádné možnosti.',
 
@@ -62,7 +89,7 @@ return [
                 'expand_list' => 'Zobrazit o :count více',
             ],
 
-            'more_list_items' => 'a 1 další|a :count další| a :count dalších',
+            'more_list_items' => 'a 1 další|a :count další|a :count dalších',
         ],
 
     ],
@@ -95,7 +122,7 @@ return [
 
         'subheadings' => [
             'all' => 'Všechny :label',
-            'group' => ':group shrnutí',
+            'group' => 'Shrnutí: :group',
             'page' => 'Tato stránka',
         ],
 
@@ -131,6 +158,14 @@ return [
             'label' => 'Přesunout položku :key',
         ],
 
+        'move_record_up' => [
+            'label' => 'Posunout :label nahoru',
+        ],
+
+        'move_record_down' => [
+            'label' => 'Posunout :label dolů',
+        ],
+
         'filter' => [
             'label' => 'Filtrovat',
         ],
@@ -157,7 +192,7 @@ return [
 
         'heading' => 'Žádné záznamy nenalezeny',
 
-        'description' => 'Začněte vytvořením :modelu.',
+        'description' => 'Začněte vytvořením záznamu (:model).',
 
     ],
 
@@ -239,9 +274,14 @@ return [
 
     ],
 
-    'loading' => 'Načítává se...',
+    'loading' => 'Načítá se...',
 
     'reorder_indicator' => 'Vyberte a přesuňte položky.',
+
+    'reordering' => [
+        'position' => ':label, pozice :position z :count.',
+        'moved' => ':label je nyní na pozici :position z :count.',
+    ],
 
     'result_count' => '{0} Žádné výsledky|{1} :count výsledek|[2,4] :count výsledky|[5,*] :count výsledků',
 
@@ -252,7 +292,7 @@ return [
         'actions' => [
 
             'select_all' => [
-                'label' => 'Označit všechny :count',
+                'label' => 'Vybrat vše (:count)',
             ],
 
             'deselect_all' => [

@@ -12,6 +12,8 @@ use OpenApi\Undefined;
 
 /**
  * Ensures that all tags used on operations also exist in the global <code>tags</code> list.
+ *
+ * @deprecated since 7.0, removed in 8.0 - write an augmenter instead, see `OpenApi\Builder::withAugmenters()`
  */
 class AugmentTags
 {
@@ -20,6 +22,9 @@ class AugmentTags
 
     protected bool $withDescription;
 
+    /**
+     * @param array<string> $whitelist
+     */
     public function __construct(array $whitelist = [], bool $withDescription = true)
     {
         $this->whitelist = $whitelist;
@@ -78,6 +83,8 @@ class AugmentTags
 
     /**
      * Whitelist tags to keep even if not used. <code>*</code> may be used to keep all unused.
+     *
+     * @param array<string> $whitelist
      */
     public function setWhitelist(array $whitelist): AugmentTags
     {
@@ -96,7 +103,11 @@ class AugmentTags
         return $this;
     }
 
-    private function removeUnusedTags(array $usedTagNames, array $declaredTags, Analysis $analysis): void
+    /**
+     * @param array<string> $usedTagNames
+     * @param array<OA\Tag> $declaredTags
+     */
+    protected function removeUnusedTags(array $usedTagNames, array $declaredTags, Analysis $analysis): void
     {
         if (in_array('*', $this->whitelist)) {
             return;

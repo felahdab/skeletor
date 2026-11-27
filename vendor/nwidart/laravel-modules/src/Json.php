@@ -6,6 +6,7 @@ use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
 use Nwidart\Modules\Exceptions\InvalidJsonException;
 
+/** @phpstan-consistent-constructor */
 class Json
 {
     /**
@@ -20,11 +21,15 @@ class Json
 
     /**
      * The attributes collection.
+     *
+     * @var Collection<string, mixed>|null
      */
     protected ?Collection $attributes = null;
 
     /**
      * The constructor.
+     *
+     * @param  string  $path
      */
     public function __construct($path, ?Filesystem $filesystem = null)
     {
@@ -61,6 +66,8 @@ class Json
 
     /**
      * Set path.
+     *
+     * @param  string  $path
      */
     public function setPath($path): self
     {
@@ -88,6 +95,8 @@ class Json
     /**
      *  Decode contents as array.
      *
+     * @return array<string, mixed>
+     *
      * @throws InvalidJsonException
      */
     public function decodeContents(): array
@@ -106,6 +115,8 @@ class Json
      * Get file contents as array, either from the cache or from
      * the json content file if the cache is disabled.
      *
+     * @return array<string, mixed>
+     *
      * @throws \Exception
      */
     public function getAttributes(): array
@@ -115,6 +126,8 @@ class Json
 
     /**
      * Convert the given array data to pretty json.
+     *
+     * @param  array<string, mixed>|null  $data
      */
     public function toJsonPretty(?array $data = null): string
     {
@@ -123,6 +136,8 @@ class Json
 
     /**
      * Update json contents from array data.
+     *
+     * @param  array<string, mixed>  $data
      */
     public function update(array $data): bool
     {
@@ -133,10 +148,22 @@ class Json
 
     /**
      * Set a specific key & value.
+     *
+     * @param  mixed  $value
      */
     public function set(string $key, $value): self
     {
         $this->attributes->offsetSet($key, $value);
+
+        return $this;
+    }
+
+    /**
+     * Remove a specific key.
+     */
+    public function forget(string $key): self
+    {
+        $this->attributes->forget($key);
 
         return $this;
     }
@@ -151,6 +178,8 @@ class Json
 
     /**
      * Handle magic method __get.
+     *
+     * @return mixed
      */
     public function __get(string $key)
     {
@@ -159,6 +188,9 @@ class Json
 
     /**
      * Get the specified attribute from json file.
+     *
+     * @param  mixed  $default
+     * @return mixed
      */
     public function get(string $key, $default = null)
     {
@@ -167,19 +199,23 @@ class Json
 
     /**
      * Handle call to __call method.
+     *
+     * @param  array<int, mixed>  $arguments
+     * @return mixed
      */
     public function __call(string $method, array $arguments = [])
     {
         if (method_exists($this, $method)) {
-            return call_user_func_array([$this, $method], $arguments);
+            return $this->$method(...$arguments);
         }
 
-        return call_user_func_array([$this->attributes, $method], $arguments);
+        return $this->attributes->$method(...$arguments);
     }
 
     /**
      * Handle call to __toString method.
      */
+    #[\Override]
     public function __toString(): string
     {
         return $this->getContents();

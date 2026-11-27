@@ -2,6 +2,243 @@
 
 ---
 
+## Version 3.4.5 - Patch Release
+
+Kubernetes & cloud-native patch on top of `3.4.4`: liveness / readiness
+probes (HTTP + CLI), consumer autoscaling recommendations, Laravel Cloud
+DSN auto-hydration, and a multi-region connection resolver with cool-down
+failover. Backwards-compatible; new behaviour is opt-in via config.
+
+### Compatibility
+
+- **PHP**: 7.3 through 8.5
+- **Laravel**: 8.x through 13.x (Lumen 8.x+)
+- Every new file under `src/` parses as PHP 7.3 (verified via
+  `scripts/check-php73-compat.php`).
+- `require-dev` now lists `illuminate/http` and `illuminate/routing` so the
+  package can register HTTP probe routes in CI.
+
+### Kubernetes-ready consumer lifecycle
+
+- New `HealthState` (singleton + on-disk JSON snapshot).
+- `ConsumerLifecycle::withHealth($state)` stamps the state on start, ready,
+  every message (heartbeat + processed counter), errors, requestStop, and
+  shutdown — making the existing hooks K8s-probe ready out of the box.
+
+### Liveness / readiness probe endpoints
+
+- New `Bschmitt\Amqp\Http\Controllers\HealthController` with:
+  - `GET {prefix}/live`  → 200 / 503 liveness
+  - `GET {prefix}/ready` → 200 / 503 readiness
+  - `GET {prefix}/`      → combined snapshot
+- Service provider auto-registers the routes when `amqp.probes.enabled` is
+  true; supports a custom prefix, middleware stack, state file, queue
+  watch list, and max-backlog threshold.
+
+### CLI probe for exec sidecars
+
+- New `php artisan amqp:health` Artisan command with `--probe=live|ready`,
+  `--all`, `--queue=`, `--backlog=`, `--heartbeat-age=`, and `--state-file=`.
+- Exits 0/1 — compatible with `livenessProbe.exec.command` /
+  `readinessProbe.exec.command`.
+
+### Consumer autoscaling recommendations
+
+- New `AutoscalingAdvisor`: depth-per-consumer heuristic + lag threshold,
+  `min`/`max` clamps, scale-down grace, KEDA RabbitMQ trigger emitter.
+- New `php artisan amqp:scale` CLI: human table by default, `--json` and
+  `--keda` modes, `--fail-on-scale-up` for CI gating.
+
+### Laravel Cloud / managed hosting
+
+- New `LaravelCloud` detector recognises Laravel Cloud, Forge, Vapor,
+  Render, Fly.io.
+- Auto-hydrates the configured connection from `AMQP_URL` /
+  `CLOUDAMQP_URL` / `RABBITMQ_URL` on `register()` (opt out via
+  `amqp.cloud.auto_hydrate => false`).
+- DSN parser handles `amqp(s)://`, URL-encoded credentials, and the
+  `%2F` vhost convention used by CloudAMQP.
+
+### Multi-region deployment support
+
+- New `MultiRegionConnection`: ordered region keys with locality
+  preference (`LARAVEL_CLOUD_REGION` / `AWS_REGION` matching), cool-down
+  blacklist, `pick()`, `each()`, and `withFailover($callback)` retry loop.
+
+### Configuration
+
+`config/amqp.php` gains four opt-in blocks:
+
+- `probes` — enabled, prefix, middleware, state_file, heartbeat_age, queues, max_backlog
+- `autoscaling` — messages_per_consumer, min_replicas, max_replicas, lag_seconds
+- `regions` — enabled, connections, primary, cooldown_seconds
+- `cloud` — auto_hydrate
+
+### Tests
+
+- New: `HealthStateTest`, `HealthCheckTest`, `AutoscalingAdvisorTest`,
+  `LaravelCloudTest`, `MultiRegionConnectionTest`,
+  `ConsumerLifecycleHealthTest`, `Http\HealthControllerTest`,
+  `Console\AmqpHealthCommandTest`, `Console\AmqpScaleCommandTest`.
+- Unit suite additions: **58 tests / 152 assertions**.
+- Full unit suite remains green at **594 tests / 1451 assertions**.
+
+### Migration
+
+No migration required. Probes, autoscaling, multi-region, and cloud
+hydration are all opt-in (or auto-detected from already-installed
+hosting environments).
+
+---
+
+## Version 3.4.4 - Patch Release
+
+Developer-experience patch on top of `3.4.3`: a full CLI toolkit for message
+inspection, replay, queue watching, payload diffing, schema debugging, and RPC
+testing. Backwards-compatible and no migration required.
+
+### Highlights
+
+- New `amqp:explore` command for Telescope-like `MessageStore` inspection
+  (filters, single-id view, JSON mode, optional body rendering).
+- New `amqp:replay` command to re-publish messages from the store
+  (`--routing`, `--id`, `--target`, `--exchange`, `--dry-run`).
+- New `amqp:inspect` command for live queue watch snapshots using
+  `queueMetrics()` + Management API data.
+- New `amqp:diff` command and `Support\MessageDiff` for structural comparison
+  of message body, headers, and AMQP properties.
+- New `amqp:schema:debug` command for interactive/file/store payload
+  validation against typed contract `schema()` definitions.
+- New `amqp:rpc:console` command for one-shot interactive RPC probing via
+  `RpcClient`.
+
+### Tests
+
+- Added focused command/unit coverage for all new DX features:
+  `MessageDiffTest`, `AmqpExploreCommandTest`, `AmqpReplayCommandTest`,
+  `AmqpInspectCommandTest`, `AmqpDiffCommandTest`,
+  `AmqpSchemaCommandTest`, `AmqpRpcCommandTest`.
+- Unit suite now includes **536 tests / 1299 assertions**.
+
+### Compatibility
+
+- PHP 7.3 parsing coverage updated in `scripts/check-php73-compat.php` for all
+  new command + support + test files.
+
+---
+
+## Version 3.4.3 - Patch Release
+
+Observability patch on top of `3.4.2`: Laravel Pulse integration, a native
+OpenTelemetry bridge, and a correlation-chain visualiser. Fully
+backwards-compatible — no migration required.
+
+### Compatibility
+
+- **PHP**: 7.3 through 8.5
+- **Laravel**: 8.x through 13.x (Lumen 8.x+)
+- **Optional**: `laravel/pulse` (auto-detected) and `open-telemetry/api`
+  (auto-detected). The package degrades gracefully when neither is installed.
+- Every new file under `src/` parses as PHP 7.3 (verified via
+  `scripts/check-php73-compat.php`).
+
+### Laravel Pulse integration
+
+- New namespace `Bschmitt\Amqp\Pulse` with `AmqpPulseRecorder`.
+- Auto-subscribed in `AmqpServiceProvider::registerPulseRecorder()` to:
+  `MessagePublished`, `MessageHandled`, `MessageFailed`,
+  `RpcCallCompleted`, `RpcCallFailed`, `DeadLetterDetected`.
+- Metric types: `amqp_publish`, `amqp_handle`, `amqp_fail`, `amqp_rpc`,
+  `amqp_rpc_fail`, `amqp_dlq` — readable from `Pulse::values($type)` or
+  any custom Pulse card.
+- Silent no-op when `laravel/pulse` is missing.
+- Opt out with `amqp.pulse_integration => false`.
+
+### Native OpenTelemetry exporter support
+
+- New `Bschmitt\Amqp\Support\OpenTelemetryTracePropagator` implements
+  `TracePropagatorInterface` and bridges to `open-telemetry/api`
+  (`Globals::propagator()` + `Context::getCurrent()`) when installed.
+- Falls back to `W3cTracePropagator` when the SDK is absent, so the same
+  binding works in stripped-down environments and CI.
+- `CallbackTracePropagator` is retained for custom APMs.
+
+### Correlation ID visualisation
+
+- New `Bschmitt\Amqp\Support\CorrelationChain`:
+  - `entriesFor($id)` — time-ordered entries for a correlation id
+  - `tree($id)` — causation forest built from `x-causation-id` headers
+  - `render($forest)` — ASCII tree renderer (├──, └──, │)
+  - `summarize($id)` — counts, routings, first/last timestamps, duration_ms
+- New Artisan command `php artisan amqp:trace {correlation_id}` with
+  `--summary`, `--json`, and `--limit` options. Exits `1` when the store has
+  no entries for the requested id (CI-friendly).
+
+### Tests
+
+- New: `AmqpPulseRecorderTest`, `OpenTelemetryTracePropagatorTest`,
+  `CorrelationChainTest`, `AmqpTraceCommandTest`.
+- Unit suite additions: **28 tests / 82 assertions**.
+- Full unit suite remains green at **497 tests / 1164 assertions**.
+
+### Migration
+
+No migration required. All features are opt-in (or auto-detected from
+already-installed packages).
+
+---
+
+## Version 3.4.2 - Patch Release
+
+Observability patch on top of `3.4.1`: consumer lag metrics, DLQ
+inspection/summarization, RPC latency histograms, and two new Artisan
+commands. Fully backwards-compatible — no migration required.
+
+### Compatibility
+
+- **PHP**: 7.3 through 8.5
+- **Laravel**: 8.x through 13.x (Lumen 8.x+)
+- Every new file under `src/` parses as PHP 7.3 (verified via
+  `scripts/check-php73-compat.php`).
+
+### Consumer lag monitoring
+
+- `QueueMetrics::lag()`, `lagSeconds()`, `oldestMessageAgeSeconds()`, `isLagging()`
+- `lag`, `lag_seconds`, `oldest_message_age_seconds` in `QueueMetrics::toArray()`
+- `MonitoringDashboard::lagThresholds()` + `lagging` key in snapshots
+- `php artisan amqp:monitor --lag-threshold` / `--lag-seconds` / `--lag-age` (exit `1` when breaching)
+
+### Dead-letter queue monitoring
+
+- `DeadLetterManager::peek()` — non-destructive `basic_get` + requeue
+- `DeadLetterManager::summarize()` — group by `x-death` reason, origin, `x-last-error`
+- `Amqp::peekQueue()` low-level helper
+- Events: `DeadLetterDetected`, `DeadLetterReplayed`, `DeadLetterPurged`
+- `php artisan amqp:dlq {inspect|peek|summary|replay|purge}`
+- `MonitoringDashboard::deadLetters()` + `dead_letters` block in snapshots
+
+### RPC latency tracking
+
+- `RpcLatencyRecorder` + `Amqp::rpcMetrics()` with p50/p95/p99 estimates
+- `RpcCallResult::durationMs()` / `failed()` / `errorClass()`
+- `RpcClient::call()` and `RpcDispatcher::call()` record timings automatically
+- Server handler timings under `{Service}::{Request}:serve`
+- Events: `RpcCallStarted`, `RpcCallCompleted`, `RpcCallFailed`
+- `php artisan amqp:monitor --rpc`
+
+### Tests
+
+- Extended: `QueueMetricsTest`, `DeadLetterManagerTest`, `MonitoringDashboardTest`,
+  `RpcClientTest`, `RpcDispatcherTest`
+- New: `RpcLatencyRecorderTest`
+- Unit suite additions: **49 tests / 113 assertions** in the touched files above
+
+### Migration
+
+No migration required. All features are opt-in.
+
+---
+
 ## Version 3.4.0 - Minor Release
 
 A consolidated release that lands the original twenty roadmap features plus

@@ -19,26 +19,28 @@ class TestMakeCommand extends GeneratorCommand
 
     protected $description = 'Create a new test class for the specified module.';
 
+    #[\Override]
     public function getDefaultNamespace(): string
     {
         if ($this->option('feature')) {
             return config('modules.paths.generator.test-feature.namespace')
-                ?? config('modules.paths.generator.test-feature.path', 'tests/Feature');
+                ?? $this->strip_app_folder(config('modules.paths.generator.test-feature.path', 'tests/Feature'));
         }
 
         return config('modules.paths.generator.test-unit.namespace')
-            ?? config('modules.paths.generator.test-unit.path', 'tests/Unit');
+            ?? $this->strip_app_folder(config('modules.paths.generator.test-unit.path', 'tests/Unit'));
     }
 
     /**
      * Get the console command arguments.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getArguments()
     {
         return [
-            ['name', InputArgument::REQUIRED, 'The name of the form request class.'],
+            ['name', InputArgument::REQUIRED, 'The name of the test class.'],
             ['module', InputArgument::OPTIONAL, 'The name of module will be used.'],
         ];
     }
@@ -46,8 +48,9 @@ class TestMakeCommand extends GeneratorCommand
     /**
      * Get the console command options.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getOptions()
     {
         return [
@@ -58,9 +61,10 @@ class TestMakeCommand extends GeneratorCommand
     /**
      * @return mixed
      */
+    #[\Override]
     protected function getTemplateContents()
     {
-        $module = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $module = $this->moduleRepository()->findOrFail($this->getModuleName());
         $stub = '/tests/'.(($this->option('feature')) ? 'feature' : 'unit').'.stub';
 
         return (new Stub($stub, [
@@ -72,9 +76,10 @@ class TestMakeCommand extends GeneratorCommand
     /**
      * @return mixed
      */
+    #[\Override]
     protected function getDestinationFilePath()
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
 
         if ($this->option('feature')) {
             $testPath = GenerateConfigReader::read('test-feature');

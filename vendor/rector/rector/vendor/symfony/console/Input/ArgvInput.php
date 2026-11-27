@@ -8,9 +8,9 @@
  * For the full copyright and license information, please view the LICENSE
  * file that was distributed with this source code.
  */
-namespace RectorPrefix202608\Symfony\Component\Console\Input;
+namespace RectorPrefix202611\Symfony\Component\Console\Input;
 
-use RectorPrefix202608\Symfony\Component\Console\Exception\RuntimeException;
+use RectorPrefix202611\Symfony\Component\Console\Exception\RuntimeException;
 /**
  * ArgvInput represents an input coming from the CLI arguments.
  *
@@ -158,7 +158,7 @@ class ArgvInput extends Input
                 $symfonyCommandName = $this->arguments['command'] ?? null;
                 unset($all[$key]);
             }
-            if (\count($all)) {
+            if ($all) {
                 if ($symfonyCommandName) {
                     $message = \sprintf('Too many arguments to "%s" command, expected arguments "%s".', $symfonyCommandName, implode('" "', array_keys($all)));
                 } else {
@@ -208,7 +208,7 @@ class ArgvInput extends Input
         if (null !== $value && !$option->acceptValue()) {
             throw new RuntimeException(\sprintf('The "--%s" option does not accept a value.', $name));
         }
-        if (\in_array($value, ['', null], \true) && $option->acceptValue() && \count($this->parsed)) {
+        if (\in_array($value, ['', null], \true) && $option->acceptValue() && $this->parsed) {
             // if option accepts an optional or mandatory argument
             // let's see if there is one provided
             $next = array_shift($this->parsed);
@@ -259,7 +259,7 @@ class ArgvInput extends Input
         return null;
     }
     /**
-     * @param string|mixed[] $values
+     * @param mixed[]|string $values
      */
     public function hasParameterOption($values, bool $onlyParams = \false): bool
     {
@@ -281,15 +281,15 @@ class ArgvInput extends Input
         return \false;
     }
     /**
-     * @param string|mixed[] $values
-     * @param string|bool|int|float|mixed[]|null $default
+     * @param mixed[]|string $values
+     * @param mixed[]|bool|float|int|string|null $default
      * @return mixed
      */
     public function getParameterOption($values, $default = \false, bool $onlyParams = \false)
     {
         $values = (array) $values;
         $tokens = $this->tokens;
-        while (0 < \count($tokens)) {
+        while ($tokens) {
             $token = array_shift($tokens);
             if ($onlyParams && '--' === $token) {
                 return $default;

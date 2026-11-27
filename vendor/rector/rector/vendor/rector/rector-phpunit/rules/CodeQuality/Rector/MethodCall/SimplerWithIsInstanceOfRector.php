@@ -13,8 +13,8 @@ use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\Return_;
 use Rector\PHPUnit\NodeAnalyzer\TestsNodeAnalyzer;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\PHPUnit\Tests\CodeQuality\Rector\MethodCall\SimplerWithIsInstanceOfRector\SimplerWithIsInstanceOfRectorTest
  */
@@ -97,7 +97,7 @@ CODE_SAMPLE
         return $node;
     }
     /**
-     * @return \PhpParser\Node|null|\PhpParser\Node\Name
+     * @return \PhpParser\Node|\PhpParser\Node\Name|null
      */
     private function matchCallbackSoleInstanceofCheckClassName(Expr $expr)
     {
@@ -115,7 +115,7 @@ CODE_SAMPLE
         return $this->matchSoleInstanceofCheckClassName($innerClosure);
     }
     /**
-     * @return \PhpParser\Node|null|\PhpParser\Node\Expr|\PhpParser\Node\Name
+     * @return \PhpParser\Node|\PhpParser\Node\Expr|\PhpParser\Node\Name|null
      */
     private function matchSoleInstanceofCheckClassName(Closure $innerClosure)
     {

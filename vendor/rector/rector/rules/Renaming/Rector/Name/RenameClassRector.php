@@ -14,12 +14,13 @@ use PhpParser\Node\Stmt\Property;
 use PHPStan\Reflection\ReflectionProvider;
 use Rector\Configuration\RenamedClassesDataCollector;
 use Rector\Contract\Rector\ConfigurableRectorInterface;
+use Rector\Exception\Configuration\InvalidConfigurationException;
 use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\Rector\AbstractRector;
 use Rector\Renaming\NodeManipulator\ClassRenamer;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\ConfiguredCodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
-use RectorPrefix202608\Webmozart\Assert\Assert;
+use Rector\RuleDoc\CodeSample\ConfiguredCodeSample;
+use Rector\RuleDoc\RuleDefinition;
+use RectorPrefix202611\Webmozart\Assert\Assert;
 /**
  * @see \Rector\Tests\Renaming\Rector\Name\RenameClassRector\RenameClassRectorTest
  */
@@ -110,6 +111,11 @@ CODE_SAMPLE
     {
         Assert::allString($configuration);
         Assert::allString(array_keys($configuration));
+        foreach ($configuration as $oldClass => $newClass) {
+            if ($oldClass === $newClass) {
+                throw new InvalidConfigurationException(sprintf('Rename "%s" class to a different one, as the old and new class name are the same', $oldClass));
+            }
+        }
         $this->renamedClassesDataCollector->addOldToNewClasses($configuration);
     }
     /**
@@ -117,7 +123,8 @@ CODE_SAMPLE
      */
     private function shouldSkipClassConstFetchForMissingConstantName(FullyQualified $fullyQualified, array $oldToNewClasses): bool
     {
-        if (!$this->reflectionProvider->hasClass($fullyQualified->toString())) {
+        $oldClass = $fullyQualified->toString();
+        if (!$this->reflectionProvider->hasClass($oldClass)) {
             return \false;
         }
         // not part of class const fetch (e.g. SomeClass::SOME_VALUE)
@@ -125,20 +132,17 @@ CODE_SAMPLE
         if (!is_string($constFetchName)) {
             return \false;
         }
-        foreach ($oldToNewClasses as $oldClass => $newClass) {
-            if (!$this->isName($fullyQualified, $oldClass)) {
-                continue;
-            }
-            if (!$this->reflectionProvider->hasClass($newClass)) {
-                continue;
-            }
-            $classReflection = $this->reflectionProvider->getClass($newClass);
-            $oldClassReflection = $this->reflectionProvider->getClass($oldClass);
-            if ($oldClassReflection->hasConstant($constFetchName) && !$classReflection->hasConstant($constFetchName)) {
-                // should be skipped as new class does not have access to the constant
-                return \true;
-            }
+        // the node name is looked up directly, same as the rename itself does, instead of scanning the whole map
+        $newClass = $oldToNewClasses[$oldClass] ?? null;
+        if ($newClass === null) {
+            return \false;
         }
-        return \false;
+        if (!$this->reflectionProvider->hasClass($newClass)) {
+            return \false;
+        }
+        $classReflection = $this->reflectionProvider->getClass($newClass);
+        $oldClassReflection = $this->reflectionProvider->getClass($oldClass);
+        // should be skipped as new class does not have access to the constant
+        return $oldClassReflection->hasConstant($constFetchName) && !$classReflection->hasConstant($constFetchName);
     }
 }

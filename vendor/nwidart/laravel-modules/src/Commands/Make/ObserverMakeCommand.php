@@ -36,22 +36,24 @@ class ObserverMakeCommand extends GeneratorCommand
     /**
      * Get the console command arguments.
      *
-     * @return array
+     * @return array<int, array<int, mixed>>
      */
+    #[\Override]
     protected function getArguments()
     {
         return [
             ['name', InputArgument::REQUIRED, 'The observer name will be created.'],
-            ['module', InputArgument::OPTIONAL, 'The name of module will be created.'],
+            ['module', InputArgument::OPTIONAL, 'The name of module will be used.'],
         ];
     }
 
     /**
      * @return mixed
      */
+    #[\Override]
     protected function getTemplateContents()
     {
-        $module = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $module = $this->moduleRepository()->findOrFail($this->getModuleName());
 
         return (new Stub('/observer.stub', [
             'NAMESPACE' => $this->getClassNamespace($module),
@@ -66,11 +68,11 @@ class ObserverMakeCommand extends GeneratorCommand
      */
     public function getModelNamespace(): string
     {
-        $moduleNamespace = $this->laravel['modules']->config('namespace'); // 'Modules'
-        $moduleName = $this->laravel['modules']->findOrFail($this->getModuleName());
+        $moduleNamespace = $this->moduleRepository()->config('namespace'); // 'Modules'
+        $moduleName = $this->moduleRepository()->findOrFail($this->getModuleName());
 
-        $path = $this->laravel['modules']->config('paths.generator.model.path', 'Entities'); // current is 'app/Models'
-        $appFolder = $this->laravel['modules']->config('paths.app_folder', 'app/');
+        $path = $this->moduleRepository()->config('paths.generator.model.path', 'Entities'); // current is 'app/Models'
+        $appFolder = $this->moduleRepository()->config('paths.app_folder', 'app/');
 
         if (str_starts_with($path, $appFolder)) {
             $path = substr($path, strlen($appFolder)); // has 'Models'
@@ -89,9 +91,6 @@ class ObserverMakeCommand extends GeneratorCommand
         return Str::studly($this->argument('name'));
     }
 
-    /**
-     * @return mixed|string
-     */
     private function getModelVariable(): string
     {
         return '$'.Str::lower($this->argument('name'));
@@ -100,9 +99,10 @@ class ObserverMakeCommand extends GeneratorCommand
     /**
      * @return mixed
      */
+    #[\Override]
     protected function getDestinationFilePath()
     {
-        $path = $this->laravel['modules']->getModulePath($this->getModuleName());
+        $path = $this->moduleRepository()->getModulePath($this->getModuleName());
 
         $observerPath = GenerateConfigReader::read('observer');
 
@@ -117,18 +117,18 @@ class ObserverMakeCommand extends GeneratorCommand
         return Str::studly($this->argument('name')).'Observer.php';
     }
 
+    #[\Override]
     public function handle(): int
     {
         $this->components->info('Creating observer...');
 
-        parent::handle();
-
-        return 0;
+        return parent::handle();
     }
 
     /**
      * Get default namespace.
      */
+    #[\Override]
     public function getDefaultNamespace(): string
     {
 

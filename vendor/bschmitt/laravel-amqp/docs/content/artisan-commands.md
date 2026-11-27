@@ -1,6 +1,6 @@
 # Artisan Commands
 
-Laravel AMQP ships with **five artisan commands** so you can run workers, fire off messages, and clean up queues without writing a single line of bootstrap code.
+Laravel AMQP ships with a broad set of artisan commands so you can run workers, inspect traffic, replay or diff messages, validate schemas, and test RPC flows without writing bootstrap code.
 
 | Command | What it does |
 |---------|--------------|
@@ -9,6 +9,17 @@ Laravel AMQP ships with **five artisan commands** so you can run workers, fire o
 | `amqp:listen` | Listen on one or more routing keys with an auto-generated queue |
 | `amqp:publish` | Publish a single message from the CLI (debugging / smoke tests) |
 | `amqp:purge` | Empty a queue, with an optional `--force` flag |
+| `amqp:monitor` | Snapshot of process metrics, queue lag, DLQ summaries, and RPC latencies |
+| `amqp:dlq` | Inspect, peek, summarize, replay, or purge a dead-letter queue |
+| `amqp:trace` | Render the causation tree of a correlation id from the `MessageStore` |
+| `amqp:explore` | Query and inspect stored messages (`MessageStore`) with filters and JSON output |
+| `amqp:replay` | Re-publish matching `MessageStore` entries back to AMQP |
+| `amqp:inspect` | Live queue inspector (watch mode) over `queueMetrics()` |
+| `amqp:diff` | Compare two stored messages (body, headers, properties) |
+| `amqp:schema:debug` | Validate a payload against a typed message contract schema |
+| `amqp:rpc:console` | Interactive / one-shot RPC testing from the CLI |
+| `amqp:health` | Liveness / readiness probe (HTTP-equivalent, exits 0/1) |
+| `amqp:scale` | Consumer autoscaling recommendations (with KEDA trigger output) |
 
 All consumer commands dispatch messages to a **handler class** you supply via `--handler`. The handler is resolved through the Laravel container, so constructor dependencies are auto-wired.
 
@@ -275,6 +286,95 @@ The command prints the number of messages that were removed.
 
 ---
 
+## `amqp:monitor` — observability snapshot
+
+Prints a human-readable table or a JSON snapshot of everything the package can observe in-process and via the Management API.
+
+```bash
+php artisan amqp:monitor --queue=orders --queue=orders.dlq
+php artisan amqp:monitor --queue=orders --dlq=orders.dlq --rpc --json
+php artisan amqp:monitor --queue=orders --lag-threshold=1000 --lag-seconds=60
+```
+
+| Option | Description |
+|--------|-------------|
+| `--queue=*` | Queue(s) to include (repeatable) |
+| `--dlq=*` | Treat queue(s) as DLQs — adds a `dead_letters` block with `summarize()` output |
+| `--rpc` | Include `Amqp::rpcMetrics()->snapshot()` in the output |
+| `--lag-threshold=` | Mark queues lagging when `lag > N` |
+| `--lag-seconds=` | Mark queues lagging when estimated time-to-drain exceeds N seconds |
+| `--lag-age=` | Mark queues lagging when head-of-queue age exceeds N seconds |
+| `--json` | Emit the raw snapshot as JSON |
+| `--connection=` | Connection name from `config/amqp.php` |
+
+**Exit code:** `1` when any watched queue breaches a configured lag threshold (useful in cron / CI).
+
+---
+
+## `amqp:dlq` — dead-letter operations
+
+Wraps `Amqp::deadLetters()` for operators who prefer the CLI over PHP.
+
+```bash
+php artisan amqp:dlq inspect orders.dlq
+php artisan amqp:dlq peek    orders.dlq --limit=20
+php artisan amqp:dlq summary orders.dlq --limit=200 --json
+php artisan amqp:dlq replay  orders.dlq --target=orders --limit=50
+php artisan amqp:dlq purge   orders.dlq --force
+```
+
+| Argument / option | Description |
+|-------------------|-------------|
+| `action` | `inspect` (count), `peek`, `summary`, `replay`, or `purge` |
+| `queue` | DLQ name |
+| `--target=` | Required for `replay` — destination work queue |
+| `--limit=` | Sample / replay size (default `10`) |
+| `--exchange=` | Exchange used when replaying |
+| `--force` | Skip confirmation on `purge` |
+| `--json` | JSON output |
+| `--connection=` | Connection override |
+
+`peek` and `summary` are **non-destructive**. `replay` and `purge` mutate broker state.
+
+---
+
+## `amqp:trace` — correlation chain visualisation
+
+Reconstructs the causation tree of a single `correlation_id` from the bound `MessageStoreInterface`. Especially useful when paired with `Amqp::setMessageStore(...)` and `propagate_correlation => true` on publish/consume.
+
+```bash
+php artisan amqp:trace corr_abc123
+php artisan amqp:trace corr_abc123 --summary
+php artisan amqp:trace corr_abc123 --json --limit=50
+```
+
+Sample output:
+
+```
+correlation_id: corr_abc123
+messages: 4 (published=3, consumed=1)
+span: 18.42 ms
+routings: orders.created(1), orders.shipped(2), orders.invoiced(1)
+
+[published] >> orders.created (msg=msg_root)
+├── [published] >> orders.shipped (msg=msg_a)
+│   └── [published] >> orders.invoiced (msg=msg_grand)
+└── [consumed]  << orders.shipped (msg=msg_b)
+```
+
+| Argument / option | Description |
+|-------------------|-------------|
+| `correlation_id`  | The id to visualise (matches `correlation_id` property or `x-correlation-id` header) |
+| `--summary`       | Print counts + timings only, skip the tree |
+| `--json`          | Output `summary` + flat `entries` + nested `tree` as JSON |
+| `--limit=`        | Cap the rendered entries / root nodes (0 = unlimited) |
+
+**Exit code:** `1` when the store has no entries for the requested id — convenient for shell scripts and CI hooks.
+
+The renderer walks each entry's `x-causation-id` header to attach children to their parents. Orphans (children whose causation id references a message the store never recorded) are surfaced as additional roots so nothing is silently dropped.
+
+---
+
 ## Container integration
 
 When you specify a handler by FQCN, the package uses the active container to instantiate it. That means **any constructor-injected dependency** in your handler is resolved automatically — repositories, loggers, HTTP clients, you name it.
@@ -293,6 +393,89 @@ class ProcessOrderHandler implements MessageHandlerInterface
     }
 }
 ```
+
+---
+
+## Developer-experience commands
+
+### `amqp:explore` — message inspector
+
+```bash
+php artisan amqp:explore --limit=50
+php artisan amqp:explore --routing=orders.created --json
+php artisan amqp:explore --id=msg_12_abc --body
+```
+
+Inspect entries captured by the configured `MessageStoreInterface` with filters (`--routing`, `--direction`, `--correlation`, `--since`) and optional full-body rendering.
+
+### `amqp:replay` — republish stored messages
+
+```bash
+php artisan amqp:replay --routing=orders.created --limit=10
+php artisan amqp:replay --id=msg_12_abc --target=orders.recovery --exchange=recovery-x
+php artisan amqp:replay --routing=orders.created --dry-run --json
+```
+
+Replays matching store entries back to AMQP. Supports dry-run mode, target override, and optional connection override.
+
+### `amqp:inspect` — live queue watch
+
+```bash
+php artisan amqp:inspect orders orders.dlq --interval=2 --iterations=10
+php artisan amqp:inspect orders --json --iterations=1
+```
+
+Continuously snapshots `queueMetrics()` for one or more queues in either human table or JSON output.
+
+### `amqp:diff` — compare two messages
+
+```bash
+php artisan amqp:diff msg_1 msg_2
+php artisan amqp:diff msg_1 msg_2 --json
+```
+
+Shows structural diffs across body, headers, and AMQP properties. JSON bodies are path-diffed; non-JSON bodies use a line diff fallback.
+
+### `amqp:schema:debug` — contract schema debugger
+
+```bash
+php artisan amqp:schema:debug App\\Messages\\OrderCreated --payload='{"orderId":"o-1","total":9.99}'
+php artisan amqp:schema:debug App\\Messages\\OrderCreated --payload=@./payload.json --show-schema
+php artisan amqp:schema:debug App\\Messages\\OrderCreated --message-id=msg_12_abc
+```
+
+Validates payloads against `schema()` from typed contracts with explicit error paths. Payload source can be inline JSON, file, or message-store entry.
+
+### `amqp:rpc:console` — RPC tester
+
+```bash
+php artisan amqp:rpc:console users.get '{"id":"u-1"}'
+php artisan amqp:rpc:console users.get --payload=@./request.json --json
+php artisan amqp:rpc:console users.get --raw --timeout=5
+```
+
+Executes one-shot RPC calls via `RpcClient` and prints latency, correlation id, timeout/failure state, and decoded response.
+
+### `amqp:health` — Kubernetes probe
+
+```bash
+php artisan amqp:health                         # readiness probe (exits 0/1)
+php artisan amqp:health --probe=live --heartbeat-age=30
+php artisan amqp:health --queue=orders --backlog=1000
+php artisan amqp:health --all --state-file=/var/run/amqp.json
+```
+
+Drop into `livenessProbe.exec.command` / `readinessProbe.exec.command` for sidecar-less probes. Always emits a JSON body and uses exit codes the kubelet understands.
+
+### `amqp:scale` — autoscaling advisor
+
+```bash
+php artisan amqp:scale orders orders.priority --per-consumer=100
+php artisan amqp:scale orders --keda            # emit KEDA RabbitMQ trigger
+php artisan amqp:scale orders --json --fail-on-scale-up   # CI gate
+```
+
+Pulls `Amqp::queueMetrics()` for each queue and runs the snapshot through `AutoscalingAdvisor` to suggest a replica count (with reasons + a ready-to-paste KEDA trigger spec).
 
 ---
 

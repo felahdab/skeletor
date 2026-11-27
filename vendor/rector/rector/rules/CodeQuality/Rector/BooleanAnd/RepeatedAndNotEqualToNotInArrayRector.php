@@ -13,11 +13,13 @@ use PhpParser\Node\Expr\BooleanNot;
 use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Name;
+use Rector\CodeQuality\NodeFactory\InArrayFromRepeatedCompareFactory;
 use Rector\CodeQuality\ValueObject\ComparedExprAndValueExpr;
+use Rector\NodeTypeResolver\Node\AttributeKey;
 use Rector\PhpParser\Node\BetterNodeFinder;
 use Rector\Rector\AbstractRector;
-use Symplify\RuleDocGenerator\ValueObject\CodeSample\CodeSample;
-use Symplify\RuleDocGenerator\ValueObject\RuleDefinition;
+use Rector\RuleDoc\CodeSample\CodeSample;
+use Rector\RuleDoc\RuleDefinition;
 /**
  * @see \Rector\Tests\CodeQuality\Rector\BooleanAnd\RepeatedAndNotEqualToNotInArrayRector\RepeatedAndNotEqualToNotInArrayRectorTest
  */
@@ -27,9 +29,14 @@ final class RepeatedAndNotEqualToNotInArrayRector extends AbstractRector
      * @readonly
      */
     private BetterNodeFinder $betterNodeFinder;
-    public function __construct(BetterNodeFinder $betterNodeFinder)
+    /**
+     * @readonly
+     */
+    private InArrayFromRepeatedCompareFactory $inArrayFromRepeatedCompareFactory;
+    public function __construct(BetterNodeFinder $betterNodeFinder, InArrayFromRepeatedCompareFactory $inArrayFromRepeatedCompareFactory)
     {
         $this->betterNodeFinder = $betterNodeFinder;
+        $this->inArrayFromRepeatedCompareFactory = $inArrayFromRepeatedCompareFactory;
     }
     public function getRuleDefinition(): RuleDefinition
     {
@@ -58,6 +65,10 @@ CODE_SAMPLE
      */
     public function refactor(Node $node): ?BooleanNot
     {
+        // in_array() func call is not allowed in a constant expression
+        if ($this->isInConstantExpression($node)) {
+            return null;
+        }
         if (!$this->isNotEqualOrNotIdentical($node->right)) {
             return null;
         }
@@ -69,26 +80,25 @@ CODE_SAMPLE
         if ($comparedExprAndValueExprs === null) {
             return null;
         }
-        if (count($comparedExprAndValueExprs) < 3) {
+        $args = $this->inArrayFromRepeatedCompareFactory->createInArrayArgs($comparedExprAndValueExprs);
+        if ($args === null) {
             return null;
         }
-        // ensure all compared expr are the same
-        $valueExprs = $this->resolveValueExprs($comparedExprAndValueExprs);
-        /** @var ComparedExprAndValueExpr $firstComparedExprAndValue */
-        $firstComparedExprAndValue = array_pop($comparedExprAndValueExprs);
-        // all compared expr must be equal
-        foreach ($comparedExprAndValueExprs as $comparedExprAndValueExpr) {
-            if (!$this->nodeComparator->areNodesEqual($firstComparedExprAndValue->getComparedExpr(), $comparedExprAndValueExpr->getComparedExpr())) {
-                return null;
-            }
-        }
-        $array = $this->nodeFactory->createArray($valueExprs);
-        $args = $this->nodeFactory->createArgs([$firstComparedExprAndValue->getComparedExpr(), $array]);
         if ($this->isStrictComparison($node)) {
             $args[] = new Arg(new ConstFetch(new Name('true')));
         }
         $inArrayFuncCall = new FuncCall(new Name('in_array'), $args);
         return new BooleanNot($inArrayFuncCall);
+    }
+    private function isInConstantExpression(BooleanAnd $booleanAnd): bool
+    {
+        if ($booleanAnd->getAttribute(AttributeKey::IS_DEFAULT_PROPERTY_VALUE) === \true) {
+            return \true;
+        }
+        if ($booleanAnd->getAttribute(AttributeKey::IS_CLASS_CONST_VALUE) === \true) {
+            return \true;
+        }
+        return $booleanAnd->getAttribute(AttributeKey::IS_PARAM_DEFAULT) === \true;
     }
     private function isNotEqualOrNotIdentical(Expr $expr): bool
     {
@@ -98,23 +108,11 @@ CODE_SAMPLE
         return $expr instanceof NotEqual;
     }
     /**
-     * @param \PhpParser\Node\Expr\BinaryOp\NotIdentical|\PhpParser\Node\Expr\BinaryOp\NotEqual $expr
+     * @param \PhpParser\Node\Expr\BinaryOp\NotEqual|\PhpParser\Node\Expr\BinaryOp\NotIdentical $expr
      */
     private function matchComparedExprAndValueExpr($expr): ComparedExprAndValueExpr
     {
         return new ComparedExprAndValueExpr($expr->left, $expr->right);
-    }
-    /**
-     * @param ComparedExprAndValueExpr[] $comparedExprAndValueExprs
-     * @return Expr[]
-     */
-    private function resolveValueExprs(array $comparedExprAndValueExprs): array
-    {
-        $valueExprs = [];
-        foreach ($comparedExprAndValueExprs as $comparedExprAndValueExpr) {
-            $valueExprs[] = $comparedExprAndValueExpr->getValueExpr();
-        }
-        return $valueExprs;
     }
     /**
      * @return null|ComparedExprAndValueExpr[]
@@ -147,12 +145,12 @@ CODE_SAMPLE
     private function isStrictComparison(BooleanAnd $booleanAnd): bool
     {
         $notIdenticals = $this->betterNodeFinder->findInstanceOf($booleanAnd, NotIdentical::class);
-        $notEquals = $this->betterNodeFinder->findInstanceOf($booleanAnd, NotEqual::class);
-        if ($notIdenticals !== []) {
-            // mix not identical and not equals, keep as is
-            // @see https://3v4l.org/2SoHZ
-            return $notEquals === [];
+        if ($notIdenticals === []) {
+            return \false;
         }
-        return \false;
+        $notEquals = $this->betterNodeFinder->findInstanceOf($booleanAnd, NotEqual::class);
+        // mix not identical and not equals, keep as is
+        // @see https://3v4l.org/2SoHZ
+        return $notEquals === [];
     }
 }

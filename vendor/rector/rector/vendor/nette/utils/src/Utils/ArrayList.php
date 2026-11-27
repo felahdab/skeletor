@@ -5,10 +5,10 @@ declare (strict_types=1);
  * This file is part of the Nette Framework (https://nette.org)
  * Copyright (c) 2004 David Grudl (https://davidgrudl.com)
  */
-namespace RectorPrefix202608\Nette\Utils;
+namespace RectorPrefix202611\Nette\Utils;
 
-use RectorPrefix202608\Nette;
-use function array_splice, array_unshift, count, is_int;
+use RectorPrefix202611\Nette;
+use function count, is_int;
 /**
  * Generic list with integer indices.
  * @template T
