@@ -126,11 +126,7 @@ class Notification extends ViewComponent implements Arrayable, HasEmbeddedView
             $static->view($data['view']);
         }
 
-        $static->viewData(Arr::except($data['viewData'] ?? [], [
-            ...array_keys($static->extractPublicMethods()),
-            $static->viewIdentifier,
-            'attributes',
-        ]));
+        $static->viewData($data['viewData'] ?? []);
         $static->body($data['body'] ?? null);
         $static->color($data['color'] ?? null);
         $static->duration($data['duration'] ?? $static->getDuration());
@@ -260,7 +256,7 @@ class Notification extends ViewComponent implements Arrayable, HasEmbeddedView
 
         $notificationsLivewireComponent = new Notifications;
         $notificationsLivewireComponent->mount();
-        $notificationsLivewireComponent->pullNotifications();
+        $notificationsLivewireComponent->pullNotificationsFromSession();
         $notifications = $notificationsLivewireComponent->notifications;
 
         $expectedNotification = null;
@@ -308,7 +304,7 @@ class Notification extends ViewComponent implements Arrayable, HasEmbeddedView
 
         $notificationsLivewireComponent = new Notifications;
         $notificationsLivewireComponent->mount();
-        $notificationsLivewireComponent->pullNotifications();
+        $notificationsLivewireComponent->pullNotificationsFromSession();
         $notifications = $notificationsLivewireComponent->notifications;
 
         $expectedNotification = null;

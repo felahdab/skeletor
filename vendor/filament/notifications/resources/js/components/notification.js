@@ -1,40 +1,5 @@
 import { once } from 'alpinejs/src/utils/once'
 
-const pendingDismissals = []
-let dismissalTimeout
-
-function queueNotificationDismissal(id, livewireRoot) {
-    pendingDismissals.push({ id, livewireRoot })
-
-    if (dismissalTimeout) {
-        return
-    }
-
-    dismissalTimeout = setTimeout(() => {
-        dismissalTimeout = null
-
-        const ids = [
-            ...new Set(
-                pendingDismissals
-                    .splice(0)
-                    .filter(
-                        ({ livewireRoot }) =>
-                            !livewireRoot || livewireRoot.isConnected,
-                    )
-                    .map(({ id }) => id),
-            ),
-        ]
-
-        if (!ids.length) {
-            return
-        }
-
-        window.dispatchEvent(
-            new CustomEvent('notificationsClosed', { detail: { ids } }),
-        )
-    }, 50)
-}
-
 export default function notificationComponent({ notification }) {
     return {
         isShown: false,
@@ -68,22 +33,12 @@ export default function notificationComponent({ notification }) {
         isDestroyed: false,
 
         init() {
-            // Inline notifications, such as those in the database notifications
-            // modal, are rendered as a list, often dozens at once. Reading their
-            // computed style while Livewire morphs them in forces a style
-            // recalculation for each one. Skip their enter transition as their
-            // closing and repositioning already happen without animation.
-            if (this.$el.classList.contains('fi-inline')) {
-                this.isShown = true
-            } else {
-                this.computedStyle = window.getComputedStyle(this.$el)
+            this.computedStyle = window.getComputedStyle(this.$el)
 
-                this.transitionDuration =
-                    parseFloat(this.computedStyle.transitionDuration) * 1000
+            this.transitionDuration =
+                parseFloat(this.computedStyle.transitionDuration) * 1000
 
-                this.transitionEasing =
-                    this.computedStyle.transitionTimingFunction
-            }
+            this.transitionEasing = this.computedStyle.transitionTimingFunction
 
             this.configureTransitions()
             this.configureAnimations()
@@ -205,42 +160,6 @@ export default function notificationComponent({ notification }) {
         },
 
         configureTransitions() {
-            // Inline notifications appear and disappear without a transition, so
-            // they are shown without reading the element's computed `display`.
-            if (this.$el.classList.contains('fi-inline')) {
-                const display = this.$el.style.getPropertyValue('display')
-                const displayPriority =
-                    this.$el.style.getPropertyPriority('display')
-
-                this.transitionEffect = Alpine.effect(() => {
-                    if (this.isDestroyed) {
-                        return
-                    }
-
-                    const isShown = this.isShown
-
-                    Alpine.mutateDom(() => {
-                        if (isShown) {
-                            this.$el.style.setProperty(
-                                'display',
-                                display,
-                                displayPriority,
-                            )
-                            this.$el.style.setProperty('visibility', 'visible')
-                        } else {
-                            this.$el.style.setProperty(
-                                'display',
-                                'none',
-                                'important',
-                            )
-                        }
-                    })
-                    this.$el._x_isShown = isShown
-                })
-
-                return
-            }
-
             const display = this.computedStyle.display
 
             const show = () => {
@@ -377,16 +296,19 @@ export default function notificationComponent({ notification }) {
             this.durationTimeout = null
             this.durationStartedAt = null
 
-            const livewireRoot = Alpine.findClosest(this.$el, (element) =>
-                element.hasAttribute('wire:id'),
-            )
-            const queueDismissal = () =>
-                queueNotificationDismissal(notification.id, livewireRoot)
+            const dispatchClosedEvent = () =>
+                window.dispatchEvent(
+                    new CustomEvent('notificationClosed', {
+                        detail: {
+                            id: notification.id,
+                        },
+                    }),
+                )
 
             if (isImmediate === true) {
                 this.isShown = false
 
-                queueDismissal()
+                dispatchClosedEvent()
 
                 return
             }
@@ -395,17 +317,23 @@ export default function notificationComponent({ notification }) {
             // notifications modal, are part of a list, so they are removed
             // from it as soon as possible instead of fading out first.
             if (this.$root.classList.contains('fi-inline')) {
-                queueDismissal()
+                dispatchClosedEvent()
 
                 return
             }
 
+            const livewireRoot = this.$el.closest('[wire\\:id]')
+
             this.isShown = false
 
-            this.closeTimeout = setTimeout(
-                queueDismissal,
-                this.transitionDuration,
-            )
+            this.closeTimeout = setTimeout(() => {
+                // Do not deliver an old dismissal to a new host after navigation.
+                if (livewireRoot && !livewireRoot.isConnected) {
+                    return
+                }
+
+                dispatchClosedEvent()
+            }, this.transitionDuration)
         },
 
         dismiss() {
@@ -447,8 +375,8 @@ export default function notificationComponent({ notification }) {
 
         destroy() {
             this.isDestroyed = true
-            // Keep the pending dismissal if Livewire removes this notification
-            // before its transition ends.
+            // Keep the pending `notificationClosed` event so a dismissal is not
+            // lost if Livewire removes this notification before its transition ends.
             clearTimeout(this.durationTimeout)
             this.durationTimeout = null
             this.unsubscribeLivewireHook?.()

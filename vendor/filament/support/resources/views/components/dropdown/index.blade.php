@@ -33,7 +33,7 @@
     {{ $attributes->class(['fi-dropdown']) }}
 >
     <div
-        x-on:mousedown="$event.button === 0 && toggle($event)"
+        x-on:mousedown="if ($event.button === 0) toggle($event)"
         {{ $trigger->attributes->class(['fi-dropdown-trigger']) }}
     >
         {{ $trigger }}
@@ -46,9 +46,6 @@
             x-ref="panel"
             x-transition:enter-start="fi-opacity-0"
             x-transition:leave-end="fi-opacity-0"
-            @if ($menu)
-                role="menu"
-            @endif
             @if ($attributes->has('wire:key'))
                 wire:ignore.self
                 wire:key="{{ $attributes->get('wire:key') }}.panel"

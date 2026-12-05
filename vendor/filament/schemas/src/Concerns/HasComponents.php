@@ -135,10 +135,6 @@ trait HasComponents
                 $componentNestedContainerKey = $nestedContainerKey;
             }
 
-            if (filled($nestedContainerKey)) {
-                $component->prepareChildSchemasForLookup();
-            }
-
             foreach ($component->getChildSchemas() as $childSchema) {
                 $childSchemaName = $childSchema->getKey(isAbsolute: false);
 
@@ -175,15 +171,12 @@ trait HasComponents
      */
     public function getComponent(string | Closure $findComponentUsing, bool $withActions = true, bool $withHidden = false, bool $isAbsoluteKey = false, array $skipComponentsChildContainersWhileSearching = []): Component | Action | ActionGroup | null
     {
-        if (is_string($findComponentUsing)) {
-            if ((! $isAbsoluteKey) && filled($key = $this->getKey())) {
-                $findComponentUsing = "{$key}.$findComponentUsing";
-            }
-
+        if (is_string($findComponentUsing) && (! $isAbsoluteKey) && filled($key = $this->getKey())) {
+            $findComponentUsing = "{$key}.$findComponentUsing";
             $isAbsoluteKey = true;
         }
 
-        if (is_string($findComponentUsing) || $skipComponentsChildContainersWhileSearching) {
+        if ($skipComponentsChildContainersWhileSearching) {
             foreach ($this->getComponents($withActions, $withHidden) as $component) {
                 if ($findComponentUsing instanceof Closure) {
                     if ($findComponentUsing($component)) {
@@ -220,8 +213,6 @@ trait HasComponents
                 $componentInheritanceKey = $component->getInheritanceKey();
 
                 if (blank($componentInheritanceKey) || str_starts_with($findComponentUsing, "{$componentInheritanceKey}.")) {
-                    $component->prepareChildSchemasForLookup();
-
                     foreach ($component->getChildSchemas($withHidden) as $childSchema) {
                         if ($foundComponent = $childSchema->getComponent($findComponentUsing, $withActions, $withHidden, $isAbsoluteKey, $skipComponentsChildContainersWhileSearching)) {
                             return $foundComponent;
@@ -233,7 +224,11 @@ trait HasComponents
             return null;
         }
 
-        return collect($this->getFlatComponents($withActions, $withHidden))->first($findComponentUsing);
+        if (! is_string($findComponentUsing)) {
+            return collect($this->getFlatComponents($withActions, $withHidden))->first($findComponentUsing);
+        }
+
+        return $this->getFlatComponents($withActions, $withHidden, withAbsoluteKeys: true)[$findComponentUsing] ?? null;
     }
 
     /**

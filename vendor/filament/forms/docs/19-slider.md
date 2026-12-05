@@ -16,10 +16,11 @@ Slider::make('slider')
 
 The [noUiSlider](https://refreshless.com/nouislider) package is used for this component, and much of its API is based upon that library.
 
-> [!WARNING]
-> Due to their nature, slider fields can never be empty. The value of the field can never be `null` or an empty array. If a slider field is empty, the user will not have a handle to drag across the track.
->
-> Because of this, slider fields have a default value set out of the box, which is set to the minimum value allowed in the [range](#controlling-the-range-of-the-slider) of the slider. The default value is used when a form is empty, for example on the Create page of a resource. To learn more about default values, check out the [`default()` documentation](overview#setting-the-default-value-of-a-field).
+<Aside variant="warning">
+    Due to their nature, slider fields can never be empty. The value of the field can never be `null` or an empty array. If a slider field is empty, the user will not have a handle to drag across the track.
+
+    Because of this, slider fields have a default value set out of the box, which is set to the minimum value allowed in the [range](#controlling-the-range-of-the-slider) of the slider. The default value is used when a form is empty, for example on the Create page of a resource. To learn more about default values, check out the [`default()` documentation](overview#setting-the-default-value-of-a-field).
+</Aside>
 
 ## Controlling the range of the slider
 
@@ -267,14 +268,14 @@ Slider::make('slider')
 
 <AutoScreenshot name="forms/fields/slider/fill" alt="Slider with fill" />
 
-Optionally, you may pass an array of boolean values to control which sections of the track should be filled:
+Optionally, you may pass a boolean value to control if the slider should be filled or not:
 
 ```php
 use Filament\Forms\Components\Slider;
 
 Slider::make('slider')
     ->range(minValue: 0, maxValue: 100)
-    ->fillTrack([FeatureFlag::active(), false])
+    ->fillTrack(FeatureFlag::active())
 ```
 
 <UtilityInjection set="formFields">As well as allowing a static value, the `fillTrack()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
@@ -504,8 +505,9 @@ Slider::make('slider')
 
 <UtilityInjection set="formFields">As well as allowing a static value, the `minDifference()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!WARNING]
-> The `minDifference()` method does not impact the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with the minimum difference. They will still be prevented from selecting a value outside the range of the slider.
+<Aside variant="warning">
+    The `minDifference()` method does not impact the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with the minimum difference. They will still be prevented from selecting a value outside the range of the slider.
+</Aside>
 
 ## Setting a maximum difference between handles
 
@@ -521,8 +523,9 @@ Slider::make('slider')
 
 <UtilityInjection set="formFields">As well as allowing a static value, the `maxDifference()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!WARNING]
-> The `maxDifference()` method does not impact the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with the maximum difference. They will still be prevented from selecting a value outside the range of the slider.
+<Aside variant="warning">
+    The `maxDifference()` method does not impact the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with the maximum difference. They will still be prevented from selecting a value outside the range of the slider.
+</Aside>
 
 ## Controlling the general behavior of the slider
 
@@ -555,33 +558,6 @@ Slider::make('slider')
     ->behavior(null)
 ```
 
-## Customizing the loading placeholder
-
-The slider displays a loading placeholder while its JavaScript is loaded and initialized. You may customize it using `loadingPlaceholder()`, passing a Blade view or an `Htmlable` instance, such as an `HtmlString` containing trusted HTML:
-
-```php
-use Filament\Forms\Components\Slider;
-
-Slider::make('slider')
-    ->loadingPlaceholder(fn () => view('forms.slider-loading-placeholder'))
-```
-
-<UtilityInjection set="formFields">As well as allowing a static value, the `loadingPlaceholder()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
-
-Keep your placeholder HTML decorative and noninteractive. Filament hides it from assistive technologies and supplies an accessible loading status in the surrounding wrapper. If the JavaScript fails to load or initialize, the placeholder remains visible.
-
-To customize the placeholder for all sliders, use [`Slider::configureUsing()`](overview#global-settings) in a service provider's `boot()` method:
-
-```php
-use Filament\Forms\Components\Slider;
-
-Slider::configureUsing(function (Slider $slider): void {
-    $slider->loadingPlaceholder(fn () => view('forms.slider-loading-placeholder'));
-});
-```
-
-You may call `loadingPlaceholder(null)` on an individual slider to restore the default loading placeholder.
-
 ## Non-linear tracks
 
 You can create non-linear tracks, where certain parts of the track are compressed or expanded, by defining an array of percentage points in the `nonLinearPoints()` method of the slider. Each percentage key of the array should have a corresponding real value, which will be used to calculate the position of the handle on the track. The example below features [pips](#adding-pips-to-tracks) to demonstrate the non-linear behavior of the track:
@@ -610,8 +586,9 @@ Slider::make('slider')
     ->pips()
 ```
 
-> [!WARNING]
-> When using a non-linear track, the step values of certain track sections do not affect the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with a step value in the track. They will still be prevented from selecting a value outside the range of the slider.
+<Aside variant="warning">
+    When using a non-linear track, the step values of certain track sections do not affect the validation of the slider. A skilled user could manipulate the value of the slider using JavaScript to select a value that does not align with a step value in the track. They will still be prevented from selecting a value outside the range of the slider.
+</Aside>
 
 When using [pips](#adding-pips-to-tracks) with a non-linear track, you can ensure that pip labels are rounded and only displayed at selectable positions on the track. Otherwise, the stepping of a non-linear portion of the track could add labels to positions that are not selectable. To do this, use the `steppedPips()` method:
 

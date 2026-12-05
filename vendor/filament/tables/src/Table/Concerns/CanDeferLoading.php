@@ -2,10 +2,26 @@
 
 namespace Filament\Tables\Table\Concerns;
 
-/**
- * @deprecated Use `CanBeLazyLoaded` instead.
- */
-trait CanDeferLoading /** @phpstan-ignore trait.unused */
+use Closure;
+
+trait CanDeferLoading
 {
-    use CanBeLazyLoaded;
+    protected bool | Closure $isLoadingDeferred = false;
+
+    public function deferLoading(bool | Closure $condition = true): static
+    {
+        $this->isLoadingDeferred = $condition;
+
+        return $this;
+    }
+
+    public function isLoadingDeferred(): bool
+    {
+        return (bool) $this->evaluate($this->isLoadingDeferred);
+    }
+
+    public function isLoaded(): bool
+    {
+        return $this->getLivewire()->isTableLoaded();
+    }
 }

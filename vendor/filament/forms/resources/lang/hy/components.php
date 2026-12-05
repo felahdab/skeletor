@@ -4,12 +4,6 @@ return [
 
     'builder' => [
 
-        'reordering' => [
-            'item' => 'Բլոկ',
-            'position' => ':label, դիրք :position՝ :count-ից',
-            'moved' => ':label տեղափոխվեց :position դիրք՝ :count-ից',
-        ],
-
         'actions' => [
 
             'clone' => [
@@ -18,7 +12,7 @@ return [
 
             'add' => [
 
-                'label' => 'Ավելացնել :label',
+                'label' => 'Ավելացնել:label',
 
                 'modal' => [
 
@@ -110,19 +104,9 @@ return [
 
         ],
 
-        'block_picker' => [
-
-            'no_search_results_message' => 'Ոչ մի բլոկ չի համապատասխանում ձեր որոնմանը։',
-
-            'search_prompt' => 'Որոնել բլոկներ',
-
-        ],
-
     ],
 
     'checkbox_list' => [
-
-        'required_description' => 'Ընտրեք առնվազն մեկ տարբերակ։',
 
         'actions' => [
 
@@ -138,55 +122,9 @@ return [
 
     ],
 
-    'color_picker' => [
-
-        'panel_label' => 'Գույնի ընտրիչ',
-
-    ],
-
-    'date_time_picker' => [
-
-        'month_select' => [
-            'label' => 'Ամիս',
-        ],
-
-        'year_input' => [
-            'label' => 'Տարի',
-        ],
-
-        'hour_input' => [
-            'label' => 'Ժամ',
-        ],
-
-        'minute_input' => [
-            'label' => 'Րոպե',
-        ],
-
-        'second_input' => [
-            'label' => 'Վայրկյան',
-        ],
-
-    ],
-
     'file_upload' => [
 
-        'placeholder' => 'Վերբեռնված ֆայլեր չկան',
-
-        'actions' => [
-
-            'download' => [
-                'label' => 'Ներբեռնել',
-            ],
-
-            'open' => [
-                'label' => 'Բացել նոր ներդիրում',
-            ],
-
-        ],
-
         'editor' => [
-
-            'label' => 'Պատկերի խմբագրիչ',
 
             'actions' => [
 
@@ -195,11 +133,11 @@ return [
                 ],
 
                 'drag_crop' => [
-                    'label' => 'Քաշելու ռեժիմ՝ «կտրել»',
+                    'label' => 'Քաշեք և թողեք «կտրել» ռեժիմը',
                 ],
 
                 'drag_move' => [
-                    'label' => 'Քաշելու ռեժիմ՝ «տեղափոխել»',
+                    'label' => 'Քաշեք և թողեք «տեղափոխել» ռեժիմը',
                 ],
 
                 'flip_horizontal' => [
@@ -239,7 +177,7 @@ return [
                 ],
 
                 'set_aspect_ratio' => [
-                    'label' => 'Սահմանել կողմերի հարաբերակցությունը՝ :ratio',
+                    'label' => 'Սահմանել կողմերի հարաբերակցությունը այնպես, որ',
                 ],
 
                 'save' => [
@@ -264,7 +202,7 @@ return [
 
                 'height' => [
                     'label' => 'Բարձր.',
-                    'unit' => 'պքս',
+                    'unit' => 'փքս',
                 ],
 
                 'rotation' => [
@@ -274,17 +212,17 @@ return [
 
                 'width' => [
                     'label' => 'Լայն.',
-                    'unit' => 'պքս',
+                    'unit' => 'փքս',
                 ],
 
                 'x_position' => [
                     'label' => 'X',
-                    'unit' => 'պքս',
+                    'unit' => 'փքս',
                 ],
 
                 'y_position' => [
                     'label' => 'Y',
-                    'unit' => 'պքս',
+                    'unit' => 'փքս',
                 ],
 
             ],
@@ -302,8 +240,8 @@ return [
             'svg' => [
 
                 'messages' => [
-                    'confirmation' => 'SVG ֆայլերի խմբագրումը խորհուրդ չի տրվում, քանի որ մասշտաբավորելիս դա կարող է հանգեցնել որակի կորստի։\n Վստա՞հ եք, որ ցանկանում եք շարունակել։',
-                    'disabled' => 'SVG ֆայլերի խմբագրումն անջատված է, քանի որ մասշտաբավորելիս դա կարող է հանգեցնել որակի կորստի։',
+                    'confirmation' => 'SVG ֆայլերը խմբագրելը խորհուրդ չի տրվում, քանի որ դա կարող է հանգեցնել որակի կորստի, երբ այն մասշտաբավորվում է:',
+                    'disabled' => 'SVG ֆայլերի խմբագրումն անջատված է, քանի որ դա կարող է հանգեցնել որակի կորստի, երբ մասշտաբավորվում է:',
                 ],
 
             ],
@@ -324,28 +262,8 @@ return [
                 'label' => 'Ջնջել տողը',
             ],
 
-            'move_down' => [
-                'label' => 'Իջացնել',
-            ],
-
-            'move_up' => [
-                'label' => 'Բարձրացնել',
-            ],
-
             'reorder' => [
-                'label' => 'Վերադասավորել տողը',
-            ],
-
-        ],
-
-        'columns' => [
-
-            'actions' => [
-                'label' => 'Գործողություններ',
-            ],
-
-            'reorder' => [
-                'label' => 'Վերադասավորել',
+                'label' => 'Վերադասավորել տողերը',
             ],
 
         ],
@@ -360,12 +278,6 @@ return [
                 'label' => 'Արժեք',
             ],
 
-        ],
-
-        'reordering' => [
-            'row' => 'Տող',
-            'position' => ':label, դիրք :position՝ :count-ից',
-            'moved' => ':label տեղափոխվեց :position դիրք՝ :count-ից',
         ],
 
     ],
@@ -389,7 +301,7 @@ return [
             'redo' => 'Կրկնել',
             'strike' => 'Գծանցում',
             'table' => 'Աղյուսակ',
-            'undo' => 'Հետարկել',
+            'undo' => 'Հետ բերել',
         ],
 
     ],
@@ -427,28 +339,10 @@ return [
 
     'repeater' => [
 
-        'reordering' => [
-            'item' => 'Տարր',
-            'position' => ':label, դիրք :position՝ :count-ից',
-            'moved' => ':label տեղափոխվեց :position դիրք՝ :count-ից',
-        ],
-
-        'columns' => [
-
-            'actions' => [
-                'label' => 'Գործողություններ',
-            ],
-
-            'reorder' => [
-                'label' => 'Վերադասավորել',
-            ],
-
-        ],
-
         'actions' => [
 
             'add' => [
-                'label' => 'Ավելացնել :label',
+                'label' => 'Ավելացնել:label',
             ],
 
             'add_between' => [
@@ -480,7 +374,7 @@ return [
             ],
 
             'expand' => [
-                'label' => 'Ընդարձակել',
+                'label' => 'Ընդլայնել',
             ],
 
             'collapse_all' => [
@@ -488,7 +382,7 @@ return [
             ],
 
             'expand_all' => [
-                'label' => 'Ընդարձակել բոլորը',
+                'label' => 'Ընդլայնել բոլորը',
             ],
 
         ],
@@ -533,10 +427,6 @@ return [
 
             ],
 
-            'close_panel' => [
-                'label' => 'Փակել վահանակը',
-            ],
-
             'custom_block' => [
 
                 'modal' => [
@@ -569,8 +459,7 @@ return [
 
                         'preset' => [
 
-                            'label' => 'Նախադրում',
-
+                            'label' => 'Կանխադրված',
                             'placeholder' => 'Չկա',
 
                             'options' => [
@@ -586,7 +475,7 @@ return [
                         ],
 
                         'columns' => [
-                            'label' => 'Սյունակներ',
+                            'label' => 'Սյուներ',
                         ],
 
                         'from_breakpoint' => [
@@ -605,7 +494,7 @@ return [
                         ],
 
                         'is_asymmetric' => [
-                            'label' => 'Երկու ասիմետրիկ սյունակ',
+                            'label' => 'Երկու ասիմետրիկ սյուն',
                         ],
 
                         'start_span' => [
@@ -637,7 +526,7 @@ return [
                         ],
 
                         'should_open_in_new_tab' => [
-                            'label' => 'Բացել նոր ներդիրում',
+                            'label' => 'Բացել նոր թաբում',
                         ],
 
                     ],
@@ -658,35 +547,6 @@ return [
 
                         'color' => [
                             'label' => 'Գույն',
-
-                            'options' => [
-                                'slate' => 'Թերթաքարագույն',
-                                'gray' => 'Մոխրագույն',
-                                'zinc' => 'Ցինկագույն',
-                                'neutral' => 'Չեզոք',
-                                'stone' => 'Քարագույն',
-                                'mauve' => 'Բաց մանուշակագույն',
-                                'olive' => 'Ձիթապտղագույն',
-                                'mist' => 'Մառախլագույն',
-                                'taupe' => 'Գորշ',
-                                'red' => 'Կարմիր',
-                                'orange' => 'Նարնջագույն',
-                                'amber' => 'Սաթագույն',
-                                'yellow' => 'Դեղին',
-                                'lime' => 'Լայմագույն',
-                                'green' => 'Կանաչ',
-                                'emerald' => 'Զմրուխտագույն',
-                                'teal' => 'Կապտականաչ',
-                                'cyan' => 'Ցիան',
-                                'sky' => 'Երկնագույն',
-                                'blue' => 'Կապույտ',
-                                'indigo' => 'Լեղակագույն',
-                                'violet' => 'Մանուշակագույն',
-                                'purple' => 'Ծիրանագույն',
-                                'fuchsia' => 'Ֆուքսիա',
-                                'pink' => 'Վարդագույն',
-                                'rose' => 'Վարդակարմիր',
-                            ],
                         ],
 
                         'custom_color' => [
@@ -701,44 +561,11 @@ return [
 
         ],
 
-        'custom_blocks' => [
-
-            'actions' => [
-
-                'delete' => [
-                    'label' => 'Ջնջել բլոկը',
-                ],
-
-                'edit' => [
-                    'label' => 'Խմբագրել բլոկը',
-                ],
-
-            ],
-
-            'no_search_results_message' => 'Ոչ մի բլոկ չի համապատասխանում ձեր որոնմանը։',
-
-            'search_label' => 'Որոնել բլոկներ',
-
-            'search_prompt' => 'Որոնել բլոկներ',
-
-        ],
-
         'file_attachments_accepted_file_types_message' => 'Վերբեռնված ֆայլերը պետք է լինեն հետևյալ տեսակներից՝ :values։',
 
         'file_attachments_max_size_message' => 'Վերբեռնված ֆայլերը չպետք է գերազանցեն :max կիլոբայթ։',
 
-        'no_merge_tag_search_results_message' => 'Միաձուլման պիտակների արդյունքներ չկան',
-
-        'mentions' => [
-            'no_options_message' => 'Տարբերակներ չկան',
-            'no_search_results_message' => 'Ոչ մի արդյունք չի համապատասխանում ձեր որոնմանը։',
-            'search_prompt' => 'Սկսեք մուտքագրել որոնման համար',
-            'searching_message' => 'Որոնում...',
-        ],
-
-        'toolbar' => [
-            'label' => 'Խմբագրիչի գործիքագոտի',
-        ],
+        'no_merge_tag_search_results_message' => 'Միաձուլման պիտակների արդյունքներ չկան։',
 
         'tools' => [
             'align_center' => 'Հավասարեցնել կենտրոնում',
@@ -755,41 +582,36 @@ return [
             'custom_blocks' => 'Բլոկներ',
             'details' => 'Մանրամասներ',
             'h1' => 'Վերնագիր',
-            'h2' => 'Վերնագիր 2',
-            'h3' => 'Վերնագիր 3',
-            'h4' => 'Վերնագիր 4',
-            'h5' => 'Վերնագիր 5',
-            'h6' => 'Վերնագիր 6',
+            'h2' => 'Ենթավերնագիր',
+            'h3' => 'Ենթավերնագիր 2',
             'grid' => 'Ցանց',
             'grid_delete' => 'Ջնջել ցանցը',
             'highlight' => 'Նշել գույնով',
             'horizontal_rule' => 'Հորիզոնական գիծ',
             'italic' => 'Շեղ',
-            'lead' => 'Ներածական տեքստ',
+            'lead' => 'Առաջատար տեքստ',
             'link' => 'Հղում',
             'merge_tags' => 'Միաձուլման պիտակներ',
             'ordered_list' => 'Համարակալված ցուցակ',
-            'paragraph' => 'Պարբերություն',
             'redo' => 'Կրկնել',
             'small' => 'Փոքր տեքստ',
             'strike' => 'Գծանցում',
-            'subscript' => 'Ստորին ինդեքս',
-            'superscript' => 'Վերին ինդեքս',
+            'subscript' => 'Ենթագրություն',
+            'superscript' => 'Վերգրություն',
             'table' => 'Աղյուսակ',
             'table_delete' => 'Ջնջել աղյուսակը',
-            'table_add_column_before' => 'Ավելացնել սյունակ առաջ',
-            'table_add_column_after' => 'Ավելացնել սյունակ հետո',
-            'table_delete_column' => 'Ջնջել սյունակը',
+            'table_add_column_before' => 'Ավելացնել սյուն առաջ',
+            'table_add_column_after' => 'Ավելացնել սյուն հետո',
+            'table_delete_column' => 'Ջնջել սյունը',
             'table_add_row_before' => 'Ավելացնել տող վերև',
             'table_add_row_after' => 'Ավելացնել տող ներքև',
             'table_delete_row' => 'Ջնջել տողը',
             'table_merge_cells' => 'Միացնել բջիջները',
             'table_split_cell' => 'Բաժանել բջիջը',
             'table_toggle_header_row' => 'Վերնագրային տող',
-            'table_toggle_header_cell' => 'Վերնագրային բջիջ',
             'text_color' => 'Տեքստի գույն',
             'underline' => 'Ընդգծել',
-            'undo' => 'Հետարկել',
+            'undo' => 'Հետ բերել',
         ],
 
         'uploading_file_message' => 'Ֆայլի վերբեռնում...',
@@ -799,10 +621,6 @@ return [
     'select' => [
 
         'actions' => [
-
-            'clear' => [
-                'label' => 'Մաքրել ընտրությունը',
-            ],
 
             'create_option' => [
 
@@ -819,7 +637,7 @@ return [
                         ],
 
                         'create_another' => [
-                            'label' => 'Ստեղծել և ստեղծել ևս մեկը',
+                            'label' => 'Ստեղծել և ստեղծել մեկ այլ',
                         ],
 
                     ],
@@ -848,10 +666,6 @@ return [
 
             ],
 
-            'remove_option' => [
-                'label' => 'Հեռացնել :label',
-            ],
-
         ],
 
         'boolean' => [
@@ -859,44 +673,22 @@ return [
             'false' => 'Ոչ',
         ],
 
-        'error_message' => 'Տարբերակները հնարավոր չեղավ բեռնել։ Խնդրում ենք կրկին փորձել։',
-
         'loading_message' => 'Բեռնում...',
 
-        'max_items_message' => 'Կարելի է ընտրել միայն :count։',
+        'max_items_message' => 'Կարող եք :count ընտրել միայն մեկը:',
 
-        'no_options_message' => 'Տարբերակներ չկան',
+        'no_search_results_message' => 'Ոչ մի տվյալ չի համապատասխանում ձեր հարցմանը:',
 
-        'no_search_results_message' => 'Ոչ մի տարբերակ չի համապատասխանում ձեր որոնմանը։',
-
-        'placeholder' => 'Ընտրեք տարբերակ',
-
-        'required_description' => 'Ընտրեք տարբերակ։',
+        'placeholder' => 'Ընտրել տարբերակ',
 
         'searching_message' => 'Որոնում...',
 
-        'search_label' => 'Որոնում',
-
-        'search_prompt' => 'Սկսեք մուտքագրել որոնման համար',
+        'search_prompt' => 'Սկսեք մուտքագրել որոնման համար...',
 
     ],
 
     'tags_input' => [
-
-        'actions' => [
-
-            'delete' => [
-                'label' => 'Ջնջել',
-            ],
-
-        ],
-
         'placeholder' => 'Նոր պիտակ',
-
-        'tag_added' => 'Ավելացվեց՝ :tag',
-
-        'tag_removed' => 'Հեռացվեց՝ :tag',
-
     ],
 
     'text_input' => [
@@ -921,8 +713,6 @@ return [
     ],
 
     'toggle_buttons' => [
-
-        'required_description' => 'Ընտրեք առնվազն մեկ տարբերակ։',
 
         'boolean' => [
             'true' => 'Այո',

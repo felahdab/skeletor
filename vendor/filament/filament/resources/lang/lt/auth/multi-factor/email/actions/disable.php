@@ -2,36 +2,36 @@
 
 return [
 
-    'label' => 'Išjungti',
+    'label' => 'Turn off',
 
     'modal' => [
 
-        'heading' => 'Išjungti el. pašto patvirtinimo kodus',
+        'heading' => 'Disable email verification codes',
 
-        'description' => 'Ar tikrai norite nustoti gauti el. pašto patvirtinimo kodus? Tai panaikins papildomą apsaugos sluoksnį jūsų paskyroje.',
+        'description' => 'Are you sure you want to stop receiving email verification codes? Disabling this will remove an extra layer of security from your account.',
 
         'form' => [
 
             'code' => [
 
-                'label' => 'Įveskite 6 skaitmenų kodą, kurį atsiuntėme el. paštu',
+                'label' => 'Enter the 6-digit code we sent you by email',
 
-                'validation_attribute' => 'kodas',
+                'validation_attribute' => 'code',
 
                 'actions' => [
 
                     'resend' => [
 
-                        'label' => 'Siųsti naują kodą el. paštu',
+                        'label' => 'Send a new code by email',
 
                         'notifications' => [
 
                             'resent' => [
-                                'title' => 'Išsiuntėme jums naują kodą el. paštu',
+                                'title' => 'We\'ve sent you a new code by email',
                             ],
 
                             'throttled' => [
-                                'title' => 'Per daug bandymų siųsti kodą. Palaukite prieš prašydami naujo kodo.',
+                                'title' => 'Too many resend attempts. Please wait before requesting another code.',
                             ],
 
                         ],
@@ -42,7 +42,7 @@ return [
 
                 'messages' => [
 
-                    'invalid' => 'Įvestas kodas yra neteisingas.',
+                    'invalid' => 'The code you entered is invalid.',
 
                     'rate_limited' => 'Per daug bandymų. Pabandykite vėliau.',
 
@@ -55,7 +55,7 @@ return [
         'actions' => [
 
             'submit' => [
-                'label' => 'Išjungti el. pašto patvirtinimo kodus',
+                'label' => 'Disable email verification codes',
             ],
 
         ],
@@ -65,7 +65,7 @@ return [
     'notifications' => [
 
         'disabled' => [
-            'title' => 'El. pašto patvirtinimo kodai išjungti',
+            'title' => 'Email verification codes have been disabled',
         ],
 
     ],

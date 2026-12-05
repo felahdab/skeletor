@@ -9,11 +9,9 @@ use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Concerns\CanBeCollapsed;
 use Filament\Schemas\Components\Concerns\CanBeCompact;
-use Filament\Schemas\Components\Concerns\CanLimitItemsForProcessing;
 use Filament\Schemas\Components\Concerns\HasContainerGridLayout;
 use Filament\Schemas\Components\Contracts\HasExtraItemActions;
 use Filament\Schemas\Schema;
-use Filament\Schemas\StatePathSegment;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasReorderAnimationDuration;
 use Filament\Support\Enums\Alignment;
@@ -39,10 +37,9 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
 {
     use CanBeCollapsed;
     use CanBeCompact;
-    use CanLimitItemsForProcessing;
     use Concerns\CanBeCloned;
     use Concerns\CanGenerateUuids;
-    use Concerns\CanLimitItemsCount;
+    use Concerns\CanLimitItemsLength;
     use Concerns\HasExtraItemActions;
     use HasContainerGridLayout;
     use HasReorderAnimationDuration;
@@ -890,26 +887,13 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
      */
     public function getDefaultChildSchemas(): array
     {
-        $this->ensureItemsCanBeProcessed($this->getItemsCount());
-
-        $relationship = $this->getRelationship();
-        $records = $relationship ? $this->getCachedExistingRecords() : null;
-
         $rawState = ($this->getRawState() ?? []);
-        $rawStateWithSafeKeys = $this->rekeyItemsWithUnsafeKeys($rawState);
-
-        if ($rawStateWithSafeKeys !== $rawState) {
-            foreach (array_keys($rawState) as $itemKey) {
-                if (($records?->has($itemKey)) && (! StatePathSegment::isSafe($itemKey))) {
-                    throw new LogicException('Repeater relationship records must have primary keys that can be used as state path segments.');
-                }
-            }
-
-            $this->rawState($rawStateWithSafeKeys);
-            $rawState = $rawStateWithSafeKeys;
-        }
 
         $this->cachedItemsRawStateStructure = array_map(is_array(...), $rawState);
+
+        $relationship = $this->getRelationship();
+
+        $records = $relationship ? $this->getCachedExistingRecords() : null;
 
         $items = [];
 
@@ -1001,7 +985,7 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
     public function orderColumn(string | Closure | null $column = 'sort'): static
     {
         $this->orderColumn = $column;
-        $this->reorderable($column ?? false);
+        $this->reorderable($column);
 
         return $this;
     }
@@ -1422,8 +1406,8 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed> | null
+     * @param  array<array<string, mixed>>  $data
+     * @return array<array<string, mixed>> | null
      */
     public function mutateRelationshipDataBeforeCreate(array $data): ?array
     {
@@ -1444,8 +1428,8 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * @param  array<array<string, mixed>>  $data
+     * @return array<array<string, mixed>>
      */
     public function mutateRelationshipDataBeforeFill(array $data): array
     {
@@ -1466,8 +1450,8 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed> | null
+     * @param  array<array<string, mixed>>  $data
+     * @return array<array<string, mixed>> | null
      */
     public function mutateRelationshipDataBeforeSave(array $data, Model $record): ?array
     {
@@ -1652,8 +1636,7 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
         ob_start(); ?>
 
         <div <?= $outerAttributes->toHtml() ?>>
-            <span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
-
+            <?= $this->getReorderingDescriptionHtml($items) ?>
             <?php if ($collapseAllActionIsVisible || $expandAllActionIsVisible) { ?>
                 <div
                     <?= (new FilamentComponentAttributeBag)->class([
@@ -1820,16 +1803,11 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
                     <?= $addAction->toHtml() ?>
                 </div>
             <?php } ?>
-
-            <?= $this->generateReorderingDescriptionHtml($items) ?>
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     protected function toSimpleEmbeddedHtml(): string
     {
         $items = $this->getItems();
@@ -1877,8 +1855,7 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
         ob_start(); ?>
 
         <div <?= $outerAttributes->toHtml() ?>>
-            <span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
-
+            <?= $this->getReorderingDescriptionHtml($items) ?>
             <?php if ($itemCount) { ?>
                 <ul x-sortable <?= $itemsAttributes->toHtml() ?>>
                     <?php foreach ($items as $itemKey => $item) { ?>
@@ -1966,16 +1943,11 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
                     <?= $addAction->toHtml() ?>
                 </div>
             <?php } ?>
-
-            <?= $this->generateReorderingDescriptionHtml($items) ?>
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     protected function toTableEmbeddedHtml(): string
     {
         $items = $this->getItems();
@@ -2030,8 +2002,7 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
         ob_start(); ?>
 
         <div <?= $outerAttributes->toHtml() ?>>
-            <span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
-
+            <?= $this->getReorderingDescriptionHtml($items) ?>
             <?php if ($itemCount) { ?>
                 <table>
                     <thead>
@@ -2208,8 +2179,6 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
                     <?= $addAction->toHtml() ?>
                 </div>
             <?php } ?>
-
-            <?= $this->generateReorderingDescriptionHtml($items) ?>
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
@@ -2234,19 +2203,9 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @deprecated Use `getItemStateSnapshot()` instead.
-     *
      * @return array<string, mixed>
      */
     public function getRawItemState(string $key): array
-    {
-        return $this->getItemStateSnapshot($key);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function getItemStateSnapshot(string $key): array
     {
         return $this->getChildSchema($key)->getStateSnapshot();
     }
@@ -2312,14 +2271,10 @@ class Repeater extends Field implements HasEmbeddedView, HasExtraItemActions
         ];
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
-     * @param  array<Schema>  $items
-     */
-    protected function generateReorderingDescriptionHtml(array $items): string
+    /** @param array<Schema> $items */
+    protected function getReorderingDescriptionHtml(array $items): string
     {
-        $html = '';
+        $html = '<span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>';
         $position = 0;
 
         foreach ($items as $itemKey => $item) {

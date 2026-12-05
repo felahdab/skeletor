@@ -7,17 +7,12 @@ return [
         'text' => [
 
             'actions' => [
-                'collapse_list' => 'پیشاندانی :count کەمتر',
-                'expand_list' => 'پیشاندانی :count زیاتر',
+                'collapse_list' => 'Show :count less',
+                'expand_list' => 'Show :count more',
             ],
 
-            'more_list_items' => 'هەروەها :count زیاتر',
+            'more_list_items' => 'and :count more',
 
-        ],
-
-        'icon' => [
-            'true' => 'بەڵێ',
-            'false' => 'نەخێر',
         ],
 
         'key_value' => [
@@ -25,16 +20,16 @@ return [
             'columns' => [
 
                 'key' => [
-                    'label' => 'کلیل',
+                    'label' => 'Key',
                 ],
 
                 'value' => [
-                    'label' => 'بەها',
+                    'label' => 'Value',
                 ],
 
             ],
 
-            'placeholder' => 'هیچ تۆمارێک نییە',
+            'placeholder' => 'No entries',
 
         ],
 

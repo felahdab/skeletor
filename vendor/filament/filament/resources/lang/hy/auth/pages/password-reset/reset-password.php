@@ -2,9 +2,9 @@
 
 return [
 
-    'title' => 'Վերականգնել ձեր գաղտնաբառը',
+    'title' => 'Վերականգնել Ձեր գաղտնաբառը',
 
-    'heading' => 'Վերականգնել ձեր գաղտնաբառը',
+    'heading' => 'Վերականգնել Ձեր գաղտնաբառը',
 
     'form' => [
 
@@ -14,7 +14,7 @@ return [
 
         'password' => [
             'label' => 'Գաղտնաբառ',
-            'validation_attribute' => 'գաղտնաբառ',
+            'validation_attribute' => 'Գաղտնաբառ',
         ],
 
         'password_confirmation' => [
@@ -24,7 +24,7 @@ return [
         'actions' => [
 
             'reset' => [
-                'label' => 'Վերականգնել գաղտնաբառը',
+                'label' => 'Գաղտնաբառի վերականգնում',
             ],
 
         ],

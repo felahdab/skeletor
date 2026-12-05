@@ -1,5 +1,3 @@
-{{-- @deprecated Copy the code from this view directly into your own view to improve performance. --}}
-
 @props([
     'columns' => null,
     'hasReorderableColumns',
@@ -34,7 +32,7 @@
 >
     <template
         x-for="column in getVisibleColumns()"
-        x-bind:key="getColumnKey(column)"
+        x-bind:key="JSON.stringify([column.type, column.name])"
     >
         <div
             @if ($hasReorderableColumns)
@@ -55,7 +53,7 @@
                                     x-bind:id="$id('fi-ta-col-manager-group-checkbox', column.name)"
                                     x-bind:checked="(groupedColumns[column.name] || {}).checked || false"
                                     x-bind:disabled="(groupedColumns[column.name] || {}).disabled || false"
-                                    x-effect="syncGroupCheckboxIndeterminate($el, column.name)"
+                                    x-effect="$el.indeterminate = (groupedColumns[column.name] || {}).indeterminate || false"
                                     x-on:change="toggleGroup(column.name)"
                                 />
                             @endif
@@ -123,7 +121,7 @@
                     >
                         <template
                             x-for="groupColumn in getVisibleColumns(column.name)"
-                            x-bind:key="getColumnKey(groupColumn)"
+                            x-bind:key="JSON.stringify([groupColumn.type, groupColumn.name])"
                         >
                             <div
                                 @if ($hasReorderableColumns)

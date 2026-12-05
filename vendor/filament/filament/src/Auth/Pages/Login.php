@@ -21,8 +21,6 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
 use Filament\Schemas\Schema;
-use Filament\Support\Components\Attributes\Exposed;
-use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Enums\Alignment;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Events\Attempting;
@@ -33,7 +31,6 @@ use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Timebox;
 use Illuminate\Validation\ValidationException;
@@ -58,7 +55,6 @@ class Login extends SimplePage
     #[Locked]
     public ?string $userUndertakingMultiFactorAuthentication = null;
 
-    #[Unexposed]
     public function mount(): void
     {
         if (Filament::auth()->check()) {
@@ -68,26 +64,14 @@ class Login extends SimplePage
         $this->form->fill();
     }
 
-    #[Exposed]
     public function authenticate(): ?LoginResponse
     {
-        $isSubmittingMultiFactorChallenge = $this->isSubmittingMultiFactorChallenge();
+        try {
+            $this->rateLimit(5);
+        } catch (TooManyRequestsException $exception) {
+            $this->getRateLimitedNotification($exception)?->send();
 
-        // Submitting the multi-factor challenge is not another login attempt: it can only be
-        // reached with valid credentials, and it has its own rate limit per user. Otherwise,
-        // failed password attempts before the challenge would leave none for the challenge.
-        if ($isSubmittingMultiFactorChallenge) {
-            if ($this->isMultiFactorChallengeSubmissionRateLimited()) {
-                return null;
-            }
-        } else {
-            try {
-                $this->rateLimit(5);
-            } catch (TooManyRequestsException $exception) {
-                $this->getRateLimitedNotification($exception)?->send();
-
-                return null;
-            }
+            return null;
         }
 
         $data = $this->form->getState();
@@ -154,7 +138,6 @@ class Login extends SimplePage
                 $this->userUndertakingMultiFactorAuthentication = encrypt([
                     'identifier' => $user->getAuthIdentifier(),
                     'userKey' => Filament::getUserScopedAuthIdentifier($user),
-                    'loginDataHash' => $this->getMultiFactorChallengeLoginDataHash(),
                 ]);
 
                 $multiFactorChallenge->beforeChallenge($user, $multiFactorAuthenticationProvider);
@@ -203,39 +186,6 @@ class Login extends SimplePage
         }
 
         return $user->canAccessPanel(Filament::getCurrentOrDefaultPanel());
-    }
-
-    protected function isSubmittingMultiFactorChallenge(): bool
-    {
-        $loginDataHash = $this->getUserUndertakingMultiFactorAuthenticationData()['loginDataHash'] ?? null;
-
-        return is_string($loginDataHash) && hash_equals($loginDataHash, $this->getMultiFactorChallengeLoginDataHash());
-    }
-
-    protected function getMultiFactorChallengeLoginDataHash(): string
-    {
-        return hash('sha256', serialize(Arr::except($this->data ?? [], ['multiFactor'])));
-    }
-
-    protected function isMultiFactorChallengeSubmissionRateLimited(): bool
-    {
-        $multiFactorChallenge = $this->getMultiFactorChallenge();
-        $rateLimiterKey = 'filament:auth:multi_factor_challenge_submission:rate_limit:' . hash('sha256', (string) $this->userUndertakingMultiFactorAuthentication);
-
-        if (RateLimiter::tooManyAttempts($rateLimiterKey, $multiFactorChallenge->getMaxRateLimiterAttempts())) {
-            $this->getRateLimitedNotification(new TooManyRequestsException(
-                static::class,
-                'authenticate',
-                request()->ip(),
-                RateLimiter::availableIn($rateLimiterKey),
-            ))?->send();
-
-            return true;
-        }
-
-        RateLimiter::hit($rateLimiterKey);
-
-        return false;
     }
 
     protected function getMultiFactorChallenge(): MultiFactorChallenge
@@ -300,14 +250,12 @@ class Login extends SimplePage
         ]);
     }
 
-    #[Unexposed]
     public function defaultForm(Schema $schema): Schema
     {
         return $schema
             ->statePath('data');
     }
 
-    #[Unexposed]
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -318,7 +266,6 @@ class Login extends SimplePage
             ]);
     }
 
-    #[Unexposed]
     public function defaultMultiFactorChallengeForm(Schema $schema): Schema
     {
         return $schema
@@ -331,7 +278,7 @@ class Login extends SimplePage
 
                 return [
                     ...Arr::wrap($this->getMultiFactorProviderFormComponent()),
-                    ...$this->getMultiFactorChallenge()->getChallengeFormComponents($user),
+                    ...$this->getMultiFactorChallenge()->getChallengeSchemaComponents($user),
                 ];
             })
             ->statePath('data.multiFactor');
@@ -356,7 +303,7 @@ class Login extends SimplePage
     }
 
     /**
-     * @return array{identifier: mixed, userKey: string, loginDataHash?: string} | null
+     * @return array{identifier: mixed, userKey: string} | null
      */
     protected function getUserUndertakingMultiFactorAuthenticationData(): ?array
     {
@@ -377,7 +324,6 @@ class Login extends SimplePage
         return $data;
     }
 
-    #[Unexposed]
     public function multiFactorChallengeForm(Schema $schema): Schema
     {
         return $schema;
@@ -418,10 +364,9 @@ class Login extends SimplePage
             return null;
         }
 
-        return $this->getMultiFactorChallenge()->getProviderPickerFormComponent($user);
+        return $this->getMultiFactorChallenge()->getProviderPickerSchemaComponent($user);
     }
 
-    #[Unexposed]
     public function registerAction(): Action
     {
         return Action::make('register')
@@ -430,13 +375,11 @@ class Login extends SimplePage
             ->url(filament()->getRegistrationUrl());
     }
 
-    #[Unexposed]
     public function getTitle(): string | Htmlable
     {
         return __('filament-panels::auth/pages/login.title');
     }
 
-    #[Unexposed]
     public function getHeading(): string | Htmlable | null
     {
         if (filled($this->userUndertakingMultiFactorAuthentication)) {
@@ -502,7 +445,6 @@ class Login extends SimplePage
         ];
     }
 
-    #[Unexposed]
     public function getSubheading(): string | Htmlable | null
     {
         if (filled($this->userUndertakingMultiFactorAuthentication)) {
@@ -516,7 +458,6 @@ class Login extends SimplePage
         return new HtmlString(__('filament-panels::auth/pages/login.actions.register.before') . ' ' . $this->registerAction->toHtml());
     }
 
-    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -528,7 +469,6 @@ class Login extends SimplePage
             ]);
     }
 
-    #[Unexposed]
     public function getFormContentComponent(): Component
     {
         return Form::make([EmbeddedSchema::make('form')])
@@ -543,7 +483,6 @@ class Login extends SimplePage
             ->visible(fn (): bool => blank($this->userUndertakingMultiFactorAuthentication));
     }
 
-    #[Unexposed]
     public function getMultiFactorChallengeFormContentComponent(): Component
     {
         return Form::make([EmbeddedSchema::make('multiFactorChallengeForm')])
@@ -557,7 +496,6 @@ class Login extends SimplePage
             ->visible(fn (): bool => filled($this->userUndertakingMultiFactorAuthentication));
     }
 
-    #[Unexposed]
     public function getMultiFactorChallengeFormActionsAlignment(): string | Alignment
     {
         return $this->getFormActionsAlignment();

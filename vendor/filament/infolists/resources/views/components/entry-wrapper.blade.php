@@ -27,14 +27,7 @@
 
     $beforeLabelContainer = $entry?->getChildSchema($entry::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
     $afterLabelContainer = $entry?->getChildSchema($entry::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-
-    $aboveContentSchema = $entry?->getChildSchema($entry::ABOVE_CONTENT_SCHEMA_KEY);
-    $hasAboveContentSchema = $entry?->hasChildSchemaConfiguration($entry::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema;
-
-    $beforeContentContainer = $entry?->getChildSchema($entry::BEFORE_CONTENT_SCHEMA_KEY);
-    $hasBeforeContentSchema = $entry?->hasChildSchemaConfiguration($entry::BEFORE_CONTENT_SCHEMA_KEY) || $beforeContentContainer;
-    $beforeContentContainer = $beforeContentContainer?->toHtmlString();
-
+    $beforeContentContainer = $entry?->getChildSchema($entry::BEFORE_CONTENT_SCHEMA_KEY)?->toHtmlString();
     $afterContentContainer = $entry?->getChildSchema($entry::AFTER_CONTENT_SCHEMA_KEY)?->toHtmlString();
 @endphp
 
@@ -90,18 +83,10 @@
     </div>
 
     <div class="fi-in-entry-content-col">
-        @if ($hasAboveContentSchema)
-            <div class="fi-in-entry-content-slot">
-                {{ $aboveContentSchema }}
-            </div>
-        @endif
+        {{ $entry?->getChildSchema($entry::ABOVE_CONTENT_SCHEMA_KEY) }}
 
         <div class="fi-in-entry-content-ctn" role="definition">
-            @if ($hasBeforeContentSchema)
-                <div class="fi-in-entry-content-slot">
-                    {{ $beforeContentContainer }}
-                </div>
-            @endif
+            {{ $beforeContentContainer }}
 
             @if (filled($url))
                 <a

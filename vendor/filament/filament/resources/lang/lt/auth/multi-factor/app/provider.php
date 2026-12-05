@@ -27,7 +27,7 @@ return [
 
             'label' => 'Įveskite 6 skaitmenų kodą iš autentifikavimo programos',
 
-            'validation_attribute' => 'kodas',
+            'validation_attribute' => 'code',
 
             'actions' => [
 
@@ -49,7 +49,7 @@ return [
 
             'label' => 'Arba įveskite atsarginį kodą',
 
-            'validation_attribute' => 'atsarginis kodas',
+            'validation_attribute' => 'recovery code',
 
             'messages' => [
 

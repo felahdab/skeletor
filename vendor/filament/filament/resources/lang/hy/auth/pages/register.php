@@ -4,13 +4,13 @@ return [
 
     'title' => 'Գրանցվել',
 
-    'heading' => 'Գրանցում',
+    'heading' => 'Գրանցել նոր հաշիվ',
 
     'actions' => [
 
         'login' => [
             'before' => 'կամ',
-            'label' => 'մուտք գործել ձեր հաշիվ',
+            'label' => 'մուտք գործեք Ձեր հաշվով',
         ],
 
     ],
@@ -27,7 +27,7 @@ return [
 
         'password' => [
             'label' => 'Գաղտնաբառ',
-            'validation_attribute' => 'գաղտնաբառ',
+            'validation_attribute' => 'Գաղտնաբառ',
         ],
 
         'password_confirmation' => [
@@ -37,7 +37,7 @@ return [
         'actions' => [
 
             'register' => [
-                'label' => 'Գրանցվել',
+                'label' => 'Գրանցել նոր հաշիվ',
             ],
 
         ],

@@ -1,20 +1,17 @@
 export default function wizardSchemaComponent({
     isSkippable,
     isStepPersistedInQueryString,
+    key,
     livewireId,
     schemaKey,
     startStep,
     stepQueryStringKey,
 }) {
-    let nextStep
-
     return {
         boundResetHandler: null,
         step: null,
 
         init() {
-            nextStep = this.$nextStep
-
             const steps = this.getSteps()
             const queryStringStep = new URLSearchParams(
                 window.location.search,
@@ -53,7 +50,7 @@ export default function wizardSchemaComponent({
         },
 
         async requestNextStep() {
-            await nextStep({
+            await this.$wire.callSchemaComponentMethod(key, 'nextStep', {
                 currentStepIndex: this.getStepIndex(this.step),
                 currentStepKey: this.step,
             })
@@ -121,25 +118,20 @@ export default function wizardSchemaComponent({
 
         autofocusFields(respectCurrentFocus = false) {
             this.$nextTick(() => {
-                const wizard = this.$el.closest('.fi-sc-wizard')
                 if (
                     respectCurrentFocus &&
                     document.activeElement &&
                     document.activeElement !== document.body &&
-                    wizard.compareDocumentPosition(document.activeElement) &
+                    this.$el.compareDocumentPosition(document.activeElement) &
                         Node.DOCUMENT_POSITION_PRECEDING
                 ) {
                     return
                 }
 
                 const fields =
-                    Array.from(wizard.children)
-                        .find(
-                            (element) =>
-                                element.getAttribute('x-ref') ===
-                                `step-${this.step}`,
-                        )
-                        ?.querySelectorAll('[autofocus]') ?? []
+                    this.$refs[`step-${this.step}`]?.querySelectorAll(
+                        '[autofocus]',
+                    ) ?? []
 
                 for (const field of fields) {
                     field.focus()

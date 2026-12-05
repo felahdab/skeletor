@@ -8,17 +8,17 @@ return [
 
         'filter' => [
 
-            'label' => 'Զտել',
+            'label' => 'Ֆիլտր',
 
             'modal' => [
 
-                'heading' => 'Զտել',
+                'heading' => 'Ֆիլտր',
 
                 'actions' => [
 
                     'apply' => [
 
-                        'label' => 'Կիրառել',
+                        'label' => 'Հաստատել',
 
                     ],
 

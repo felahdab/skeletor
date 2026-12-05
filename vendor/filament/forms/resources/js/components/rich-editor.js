@@ -48,6 +48,8 @@ export default function richEditorFormComponent({
     maxFileSizeValidationMessage,
     mergeTags,
     mentions,
+    getMentionSearchResultsUsing,
+    getMentionLabelsUsing,
     noMergeTagSearchResultsMessage,
     placeholder,
     state,
@@ -106,12 +108,10 @@ export default function richEditorFormComponent({
                     ),
                 floatingToolbars,
                 getCustomBlockPreviewsUsing: (customBlocks) =>
-                    this.$getCustomBlockPreviewsForJs({ customBlocks }),
-                getFileAttachmentUrlUsing: (attachment) =>
-                    this.$callSchemaComponentMethod(
-                        'getUploadedFileAttachmentTemporaryUrl',
-                        { attachment },
-                        { async: true },
+                    this.$wire.callSchemaComponentMethod(
+                        key,
+                        'getCustomBlockPreviewsForJs',
+                        { customBlocks },
                     ),
                 hasResizableImages,
                 hasMinimalCustomBlockControls,
@@ -127,13 +127,8 @@ export default function richEditorFormComponent({
                 maxFileSizeValidationMessage,
                 mergeTags,
                 mentions,
-                getMentionSearchResultsUsing: (search, triggerCharacter) =>
-                    this.$getMentionSearchResultsForJs({
-                        search,
-                        triggerCharacter,
-                    }),
-                getMentionLabelsUsing: (mentions) =>
-                    this.$getMentionLabelsForJs({ mentions }),
+                getMentionSearchResultsUsing,
+                getMentionLabelsUsing,
                 noMergeTagSearchResultsMessage,
                 placeholder,
                 statePath,
@@ -152,7 +147,7 @@ export default function richEditorFormComponent({
 
                     if (hasStickyToolbar) {
                         this.$el.style.setProperty(
-                            '--rich-editor-toolbar-height',
+                            '--fi-fo-rich-editor-toolbar-height',
                             `${entry.borderBoxSize[0].blockSize}px`,
                         )
                     }
@@ -198,19 +193,19 @@ export default function richEditorFormComponent({
                         [
                             modalHeader,
                             nextModalHeader,
-                            '--rich-editor-modal-header-height',
+                            '--fi-fo-rich-editor-modal-header-height',
                             'border-box',
                         ],
                         [
                             modalFooter,
                             nextModalFooter,
-                            '--rich-editor-modal-footer-height',
+                            '--fi-fo-rich-editor-modal-footer-height',
                             'border-box',
                         ],
                         [
                             modalViewport,
                             nextModalViewport,
-                            '--rich-editor-modal-viewport-height',
+                            '--fi-fo-rich-editor-modal-viewport-height',
                             'content-box',
                         ],
                     ]) {
@@ -238,10 +233,10 @@ export default function richEditorFormComponent({
                     for (const entry of entries) {
                         const property =
                             entry.target === modalHeader
-                                ? '--rich-editor-modal-header-height'
+                                ? '--fi-fo-rich-editor-modal-header-height'
                                 : entry.target === modalFooter
-                                  ? '--rich-editor-modal-footer-height'
-                                  : '--rich-editor-modal-viewport-height'
+                                  ? '--fi-fo-rich-editor-modal-footer-height'
+                                  : '--fi-fo-rich-editor-modal-viewport-height'
                         const height =
                             entry.target === modalViewport
                                 ? entry.contentBoxSize[0].blockSize
@@ -568,8 +563,6 @@ export default function richEditorFormComponent({
             window.dispatchEvent(
                 new CustomEvent(`schema-component-${livewireId}-${key}-loaded`),
             )
-
-            this.$dispatch('async-component-ready')
         },
 
         getEditor() {

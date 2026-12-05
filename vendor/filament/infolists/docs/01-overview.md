@@ -125,8 +125,9 @@ TextEntry::make('name')
 
 ### Hiding an entry's label
 
-> [!TIP]
-> If you need arbitrary text or UI rather than a labelled data entry, consider a [prime component](../schemas/primes), such as text, an image, or a button (action).
+<Aside variant="tip">
+    If you need arbitrary text or UI rather than a labelled data entry, consider a [prime component](../schemas/primes), such as text, an image, or a button (action).
+</Aside>
 
 It may be tempting to set the label to an empty string to hide it, but this is not recommended. Setting the label to an empty string will not communicate the purpose of the entry to screen readers, even if the purpose is clear visually. Instead, you should use the `hiddenLabel()` method, so it is hidden visually but still accessible to screen readers:
 
@@ -204,8 +205,9 @@ TextEntry::make('title')
 
 <UtilityInjection set="infolistEntries">As well as allowing a static value, the `openUrlInNewTab()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!CAUTION]
-> If you are passing user-controlled data to the `url()` method, you should validate that the URL does not use a dangerous scheme such as `javascript:` or `data:`. Failing to do so could expose your application to XSS attacks. The simplest way to guard against this is to wrap the value in Filament's [`Str::sanitizeUrl()`](../advanced/security#validating-user-input) helper, which returns `null` for any URL that does not use `http`/`https` (or a relative path).
+<Aside variant="danger">
+    If you are passing user-controlled data to the `url()` method, you should validate that the URL does not use a dangerous scheme such as `javascript:` or `data:`. Failing to do so could expose your application to XSS attacks. The simplest way to guard against this is to wrap the value in Filament's [`Str::sanitizeUrl()`](../advanced/security#validating-user-input) helper, which returns `null` for any URL that does not use `http`/`https` (or a relative path).
+</Aside>
 
 ## Hiding an entry
 
@@ -240,8 +242,9 @@ TextEntry::make('role')
 
 <UtilityInjection set="infolistEntries">As well as allowing a static value, the `visible()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!NOTE]
-> If both `hidden()` and `visible()` are used, they both need to indicate that the entry should be visible for it to be shown.
+<Aside variant="info">
+    If both `hidden()` and `visible()` are used, they both need to indicate that the entry should be visible for it to be shown.
+</Aside>
 
 ### Hiding an entry using JavaScript
 
@@ -250,7 +253,6 @@ If you need to hide an entry based on a user interaction, you can use the `hidde
 ```php
 use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\IconEntry;
-use Filament\Schemas\Components\Utilities\Get;
 
 Select::make('role')
     ->options([
@@ -308,8 +310,9 @@ IconEntry::make('is_admin')
         JS)
 ```
 
-> [!NOTE]
-> If both `hiddenJs()` and `visibleJs()` are used, they both need to indicate that the entry should be visible for it to be shown.
+<Aside variant="info">
+    If both `hiddenJs()` and `visibleJs()` are used, they both need to indicate that the entry should be visible for it to be shown.
+</Aside>
 
 ### Hiding an entry based on the current operation
 
@@ -347,8 +350,9 @@ IconEntry::make('is_admin')
     ->hidden(fn (string $operation): bool => in_array($operation, ['edit', 'view']))
 ```
 
-> [!WARNING]
-> The `hiddenOn()` method will overwrite any previous calls to the `hidden()` method, and vice versa.
+<Aside variant="warning">
+    The `hiddenOn()` method will overwrite any previous calls to the `hidden()` method, and vice versa.
+</Aside>
 
 Alternatively, you may use the `visibleOn()` method to control if the entry should be hidden or not. In some situations, this may help to make your code more readable:
 
@@ -364,8 +368,9 @@ IconEntry::make('is_admin')
     ->visibleOn(['create', 'edit'])
 ```
 
-> [!NOTE]
-> The `visibleOn()` method will overwrite any previous calls to the `visible()` method, and vice versa.
+<Aside variant="info">
+    The `visibleOn()` method will overwrite any previous calls to the `visible()` method, and vice versa.
+</Aside>
 
 ## Inline labels
 
@@ -374,7 +379,7 @@ Entries may have their labels displayed inline with the entry, rather than above
 ```php
 use Filament\Infolists\Components\TextEntry;
 
-TextEntry::make('name')
+TextInput::make('name')
     ->inlineLabel()
 ```
 
@@ -383,9 +388,9 @@ TextEntry::make('name')
 Optionally, you may pass a boolean value to control if the label should be displayed inline or not:
 
 ```php
-use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\TextInput;
 
-TextEntry::make('name')
+TextInput::make('name')
     ->inlineLabel(FeatureFlag::active())
 ```
 
@@ -396,16 +401,16 @@ TextEntry::make('name')
 If you wish to display all labels inline in a [layout component](../schemas/layouts) like a [section](../schemas/sections) or [tab](../schemas/tabs), you can use the `inlineLabel()` on the component itself, and all entries within it will have their labels displayed inline:
 
 ```php
-use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\TextInput;
 use Filament\Schemas\Components\Section;
 
 Section::make('Details')
     ->inlineLabel()
     ->schema([
-        TextEntry::make('name'),
-        TextEntry::make('email')
+        TextInput::make('name'),
+        TextInput::make('email')
             ->label('Email address'),
-        TextEntry::make('phone')
+        TextInput::make('phone')
             ->label('Phone number'),
     ])
 ```
@@ -430,16 +435,16 @@ public function infolist(Schema $schema): Schema
 When using `inlineLabel()` on a layout component or schema, you can still opt-out of inline labels for individual entries by using the `inlineLabel(false)` method on the entry:
 
 ```php
-use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\TextInput;
 use Filament\Schemas\Components\Section;
 
 Section::make('Details')
     ->inlineLabel()
     ->schema([
-        TextEntry::make('name'),
-        TextEntry::make('email')
+        TextInput::make('name'),
+        TextInput::make('email')
             ->label('Email address'),
-        TextEntry::make('phone')
+        TextInput::make('phone')
             ->label('Phone number')
             ->inlineLabel(false),
     ])
@@ -597,8 +602,9 @@ TextEntry::make('name')
     ]))
 ```
 
-> [!TIP]
-> As you can see in the above example for `Schema::between()`, a [`Flex` component](../schemas/layouts#flex-component) is used to group the icon and text together so they do not have space between them. The icon uses `grow(false)` to prevent it from taking up half of the horizontal space, allowing the text to consume the remaining space.
+<Aside variant="tip">
+    As you can see in the above example for `Schema::between()`, a [`Flex` component](../schemas/layouts#flex-component) is used to group the icon and text together so they do not have space between them. The icon uses `grow(false)` to prevent it from taking up half of the horizontal space, allowing the text to consume the remaining space.
+</Aside>
 
 <AutoScreenshot name="infolists/entries/below-content/alignment" alt="Infolist entry with aligned components below content" />
 
@@ -698,8 +704,9 @@ TextEntry::make('name')
 
 <AutoScreenshot name="infolists/entries/below-label" alt="Infolist entry with extra content below label" />
 
-> [!NOTE]
-> This may seem like the same as the [`aboveContent()` method](#adding-extra-content-above-an-entrys-content). However, when using [inline labels](#inline-labels), the `aboveContent()` method will place the content above the entry, not below the label, since the label is displayed in a separate column to the entry content.
+<Aside variant="info">
+    This may seem like the same as the [`aboveContent()` method](#adding-extra-content-above-an-entrys-content). However, when using [inline labels](#inline-labels), the `aboveContent()` method will place the content above the entry, not below the label, since the label is displayed in a separate column to the entry content.
+</Aside>
 
 ### Adding extra content above an entry's content
 
@@ -721,8 +728,9 @@ TextEntry::make('name')
 
 <AutoScreenshot name="infolists/entries/above-content" alt="Infolist entry with extra content above content" />
 
-> [!NOTE]
-> This may seem like the same as the [`belowLabel()` method](#adding-extra-content-below-an-entrys-label). However, when using [inline labels](#inline-labels), the `belowLabel()` method will place the content below the label, not above the entry's content, since the label is displayed in a separate column to the entry content.
+<Aside variant="info">
+    This may seem like the same as the [`belowLabel()` method](#adding-extra-content-below-an-entrys-label). However, when using [inline labels](#inline-labels), the `belowLabel()` method will place the content below the label, not above the entry's content, since the label is displayed in a separate column to the entry content.
+</Aside>
 
 ### Adding extra content before an entry's content
 
@@ -758,93 +766,6 @@ TextEntry::make('name')
 
 <AutoScreenshot name="infolists/entries/after-content" alt="Infolist entry with extra content after content" />
 
-## Loading entry state lazily
-
-If calculating an entry's state is expensive, you can use `lazyLoadedState()` to load it after the initial render, without delaying the rest of the infolist:
-
-```php
-use App\Services\ScoreService;
-use Filament\Infolists\Components\TextEntry;
-use Illuminate\Database\Eloquent\Model;
-
-TextEntry::make('score')
-    ->state(fn (Model $record): int => app(ScoreService::class)->forRecord($record))
-    ->lazyLoadedState()
-```
-
-In this example, `ScoreService` represents your application's expensive calculation. Filament displays a loading indicator until the state is ready. Loading starts when the entry enters the viewport. Only rendered entries are loaded, and their state loads again when the infolist rerenders.
-
-Each ungrouped entry loads using a separate Livewire async action. [Grouped loaders](#grouping-lazy-loaded-entry-state) use one async action per group. These actions run concurrently rather than queuing behind other actions on the same Livewire component. Livewire may still bundle messages across different components, including components with reactive or modelable children.
-
-Lazy-loaded state requests use Livewire's normal request lifecycle, including its interceptors and pending property updates. If the parent changes while a value is loading, Filament cancels the obsolete response and reloads any remaining placeholders using the latest state, waiting for the entry or its group to enter the viewport.
-
-> [!WARNING]
-> Treat lazy-loaded state loaders as read-only. Return the state to display instead of mutating the Livewire component or persisting UI state inside a loader. Concurrent async actions do not provide ordering guarantees for component mutations.
-
-Lazy-loaded state is normally resolved for rendering only. Other server-side callbacks see `null` when accessing the entry's state outside its lazy render. A lazy-loaded `RepeatableEntry` also resolves its state when [reconstructing its children for a later child request or action](repeatable-entry#loading-repeatable-state-lazily). Use record data instead of `$state` for visibility, lazy loading conditions, group names, keys, and action callbacks. Label and wrapper callbacks also run while the entry is loading, so they must support a `null` state.
-
-You can pass `false` to `lazyLoadedState()` to disable lazy loading, or a function to enable it conditionally:
-
-```php
-use App\Services\ScoreService;
-use Filament\Infolists\Components\TextEntry;
-use Illuminate\Database\Eloquent\Model;
-
-TextEntry::make('score')
-    ->state(fn (Model $record): int => app(ScoreService::class)->forRecord($record))
-    ->lazyLoadedState(fn (Model $record): bool => $record->is_active)
-```
-
-### Grouping lazy-loaded entry state
-
-To fetch multiple values in one request, create a named `LazyLoadedStateGroup` and attach it to each entry using the `group` argument of `lazyLoadedState()`. The group's `state()` function runs once per group request and returns an array of raw states keyed by the entry names:
-
-```php
-use App\Services\MetricsService;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Support\State\LazyLoadedStateGroup;
-use Illuminate\Database\Eloquent\Model;
-
-$group = LazyLoadedStateGroup::make('metrics')
-    ->state(fn (Model $record): array => app(MetricsService::class)->forRecord($record));
-
-TextEntry::make('score')
-    ->lazyLoadedState(group: $group)
-
-TextEntry::make('rank')
-    ->lazyLoadedState(group: $group)
-```
-
-Your `MetricsService::forRecord()` method should return an array such as `['score' => 42, 'rank' => 3]`. Individual entries' `state()` functions are not called for grouped values. Return raw values: Filament still applies each entry's normal separator, default state, and formatting configuration.
-
-The group function can receive `$records` and `$components`, both arrays keyed by the lazy-loaded state keys. It also supports the normal [entry utilities](#entry-utility-injection), including `$record`, evaluated using the first entry in the group request.
-
-### Grouping entries across records
-
-By default, the lazy-loaded state key is the entry name. If your group contains entries with the same name for different records, pass a unique `key` to `lazyLoadedState()`:
-
-```php
-use App\Services\ScoreService;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Support\State\LazyLoadedStateGroup;
-use Illuminate\Database\Eloquent\Model;
-
-$group = LazyLoadedStateGroup::make('scores')
-    ->state(fn (array $records): array => app(ScoreService::class)->forRecords($records));
-
-TextEntry::make('score')
-    ->lazyLoadedState(
-        group: $group,
-        key: fn (Model $record): string => (string) $record->getKey(),
-    )
-```
-
-Here, your `ScoreService::forRecords()` method should return scores keyed by the record keys, matching the keys in `$records`. Use `$records` when processing multiple records rather than assuming the injected `$record` represents every entry.
-
-The first member to enter the viewport starts one request for all currently rendered members of its group, including members outside the viewport. Only rendered targets are included in the group request. Each target must have a unique key within its group, and the returned array must contain every requested key. Duplicate target keys and missing result keys are rejected. A `null` value is valid.
-
-Alternatively, to load several entries independently for each record, you can pass a function as the group name, such as `LazyLoadedStateGroup::make(fn (Model $record): string => "metrics-{$record->getKey()}")`. Filament evaluates the group name using the originating entry's utilities. Attach the same group to the entries for that record, keeping the entry names as their default keys, as in the [metrics example](#grouping-lazy-loaded-entry-state).
-
 ## Adding extra HTML attributes to an entry
 
 You can pass extra HTML attributes to the entry via the `extraAttributes()` method, which will be merged onto its outer HTML element. The attributes should be represented by an array, where the key is the attribute name and the value is the attribute value:
@@ -859,8 +780,6 @@ TextEntry::make('slug')
 <UtilityInjection set="infolistEntries">As well as allowing a static value, the `extraAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 By default, calling `extraAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass `merge: true` to the method.
-
-When merging attributes, each callback registration is evaluated separately, even if the same callback is registered more than once.
 
 ### Adding extra HTML attributes to the entry wrapper
 
@@ -924,8 +843,9 @@ function (Get $get) {
 }
 ```
 
-> [!TIP]
-> Unless a form field is [reactive](../forms/overview#the-basics-of-reactivity), the schema will not refresh when the value of the field changes, only when the next user interaction occurs that makes a request to the server. If you need to react to changes in a field's value, it should be `live()`.
+<Aside variant="tip">
+    Unless a form field is [reactive](../forms/overview#the-basics-of-reactivity), the schema will not refresh when the value of the field changes, only when the next user interaction occurs that makes a request to the server. If you need to react to changes in a field's value, it should be `live()`.
+</Aside>
 
 ### Injecting the current Eloquent record
 
@@ -964,8 +884,9 @@ function (string $operation) {
 }
 ```
 
-> [!NOTE]
-> You can manually set a schema's operation using the `$schema->operation()` method.
+<Aside variant="info">
+    You can manually set a schema's operation using the `$schema->operation()` method.
+</Aside>
 
 ### Injecting the current Livewire component instance
 

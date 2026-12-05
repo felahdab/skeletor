@@ -70,9 +70,6 @@ trait HasFont
         return $this->fontFamily !== null;
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getFontHtml(): Htmlable
     {
         return app($this->getFontProvider())->getHtml(
@@ -109,12 +106,9 @@ trait HasFont
         return [];
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getFontPreloadHtml(): Htmlable
     {
-        return $this->generatePreloadHtml($this->getFontPreload());
+        return $this->getPreloadHtml($this->getFontPreload());
     }
 
     /**
@@ -143,9 +137,6 @@ trait HasFont
         return $this->monoFontFamily !== null;
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getMonoFontHtml(): Htmlable
     {
         return app($this->getMonoFontProvider())->getHtml(
@@ -172,12 +163,9 @@ trait HasFont
         return $this->evaluate($this->monoFontPreload) ?? [];
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getMonoFontPreloadHtml(): Htmlable
     {
-        return $this->generatePreloadHtml($this->getMonoFontPreload());
+        return $this->getPreloadHtml($this->getMonoFontPreload());
     }
 
     /**
@@ -206,9 +194,6 @@ trait HasFont
         return $this->serifFontFamily !== null;
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getSerifFontHtml(): Htmlable
     {
         return app($this->getSerifFontProvider())->getHtml(
@@ -235,12 +220,9 @@ trait HasFont
         return $this->evaluate($this->serifFontPreload) ?? [];
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getSerifFontPreloadHtml(): Htmlable
     {
-        return $this->generatePreloadHtml($this->getSerifFontPreload());
+        return $this->getPreloadHtml($this->getSerifFontPreload());
     }
 
     /**
@@ -274,11 +256,9 @@ trait HasFont
     }
 
     /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
      * @param  array<string>  $urls
      */
-    protected function generatePreloadHtml(array $urls): Htmlable
+    protected function getPreloadHtml(array $urls): Htmlable
     {
         if ($urls === []) {
             return new HtmlString('');

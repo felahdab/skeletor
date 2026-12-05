@@ -12,10 +12,8 @@ use Filament\Support\Components\ViewComponent;
 use Filament\Support\Concerns\HasAlignment;
 use Filament\Support\Concerns\HasDefaultDataFormattingSettings;
 use Filament\Support\Concerns\HasExtraAttributes;
-use Filament\Support\Concerns\HasLoadingPlaceholder;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\IconSize;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Js;
@@ -23,7 +21,7 @@ use Illuminate\View\ComponentAttributeBag;
 use Livewire\Component as LivewireComponent;
 use LogicException;
 
-use function Filament\Support\generate_icon_html;
+use function Filament\Support\generate_loading_indicator_html;
 
 class Schema extends ViewComponent implements HasEmbeddedView
 {
@@ -51,13 +49,12 @@ class Schema extends ViewComponent implements HasEmbeddedView
     use HasAlignment;
     use HasDefaultDataFormattingSettings;
     use HasExtraAttributes;
-    use HasLoadingPlaceholder;
 
     protected string $evaluationIdentifier = 'schema';
 
     protected string $viewIdentifier = 'schema';
 
-    protected bool | Closure $isLazyLoaded = false;
+    protected bool | Closure $isLoadingDeferred = false;
 
     /**
      * @param  (LivewireComponent & HasSchemas) | null  $livewire
@@ -152,32 +149,16 @@ class Schema extends ViewComponent implements HasEmbeddedView
             ->alignBetween();
     }
 
-    public function lazyLoaded(bool | Closure $condition = true): static
+    public function deferLoading(bool | Closure $condition = true): static
     {
-        $this->isLazyLoaded = $condition;
+        $this->isLoadingDeferred = $condition;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `lazyLoaded()` instead.
-     */
-    public function deferLoading(bool | Closure $condition = true): static
-    {
-        return $this->lazyLoaded($condition);
-    }
-
-    public function isLazyLoaded(): bool
-    {
-        return (bool) $this->evaluate($this->isLazyLoaded);
-    }
-
-    /**
-     * @deprecated Use `isLazyLoaded()` instead.
-     */
     public function isLoadingDeferred(): bool
     {
-        return $this->isLazyLoaded();
+        return (bool) $this->evaluate($this->isLoadingDeferred);
     }
 
     public function toEmbeddedHtml(): string
@@ -185,19 +166,16 @@ class Schema extends ViewComponent implements HasEmbeddedView
         return Component::withVisibilityCache(fn (): string => $this->renderEmbeddedHtml());
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     protected function renderEmbeddedHtml(): string
     {
         if ($this->isDirectlyHidden()) {
             return '';
         }
 
-        $isLazyLoaded = $this->isLazyLoaded();
+        $isLoadingDeferred = $this->isLoadingDeferred();
 
-        if ($isLazyLoaded && (! $this->isLazySchemaLoaded())) {
-            return $this->generateLazyLoadingHtml();
+        if ($isLoadingDeferred && (! $this->isDeferredSchemaLoaded())) {
+            return $this->renderDeferredLoadingHtml();
         }
 
         $hasVisibleComponents = false;
@@ -229,7 +207,7 @@ class Schema extends ViewComponent implements HasEmbeddedView
                 fn (ComponentAttributeBag $attributes) => $attributes->grid($this->getColumns()),
             )
             ->merge([
-                'wire:partial' => ($this->shouldPartiallyRender() || $isLazyLoaded) ? ('schema.' . $this->getKey()) : null,
+                'wire:partial' => ($this->shouldPartiallyRender() || $isLoadingDeferred) ? ('schema.' . $this->getKey()) : null,
                 'x-data' => $isRoot ? 'filamentSchema({ livewireId: ' . Js::from($this->getLivewire()->getId()) . ', schemaKey: ' . Js::from($this->getKey()) . ' })' : null,
                 'x-on:form-validation-error.window' => $isRoot ? 'handleFormValidationError' : null,
                 'x-on:reset-schema-component-state.window' => $isRoot ? 'handleClientSideStateReset' : null,
@@ -255,13 +233,7 @@ class Schema extends ViewComponent implements HasEmbeddedView
                 <?php } elseif (! $schemaComponent->isLiberatedFromContainerGrid()) { ?>
                     <?= $schemaComponent->toSchemaHtml(isVisible: $isSchemaComponentVisible) ?>
                 <?php } elseif ($isSchemaComponentVisible) { ?>
-                    <div
-                        class="fi-sc-liberated"
-                        wire:key="<?= e($schemaComponent->getLivewireKey()) ?>"
-                        x-data="filamentSchemaComponent(<?= Js::from($schemaComponent->getAlpineScopeConfiguration()) ?>)"
-                    >
-                        <?= $schemaComponent->toHtml() ?>
-                    </div>
+                    <?= $schemaComponent->toHtml() ?>
                 <?php } ?>
             <?php } ?>
         </div>
@@ -272,32 +244,30 @@ class Schema extends ViewComponent implements HasEmbeddedView
     /**
      * @internal This method is not part of the public API and should not be used. Its parameters may change at any time without notice.
      */
-    protected function isLazySchemaLoaded(): bool
+    protected function isDeferredSchemaLoaded(): bool
     {
         $livewire = $this->getLivewire();
 
-        if (! method_exists($livewire, 'isLazySchemaLoaded')) {
-            throw new LogicException('Lazy schema loading requires the Livewire component to use the [InteractsWithSchemas] trait.');
+        if (! method_exists($livewire, 'isDeferredSchemaLoaded')) {
+            throw new LogicException('Deferred schema loading requires the Livewire component to use the [InteractsWithSchemas] trait.');
         }
 
-        return $livewire->isLazySchemaLoaded($this);
+        return $livewire->isDeferredSchemaLoaded($this);
     }
 
     /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
+     * @internal This method is not part of the public API and should not be used. Its parameters may change at any time without notice.
      */
-    protected function generateLazyLoadingHtml(): string
+    protected function renderDeferredLoadingHtml(): string
     {
         $schemaKey = $this->getKey();
 
         $attributes = $this->getExtraAttributeBag()
             ->merge([
                 'wire:partial' => "schema.{$schemaKey}",
-                'x-data' => 'filamentSchema({ livewireId: ' . Js::from($this->getLivewire()->getId()) . ', schemaKey: ' . Js::from($schemaKey) . ', isLazyLoaded: true })',
+                'x-data' => 'filamentSchema({ livewireId: ' . Js::from($this->getLivewire()->getId()) . ', schemaKey: ' . Js::from($schemaKey) . ', isLoadingDeferred: true })',
                 'role' => 'status',
-                'x-bind:role' => "hasSchemaLoadingFailed ? 'alert' : 'status'",
                 'aria-busy' => 'true',
-                'x-bind:aria-busy' => "hasSchemaLoadingFailed ? 'false' : 'true'",
             ], escape: false)
             ->class([
                 'fi-sc',
@@ -307,17 +277,10 @@ class Schema extends ViewComponent implements HasEmbeddedView
         ob_start(); ?>
 
         <div <?= $attributes->toHtml() ?>>
-            <div x-show="! hasSchemaLoadingFailed" class="fi-sc-loading-indicator">
-                <span class="fi-sr-only"><?= e(__('filament::loading.label')) ?></span>
+            <?= generate_loading_indicator_html(size: IconSize::Large)->toHtml() ?>
 
-                <div aria-hidden="true" class="fi-loading-placeholder-content">
-                    <?= e($this->getLoadingPlaceholder() ?? view('filament::components.loading-placeholder')) ?>
-                </div>
-            </div>
-
-            <span x-cloak x-show="hasSchemaLoadingFailed" class="fi-sc-loading-error">
-                <?= generate_icon_html(Heroicon::ExclamationCircle, size: IconSize::Small)->toHtml() ?>
-                <span><?= e(__('filament::loading.error')) ?></span>
+            <span class="fi-sr-only">
+                <?= e(__('filament::components/loading-section.label')) ?>
             </span>
         </div>
 

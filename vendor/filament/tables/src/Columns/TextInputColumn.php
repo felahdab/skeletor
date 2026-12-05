@@ -22,9 +22,10 @@ use function Filament\Support\generate_icon_html;
 
 class TextInputColumn extends Column implements Editable, HasEmbeddedView
 {
-    // Security: Authorization is opt-in. Use `authorize()` to restrict editing.
+    // Security: This column saves directly without checking Laravel
+    // Model Policies. Use `disabled()` to restrict editing
+    // based on your own authorization logic.
 
-    use Concerns\CanBeAuthorized;
     use Concerns\CanBeValidated;
     use Concerns\CanUpdateState;
     use HasExtraInputAttributes;
@@ -238,8 +239,8 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
                     state: ' . Js::from($state) . ',
                 })',
                 'x-id' => "['table-column-error']",
-                'x-on:click.capture' => 'preventEdit($event)',
-                'x-on:keydown.capture' => 'preventEdit($event)',
+                'x-on:click.capture' => 'blockEdit($event)',
+                'x-on:keydown.capture' => 'blockEdit($event)',
             ], escape: false)
             ->class([
                 'fi-ta-text-input',
@@ -249,7 +250,7 @@ class TextInputColumn extends Column implements Editable, HasEmbeddedView
         $inputAttributes = $this->getExtraInputAttributeBag()
             ->merge([
                 'aria-label' => e(trim(strip_tags(($ariaLabel = $this->getLabel()) instanceof Htmlable ? $ariaLabel->toHtml() : $ariaLabel)), doubleEncode: false),
-                'disabled' => true,
+                'disabled' => $isDisabled,
                 'wire:loading.attr' => 'disabled',
                 'wire:target' => implode(',', Table::LOADING_TARGETS),
                 'x-bind:aria-invalid' => "error ? 'true' : " . Js::from($this->getExtraInputAttributeBag()->get('aria-invalid')),

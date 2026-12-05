@@ -2,10 +2,21 @@
 
 namespace Filament\Tables\Columns\Concerns;
 
-/**
- * @deprecated Use `HasRowLoop` instead.
- */
-trait HasRowLoopObject /** @phpstan-ignore trait.unused */
+use stdClass;
+
+trait HasRowLoopObject
 {
-    use HasRowLoop;
+    protected ?stdClass $loop = null;
+
+    public function rowLoop(?stdClass $loop): static
+    {
+        $this->loop = $loop;
+
+        return $this;
+    }
+
+    public function getRowLoop(): ?stdClass
+    {
+        return $this->loop;
+    }
 }

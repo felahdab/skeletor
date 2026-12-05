@@ -97,7 +97,7 @@ public function panel(Panel $panel): Panel
 
 ## Receiving database notifications
 
-Opening the database notifications modal fetches the latest notifications. Polling or websockets can keep the unread count updated while the modal is closed.
+Without any setup, new database notifications will only be received when the page is first loaded.
 
 ### Polling for new database notifications
 
@@ -113,7 +113,7 @@ public function panel(Panel $panel): Panel
     return $panel
         // ...
         ->databaseNotifications()
-        ->databaseNotificationsPollingInterval('30s');
+        ->databaseNotificationsPolling('30s');
 }
 ```
 
@@ -127,7 +127,7 @@ public function panel(Panel $panel): Panel
     return $panel
         // ...
         ->databaseNotifications()
-        ->databaseNotificationsPollingInterval(null);
+        ->databaseNotificationsPolling(null);
 }
 ```
 

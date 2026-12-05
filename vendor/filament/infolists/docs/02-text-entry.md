@@ -210,7 +210,7 @@ TextEntry::make('created_at')
 
 #### Displaying a formatting date in a tooltip
 
-Additionally, you can use the `dateTooltip()`, `dateTimeTooltip()`, `timeTooltip()`, `isoDateTooltip()`, `isoDateTimeTooltip()`, `isoTimeTooltip()`, or `sinceTooltip()` method to display a formatted date in a [tooltip](overview#adding-a-tooltip-to-an-entry), often to provide extra information:
+Additionally, you can use the `dateTooltip()`, `dateTimeTooltip()`, `timeTooltip()`, `isoDateTooltip()`, `isoDateTimeTooltip()`, `isoTime()`, `isoTimeTooltip()`, or `sinceTooltip()` method to display a formatted date in a [tooltip](overview#adding-a-tooltip-to-an-entry), often to provide extra information:
 
 ```php
 use Filament\Infolists\Components\TextEntry;
@@ -282,8 +282,9 @@ public function boot(): void
 
 This is useful if you want to set a default timezone for all text entries in your application. It is also used in other places where timezones are used in Filament.
 
-> [!WARNING]
-> Filament's default timezone will only apply when the entry stores a time. If the entry stores a date only (`date()` instead of `dateTime()`), the timezone will not be applied. This is to prevent timezone shifts when storing dates without times.
+<Aside variant="warning">
+    Filament's default timezone will only apply when the entry stores a time. If the entry stores a date only (`date()` instead of `dateTime()`), the timezone will not be applied. This is to prevent timezone shifts when storing dates without times.
+</Aside>
 
 ### Number formatting
 
@@ -416,8 +417,9 @@ TextEntry::make('description')
 
 <UtilityInjection set="infolistEntries">As well as allowing a static value, the `html()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!CAUTION]
-> Filament's built-in HTML sanitizer permits inline `style` attributes in order to support rich text formatting features such as font colors, text highlighting, and image sizing. This means that CSS properties like `background: url(...)` or `position: fixed` will not be stripped from sanitized HTML. If your content comes from untrusted users, you should consider restricting the default configuration. See the [security documentation](../advanced/security#customizing-the-sanitizer) for details on how to customize the sanitizer.
+<Aside variant="danger">
+    Filament's built-in HTML sanitizer permits inline `style` attributes in order to support rich text formatting features such as font colors, text highlighting, and image sizing. This means that CSS properties like `background: url(...)` or `position: fixed` will not be stripped from sanitized HTML. If your content comes from untrusted users, you should consider restricting the default configuration. See the [security documentation](../advanced/security#customizing-the-sanitizer) for details on how to customize the sanitizer.
+</Aside>
 
 #### Rendering raw HTML without sanitization
 
@@ -431,8 +433,9 @@ TextEntry::make('description')
     ->formatStateUsing(fn (string $state): HtmlString => new HtmlString($state))
 ```
 
-> [!CAUTION]
-> Be cautious when rendering raw HTML, as it may contain malicious content, which can lead to security vulnerabilities in your app such as cross-site scripting (XSS) attacks. Always ensure that the HTML you are rendering is safe before using this method.
+<Aside variant="danger">
+    Be cautious when rendering raw HTML, as it may contain malicious content, which can lead to security vulnerabilities in your app such as cross-site scripting (XSS) attacks. Always ensure that the HTML you are rendering is safe before using this method.
+</Aside>
 
 Alternatively, you can return a `view()` object from the `formatStateUsing()` method, which will also not be sanitized:
 
@@ -522,8 +525,9 @@ TextEntry::make('authors.name')
     ->expandableLimitedList()
 ```
 
-> [!NOTE]
-> This is only a feature for `listWithLineBreaks()` or `bulleted()`, where each item is on its own line.
+<Aside variant="info">
+    This is only a feature for `listWithLineBreaks()` or `bulleted()`, where each item is on its own line.
+</Aside>
 
 Optionally, you may pass a boolean value to control if the text should be expandable or not:
 
@@ -763,8 +767,9 @@ TextEntry::make('apiKey')
 
 <UtilityInjection set="infolistEntries" extras="Related record;;Illuminate\Database\Eloquent\Model;;$relatedRecord;;The current related Eloquent record for the rendered item.">As well as allowing static values, the `copyable()`, `copyMessage()`, and `copyMessageDuration()` methods also accept functions to dynamically calculate them. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!WARNING]
-> This feature only works when SSL is enabled for the app.
+<Aside variant="warning">
+    This feature only works when SSL is enabled for the app.
+</Aside>
 
 ## Adding suffix and prefix actions
 

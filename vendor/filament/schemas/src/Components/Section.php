@@ -62,7 +62,9 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
 
     protected bool | Closure | null $isAside = null;
 
-    protected bool | Closure $isContentBefore = false;
+    protected bool | Closure $isFormBefore = false;
+
+    protected ?Closure $contentSchemaExtraAttributes = null;
 
     const AFTER_HEADER_SCHEMA_KEY = 'after_header';
 
@@ -136,32 +138,16 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
         return (bool) ($this->evaluate($this->isAside) ?? false);
     }
 
-    public function contentBefore(bool | Closure $condition = true): static
+    public function formBefore(bool | Closure $condition = true): static
     {
-        $this->isContentBefore = $condition;
+        $this->isFormBefore = $condition;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `contentBefore()` instead.
-     */
-    public function formBefore(bool | Closure $condition = true): static
-    {
-        return $this->contentBefore($condition);
-    }
-
-    public function isContentBefore(): bool
-    {
-        return (bool) $this->evaluate($this->isContentBefore);
-    }
-
-    /**
-     * @deprecated Use `isContentBefore()` instead.
-     */
     public function isFormBefore(): bool
     {
-        return $this->isContentBefore();
+        return (bool) $this->evaluate($this->isFormBefore);
     }
 
     /**
@@ -241,7 +227,7 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
 
         if ($key === 'default') {
             $schema->extraAttributes(
-                ['class' => 'fi-section-content'],
+                $this->contentSchemaExtraAttributes ??= static fn (): array => ['class' => 'fi-section-content'],
                 merge: true,
             );
         }
@@ -284,7 +270,7 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
         $isCompact = $this->isCompact();
         $isContained = $this->isContained();
         $isDivided = $this->isDivided();
-        $isContentBefore = $this->isContentBefore();
+        $isFormBefore = $this->isFormBefore();
         $description = $this->getDescription();
         $footer = $this->getChildSchema(static::FOOTER_SCHEMA_KEY)?->toHtmlString();
         $heading = $this->getHeading();
@@ -318,7 +304,7 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
             ->class([
                 'fi-section',
                 'fi-section-not-contained' => ! $isContained,
-                'fi-section-has-content-before' => $isContentBefore,
+                'fi-section-has-content-before' => $isFormBefore,
                 'fi-section-has-header' => $hasHeader,
                 'fi-aside' => $isAside,
                 'fi-compact' => $isCompact,
@@ -343,11 +329,7 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
         $label = $this->getLabel();
         $beforeLabelSchema = $this->getChildSchema(static::BEFORE_LABEL_SCHEMA_KEY)?->toHtmlString();
         $afterLabelSchema = $this->getChildSchema(static::AFTER_LABEL_SCHEMA_KEY)?->toHtmlString();
-
-        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY);
-        $hasAboveContentSchema = $this->hasChildSchemaConfiguration(static::ABOVE_CONTENT_SCHEMA_KEY) || $aboveContentSchema;
-        $aboveContentSchema = $aboveContentSchema?->toHtmlString();
-
+        $aboveContentSchema = $this->getChildSchema(static::ABOVE_CONTENT_SCHEMA_KEY)?->toHtmlString();
         $belowContentSchema = $this->getChildSchema(static::BELOW_CONTENT_SCHEMA_KEY)?->toHtmlString();
 
         // Name the `<section>` as a landmark region by referencing its heading (or, failing that, its `label()`),
@@ -376,11 +358,7 @@ class Section extends Component implements CanEntangleWithSingularRelationships,
                 </div>
             <?php } ?>
 
-            <?php if ($hasAboveContentSchema) { ?>
-                <div class="fi-sc-section-content-slot">
-                    <?= $aboveContentSchema?->toHtml() ?>
-                </div>
-            <?php } ?>
+            <?= $aboveContentSchema?->toHtml() ?>
 
             <section
                 x-data="{

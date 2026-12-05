@@ -1,5 +1,3 @@
-{{-- @deprecated Copy the code from this view directly into your own view to improve performance. --}}
-
 @props([
     'debounce' => '500ms',
     'label' => __('filament-tables::table.fields.search.label'),
@@ -48,7 +46,7 @@
                     'wire:key' => $this->getId() . '.table.' . $wireModel . '.field.input',
                     $wireModelAttribute => $wireModel,
                     'x-bind:id' => '$id(\'input\')',
-                    'x-on:keyup' => '$event.key === \'Enter\' && $wire.$refresh()',
+                    'x-on:keyup' => 'if ($event.key === \'Enter\') { $wire.$refresh() }',
                 ], escape: false)
             "
         />

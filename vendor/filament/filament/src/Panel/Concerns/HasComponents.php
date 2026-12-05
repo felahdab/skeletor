@@ -100,7 +100,7 @@ trait HasComponents
     protected array $resourceNamespaces = [];
 
     /**
-     * @var array<class-string<Widget> | WidgetConfiguration>
+     * @var array<class-string<Widget>>
      */
     protected array $widgets = [];
 
@@ -496,7 +496,7 @@ trait HasComponents
     }
 
     /**
-     * @param  array<array-key, class-string | WidgetConfiguration>  $register
+     * @param  array<string, class-string<Component>>  $register
      */
     public function discoverComponents(string $baseClass, array &$register, ?string $directory, ?string $namespace): void
     {

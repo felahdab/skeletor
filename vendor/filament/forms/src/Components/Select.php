@@ -15,7 +15,7 @@ use Filament\Schemas\Components\StateCasts\EnumStateCast;
 use Filament\Schemas\Components\StateCasts\OptionsArrayStateCast;
 use Filament\Schemas\Components\StateCasts\OptionStateCast;
 use Filament\Schemas\Schema;
-use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\Facades\FilamentAsset;
@@ -57,12 +57,11 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     use Concerns\CanDisableOptions;
     use Concerns\CanDisableOptionsWhenSelectedInSiblingRepeaterItems;
     use Concerns\CanFixIndistinctState;
-    use Concerns\CanLimitItemsCount;
+    use Concerns\CanLimitItemsLength;
     use Concerns\CanSelectPlaceholder;
     use Concerns\HasAffixes;
     use Concerns\HasExtraInputAttributes;
     use Concerns\HasLoadingMessage;
-    use Concerns\HasLoadingPlaceholder;
     use Concerns\HasNestedRecursiveValidationRules;
     use Concerns\HasOptions;
     use Concerns\HasPivotData;
@@ -99,13 +98,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
     protected ?Model $cachedSelectedRecord = null;
 
-    protected bool $hasCachedMissingSelectedRecord = false;
-
-    /**
-     * @var array<array{name: mixed, context: mixed, arguments: mixed}> | null
-     */
-    protected ?array $cachedSelectedRecordMountedActionState = null;
-
     protected mixed $cachedSelectedRecordState = null;
 
     protected ?string $cachedSelectedRecordStatePath = null;
@@ -140,12 +132,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     protected ?Closure $modifyRelationshipQueryUsing = null;
 
     protected bool $shouldIgnoreRelationshipRecord = false;
-
-    protected bool $shouldUseLoadedRelationshipForSelectedRecords = true;
-
-    protected bool $isResolvingKeyForSelectedRecord = false;
-
-    protected bool $isResolvingRelationshipForStateCasts = false;
 
     protected ?Collection $cachedRelationshipRecords = null;
 
@@ -579,7 +565,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
         return $this->evaluate($this->position);
     }
 
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getOptionLabel(bool $withDefault = true): ?string
     {
@@ -749,7 +735,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     /**
      * @return array<array{'label': string, 'value': string}>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getSearchResultsForJs(string $search): array
     {
@@ -759,7 +745,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     /**
      * @return array<array{'label': string, 'value': string}>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getOptionsForJs(): array
     {
@@ -769,7 +755,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     /**
      * @return array<array{'label': string, 'value': string}>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getOptionLabelsForJs(): array
     {
@@ -853,7 +839,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
             if (
                 (! $modifyQueryUsing) &&
-                $component->shouldUseLoadedRelationshipForSelectedRecords &&
                 ($relationship instanceof BelongsTo)
             ) {
                 $record = $component->getRecord();
@@ -896,7 +881,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
             if (
                 (! $modifyQueryUsing) &&
-                $component->shouldUseLoadedRelationshipForSelectedRecords &&
                 ($record instanceof Model) &&
                 $record->relationLoaded($relationshipName) &&
                 (
@@ -1581,15 +1565,11 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
     public function getSelectedRecord(): ?Model
     {
-        if ($this->shouldRefreshSelectedRecordForMountedAction()) {
-            $this->refreshSelectedRecord();
-        }
-
         $state = $this->getState();
         $statePath = $this->getStatePath();
 
         if (
-            ($this->cachedSelectedRecord || $this->hasCachedMissingSelectedRecord) &&
+            $this->cachedSelectedRecord &&
             ($this->cachedSelectedRecordState === $state) &&
             ($this->cachedSelectedRecordStatePath === $statePath)
         ) {
@@ -1597,78 +1577,14 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
         }
 
         if (blank($state)) {
-            $this->hasCachedMissingSelectedRecord = false;
-
             return $this->cachedSelectedRecord = null;
         }
 
         $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
         $this->cachedSelectedRecordState = $state;
         $this->cachedSelectedRecordStatePath = $statePath;
-        $this->hasCachedMissingSelectedRecord = false;
 
         return $this->cachedSelectedRecord;
-    }
-
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function shouldRefreshSelectedRecordForMountedAction(): bool
-    {
-        if ($this->isResolvingKeyForSelectedRecord) {
-            return false;
-        }
-
-        $mountedActions = data_get($this->getLivewire(), 'mountedActions');
-
-        if ((! is_array($mountedActions)) || ($mountedActions === [])) {
-            $this->cachedSelectedRecordMountedActionState = null;
-
-            return false;
-        }
-
-        $mountedActionState = [];
-        $hasActionForComponent = false;
-
-        $this->isResolvingKeyForSelectedRecord = true;
-
-        try {
-            $componentKey = $this->getKey();
-        } finally {
-            $this->isResolvingKeyForSelectedRecord = false;
-        }
-
-        foreach ($mountedActions as $mountedAction) {
-            if (! is_array($mountedAction)) {
-                continue;
-            }
-
-            $schemaComponentKey = $mountedAction['context']['schemaComponent'] ?? null;
-
-            $mountedActionState[] = [
-                'name' => $mountedAction['name'] ?? null,
-                'context' => $mountedAction['context'] ?? null,
-                'arguments' => $mountedAction['arguments'] ?? null,
-            ];
-
-            if ($schemaComponentKey === $componentKey) {
-                $hasActionForComponent = true;
-            }
-        }
-
-        if (! $hasActionForComponent) {
-            $this->cachedSelectedRecordMountedActionState = null;
-
-            return false;
-        }
-
-        if ($this->cachedSelectedRecordMountedActionState === $mountedActionState) {
-            return false;
-        }
-
-        $this->cachedSelectedRecordMountedActionState = $mountedActionState;
-
-        return true;
     }
 
     public function hasRelationship(): bool
@@ -1832,24 +1748,11 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
             return parent::getDefaultStateCasts();
         }
 
-        $shouldCastToInteger = true;
-
-        // Relationship name callbacks may read this field's state, so nested reads use the default cast.
-        if (! $this->isResolvingRelationshipForStateCasts) {
-            $this->isResolvingRelationshipForStateCasts = true;
-
-            try {
-                $shouldCastToInteger = (! $this->hasRelationship()) || ($this->getRelationship()->getRelated()->getKeyType() !== 'string');
-            } finally {
-                $this->isResolvingRelationshipForStateCasts = false;
-            }
-        }
-
         if ($this->isMultiple()) {
-            return [app(OptionsArrayStateCast::class, ['shouldCastToInteger' => $shouldCastToInteger])];
+            return [app(OptionsArrayStateCast::class)];
         }
 
-        return [app(OptionStateCast::class, ['isNullable' => true, 'shouldCastToInteger' => $shouldCastToInteger])];
+        return [app(OptionStateCast::class, ['isNullable' => true])];
     }
 
     /**
@@ -1874,14 +1777,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                 return null;
             }
 
-            $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
-            $this->shouldUseLoadedRelationshipForSelectedRecords = false;
-
-            try {
-                $optionLabels = $this->getOptionLabels(withDefaults: false);
-            } finally {
-                $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
-            }
+            $optionLabels = $this->getOptionLabels(withDefaults: false);
 
             if (count($state) > count($optionLabels)) {
                 return [];
@@ -1917,8 +1813,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
             return null;
         }
 
-        $this->refreshSelectedRecord();
-
         $optionLabel = $this->getOptionLabel(withDefault: false);
 
         if (blank($optionLabel)) {
@@ -1934,27 +1828,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
         }
 
         return null;
-    }
-
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function refreshSelectedRecord(): void
-    {
-        $this->cachedSelectedRecord = null;
-        $this->cachedSelectedRecordState = null;
-        $this->cachedSelectedRecordStatePath = null;
-        $this->hasCachedMissingSelectedRecord = false;
-
-        $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
-        $this->shouldUseLoadedRelationshipForSelectedRecords = false;
-
-        try {
-            $selectedRecord = $this->getSelectedRecord();
-            $this->hasCachedMissingSelectedRecord = ($selectedRecord === null);
-        } finally {
-            $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
-        }
     }
 
     public function hasInValidationOnMultipleValues(): bool
@@ -2083,10 +1956,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                         <?php } ?>
                     </select>
                 <?php } else { ?>
-                    <?php
-                    // Dynamic options are fetched with `getOptionsForJs()` each time the dropdown opens, so they are not rendered inline.
-                    $options = $hasDynamicOptions ? null : $this->getOptions();
-                    ?>
+                    <?php $options = $this->getOptions(); ?>
                     <?php
                     $accessibilityAttributes = [
                         ...$this->getAccessibilityAttributes(),
@@ -2115,10 +1985,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                         }"
                     ></div>
                     <div
-                        x-bind:inert="isLoading"
-                        x-bind:aria-hidden="isLoading"
-                        inert
-                        aria-hidden="true"
                         x-load
                         x-load-src="<?= e(FilamentAsset::getAlpineComponentSrc('select', 'filament/forms')) ?>"
                         x-data="selectFormComponent({
@@ -2126,6 +1992,38 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                                     canSelectPlaceholder: <?= Js::from($canSelectPlaceholder) ?>,
                                     clearButtonLabel: <?= Js::from(__('filament-forms::components.select.actions.clear.label')) ?>,
                                     errorMessage: <?= Js::from(__('filament-forms::components.select.error_message')) ?>,
+                                    getOptionLabelUsing: async () => {
+                                        return await Livewire.fireAction(
+                                            $wire.__instance,
+                                            'callSchemaComponentMethod',
+                                            [<?= Js::from($key) ?>, 'getOptionLabel'],
+                                            { async: true },
+                                        )
+                                    },
+                                    getOptionLabelsUsing: async () => {
+                                        return await Livewire.fireAction(
+                                            $wire.__instance,
+                                            'callSchemaComponentMethod',
+                                            [<?= Js::from($key) ?>, 'getOptionLabelsForJs'],
+                                            { async: true },
+                                        )
+                                    },
+                                    getOptionsUsing: async () => {
+                                        return await Livewire.fireAction(
+                                            $wire.__instance,
+                                            'callSchemaComponentMethod',
+                                            [<?= Js::from($key) ?>, 'getOptionsForJs'],
+                                            { async: true },
+                                        )
+                                    },
+                                    getSearchResultsUsing: async (search) => {
+                                        return await Livewire.fireAction(
+                                            $wire.__instance,
+                                            'callSchemaComponentMethod',
+                                            [<?= Js::from($key) ?>, 'getSearchResultsForJs', { search }],
+                                            { async: true },
+                                        )
+                                    },
                                     hasDynamicOptions: <?= Js::from($hasDynamicOptions) ?>,
                                     hasDynamicSearchResults: <?= Js::from($this->hasDynamicSearchResults()) ?>,
                                     hasInitialNoOptionsMessage: <?= Js::from($hasInitialNoOptionsMessage) ?>,
@@ -2139,14 +2037,13 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                                     isMultiple: <?= Js::from($isMultiple) ?>,
                                     isReorderable: <?= Js::from($isReorderable) ?>,
                                     isSearchable: <?= Js::from($isSearchable) ?>,
-                                    key: <?= Js::from($key) ?>,
                                     livewireId: <?= Js::from($this->getLivewire()->getId()) ?>,
                                     loadingMessage: <?= Js::from($this->getLoadingMessage()) ?>,
                                     maxItems: <?= Js::from($this->getMaxItems()) ?>,
                                     maxItemsMessage: <?= Js::from($this->getMaxItemsMessage()) ?>,
                                     noOptionsMessage: <?= Js::from($this->getNoOptionsMessage()) ?>,
                                     noSearchResultsMessage: <?= Js::from($this->getNoSearchResultsMessage()) ?>,
-                                    options: <?= Js::from($this->transformOptionsForJs($options ?? [])) ?>,
+                                    options: <?= Js::from($this->transformOptionsForJs($options)) ?>,
                                     optionsLimit: <?= Js::from($this->getOptionsLimit()) ?>,
                                     placeholder: <?= Js::from($this->getPlaceholder()) ?>,
                                     position: <?= Js::from($this->getPosition()) ?>,
@@ -2164,7 +2061,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                         x-on:set-select-property="$event.detail.isDisabled ? select.disable() : select.enable()"
                         <?= (new FilamentComponentAttributeBag)
                             ->merge($this->getExtraAlpineAttributes(), escape: false)
-                            ->class(['fi-select-input', 'fi-async-component-content'])
+                            ->class(['fi-select-input'])
                             ->toHtml() ?>
                     >
                         <div x-ref="select"></div>
@@ -2172,13 +2069,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                 <?php } ?>
 
         <?php $slotHtml = ob_get_clean();
-
-        if (! $isNative) {
-            $slotHtml = $this->wrapAsyncComponentHtml(
-                $slotHtml,
-                key: $livewireKey . '.' . md5(serialize([$isDisabled, $isReorderable])),
-            );
-        }
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

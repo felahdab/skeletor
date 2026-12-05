@@ -16,7 +16,7 @@ return [
 
                 'label' => 'Įveskite 6 skaitmenų kodą iš autentifikavimo programos',
 
-                'validation_attribute' => 'kodas',
+                'validation_attribute' => 'code',
 
                 'messages' => [
 
@@ -32,7 +32,7 @@ return [
 
                 'label' => 'Įveskite dabartinį slaptažodį',
 
-                'validation_attribute' => 'slaptažodis',
+                'validation_attribute' => 'password',
 
             ],
 

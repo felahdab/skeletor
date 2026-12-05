@@ -115,9 +115,7 @@ TextInputColumn::make('status')
 Hooks may be used to execute code at various points within the input's lifecycle:
 
 ```php
-use Filament\Tables\Columns\TextInputColumn;
-
-TextInputColumn::make('email')
+TextInputColumn::make()
     ->beforeStateUpdated(function ($record, $state) {
         // Runs before the state is saved to the database.
     })
@@ -126,25 +124,10 @@ TextInputColumn::make('email')
     })
 ```
 
-## Rendering only the updated cells
-
-By default, the whole table re-renders after a text input column is updated. You may [re-render only the updated cells](overview#rendering-only-the-updated-cells-of-editable-columns) using `partiallyRenderAfterStateUpdated()` or `partiallyRenderColumnsAfterStateUpdated()`.
-
 ## Security
 
 ### Authorization
 
-By default, text input columns do not check model policies. Without an authorization check, users can update the column for records accessible through the table query, even if the record's `update()` policy denies access to its edit page.
-
-Use `authorize()` to check the record's `update()` policy. Denied columns are disabled, and changes are rejected on the server:
-
-```php
-use Filament\Tables\Columns\TextInputColumn;
-
-TextInputColumn::make('email')
-    ->authorize()
-```
-
-You may pass a different ability, such as `authorize('updateEmail')`, or a custom callback. See [authorizing editable columns](overview#authorizing-editable-columns) for callbacks and global configuration.
+Text input columns do not automatically check model policies. Without an authorization check, users can update the column for records accessible through the table query, even if the record's `update()` policy denies access to its edit page. Use `disabled()` with your authorization logic, for example `disabled(fn ($record) => $record->user_id !== auth()->id())`. Filament checks this condition on the server before saving.
 
 Check permission for the specific attribute being changed. If the column updates a related model or pivot, authorize that operation too. Alternatively, use a resource edit page or a policy-backed `EditAction` to apply the resource's edit authorization.

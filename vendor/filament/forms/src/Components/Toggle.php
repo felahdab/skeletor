@@ -124,7 +124,7 @@ class Toggle extends Field implements HasEmbeddedView
 
         return $this->wrapEmbeddedHtml(
             $toggleHtml,
-            extraWrapperAttributes: ['class' => 'fi-fo-toggle-wrp'],
+            inlineLabelVerticalAlignment: VerticalAlignment::Center,
         );
     }
 

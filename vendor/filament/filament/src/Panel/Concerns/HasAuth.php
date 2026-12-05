@@ -28,12 +28,12 @@ trait HasAuth
     protected string | Closure $multiFactorAuthenticationRequiredMiddlewareName = EnsureMultiFactorAuthenticationIsEnabled::class;
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
-    protected string | Closure | array | null $emailVerificationPromptRouteAction = null;
+    protected string | Closure | array | null $emailVerificationRouteAction = null;
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
     protected string | Closure | array | null $setUpRequiredMultiFactorAuthenticationRouteAction = null;
 
@@ -58,34 +58,34 @@ trait HasAuth
     protected bool | Closure $isMultiFactorAuthenticationRequired = false;
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
     protected string | Closure | array | null $loginRouteAction = null;
 
     protected string $loginRouteSlug = 'login';
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
     protected string | Closure | array | null $registrationRouteAction = null;
 
     protected string $registrationRouteSlug = 'register';
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
     protected string | Closure | array | null $requestPasswordResetRouteAction = null;
 
     protected string $requestPasswordResetRouteSlug = 'request';
 
     /**
-     * @var string | Closure | array<array-key, mixed> | null
+     * @var string | Closure | array<class-string, string> | null
      */
     protected string | Closure | array | null $resetPasswordRouteAction = null;
 
     protected string $resetPasswordRouteSlug = 'reset';
 
-    protected string $passwordResetRoutePrefix = 'password-reset';
+    protected string $resetPasswordRoutePrefix = 'password-reset';
 
     protected ?string $profilePage = null;
 
@@ -105,11 +105,11 @@ trait HasAuth
     protected bool | Closure $isAuthorizationStrict = false;
 
     /**
-     * @param  string | Closure | array<array-key, mixed> | null  $promptAction
+     * @param  string | Closure | array<class-string, string> | null  $promptAction
      */
     public function emailVerification(string | Closure | array | null $promptAction = EmailVerificationPrompt::class, bool | Closure $isRequired = true): static
     {
-        $this->emailVerificationPromptRouteAction = $promptAction;
+        $this->emailVerificationRouteAction = $promptAction;
         $this->requiresEmailVerification($isRequired);
 
         return $this;
@@ -200,7 +200,7 @@ trait HasAuth
     }
 
     /**
-     * @param  string | Closure | array<array-key, mixed> | null  $action
+     * @param  string | Closure | array<class-string, string> | null  $action
      */
     public function login(string | Closure | array | null $action = Login::class): static
     {
@@ -217,8 +217,8 @@ trait HasAuth
     }
 
     /**
-     * @param  string | Closure | array<array-key, mixed> | null  $requestAction
-     * @param  string | Closure | array<array-key, mixed> | null  $resetAction
+     * @param  string | Closure | array<class-string, string> | null  $requestAction
+     * @param  string | Closure | array<class-string, string> | null  $resetAction
      */
     public function passwordReset(string | Closure | array | null $requestAction = RequestPasswordReset::class, string | Closure | array | null $resetAction = ResetPassword::class): static
     {
@@ -228,45 +228,29 @@ trait HasAuth
         return $this;
     }
 
-    public function requestPasswordResetRouteSlug(string $slug): static
+    public function passwordResetRequestRouteSlug(string $slug): static
     {
         $this->requestPasswordResetRouteSlug = $slug;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `requestPasswordResetRouteSlug()` instead.
-     */
-    public function passwordResetRequestRouteSlug(string $slug): static
-    {
-        return $this->requestPasswordResetRouteSlug($slug);
-    }
-
-    public function resetPasswordRouteSlug(string $slug): static
+    public function passwordResetRouteSlug(string $slug): static
     {
         $this->resetPasswordRouteSlug = $slug;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `resetPasswordRouteSlug()` instead.
-     */
-    public function passwordResetRouteSlug(string $slug): static
-    {
-        return $this->resetPasswordRouteSlug($slug);
-    }
-
     public function passwordResetRoutePrefix(string $prefix): static
     {
-        $this->passwordResetRoutePrefix = $prefix;
+        $this->resetPasswordRoutePrefix = $prefix;
 
         return $this;
     }
 
     /**
-     * @param  string | Closure | array<array-key, mixed> | null  $action
+     * @param  string | Closure | array<class-string, string> | null  $action
      */
     public function registration(string | Closure | array | null $action = Register::class): static
     {
@@ -521,15 +505,15 @@ trait HasAuth
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getEmailVerificationPromptRouteAction(): string | Closure | array | null
     {
-        return $this->emailVerificationPromptRouteAction;
+        return $this->emailVerificationRouteAction;
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getSetUpRequiredMultiFactorAuthenticationRouteAction(): string | Closure | array | null
     {
@@ -572,7 +556,7 @@ trait HasAuth
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getLoginRouteAction(): string | Closure | array | null
     {
@@ -585,7 +569,7 @@ trait HasAuth
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getRegistrationRouteAction(): string | Closure | array | null
     {
@@ -598,7 +582,7 @@ trait HasAuth
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getRequestPasswordResetRouteAction(): string | Closure | array | null
     {
@@ -611,7 +595,7 @@ trait HasAuth
     }
 
     /**
-     * @return string | Closure | array<array-key, mixed> | null
+     * @return string | Closure | array<class-string, string> | null
      */
     public function getResetPasswordRouteAction(): string | Closure | array | null
     {
@@ -623,17 +607,9 @@ trait HasAuth
         return Str::start($this->resetPasswordRouteSlug, '/');
     }
 
-    public function getPasswordResetRoutePrefix(): string
-    {
-        return Str::start($this->passwordResetRoutePrefix, '/');
-    }
-
-    /**
-     * @deprecated Use `getPasswordResetRoutePrefix()` instead.
-     */
     public function getResetPasswordRoutePrefix(): string
     {
-        return $this->getPasswordResetRoutePrefix();
+        return Str::start($this->resetPasswordRoutePrefix, '/');
     }
 
     public function hasEmailChangeVerification(): bool
@@ -685,7 +661,7 @@ trait HasAuth
 
     /**
      * @param  array<MultiFactorAuthenticationProvider> | MultiFactorAuthenticationProvider | Closure  $providers
-     * @param  string | Closure | array<array-key, mixed> | null  $setUpRequiredAction
+     * @param  string | Closure | array<class-string, string> | null  $setUpRequiredAction
      */
     public function multiFactorAuthentication(array | MultiFactorAuthenticationProvider | Closure $providers, string | Closure | array | null $setUpRequiredAction = SetUpRequiredMultiFactorAuthentication::class, bool | Closure $isRequired = false): static
     {

@@ -2,7 +2,7 @@
 
 return [
 
-    'title' => 'Įrašo redagavimas',
+    'title' => 'Redaguoti :label',
 
     'breadcrumb' => 'Redaguoti',
 

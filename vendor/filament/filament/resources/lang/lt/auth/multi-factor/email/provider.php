@@ -6,13 +6,13 @@ return [
 
         'actions' => [
 
-            'label' => 'El. pašto patvirtinimo kodai',
+            'label' => 'Email verification codes',
 
-            'below_content' => 'Prisijungdami gaukite laikiną kodą savo el. pašto adresu, kad patvirtintumėte savo tapatybę.',
+            'below_content' => 'Receive a temporary code at your email address to verify your identity during login.',
 
             'messages' => [
-                'enabled' => 'Įgalinta',
-                'disabled' => 'Išjungta',
+                'enabled' => 'Enabled',
+                'disabled' => 'Disabled',
             ],
 
         ],
@@ -21,28 +21,28 @@ return [
 
     'login_form' => [
 
-        'label' => 'Siųsti kodą į el. paštą',
+        'label' => 'Send a code to your email',
 
         'code' => [
 
-            'label' => 'Įveskite 6 skaitmenų kodą, kurį atsiuntėme el. paštu',
+            'label' => 'Enter the 6-digit code we sent you by email',
 
-            'validation_attribute' => 'kodas',
+            'validation_attribute' => 'code',
 
             'actions' => [
 
                 'resend' => [
 
-                    'label' => 'Siųsti naują kodą el. paštu',
+                    'label' => 'Send a new code by email',
 
                     'notifications' => [
 
                         'resent' => [
-                            'title' => 'Išsiuntėme jums naują kodą el. paštu',
+                            'title' => 'We\'ve sent you a new code by email',
                         ],
 
                         'throttled' => [
-                            'title' => 'Per daug bandymų siųsti kodą. Palaukite prieš prašydami naujo kodo.',
+                            'title' => 'Too many resend attempts. Please wait before requesting another code.',
                         ],
 
                     ],
@@ -53,7 +53,7 @@ return [
 
             'messages' => [
 
-                'invalid' => 'Įvestas kodas yra neteisingas.',
+                'invalid' => 'The code you entered is invalid.',
 
             ],
 

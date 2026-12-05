@@ -32,11 +32,11 @@ return [
 
     'multiple' => [
 
-        'label' => 'Վերականգնել ընտրվածները',
+        'label' => 'Վերականգնել ընտրածը',
 
         'modal' => [
 
-            'heading' => 'Վերականգնել ընտրված :label',
+            'heading' => 'Վերականգնել ընտրած :label',
 
             'actions' => [
 
@@ -57,13 +57,13 @@ return [
             'restored_partial' => [
                 'title' => 'Վերականգնվեց :count-ը ընդհանուր :total-ից',
                 'missing_authorization_failure_message' => 'Դուք իրավունք չունեք վերականգնելու :count-ը։',
-                'missing_processing_failure_message' => ':count-ը հնարավոր չեղավ վերականգնել։',
+                'missing_processing_failure_message' => ':count-ը հնարավոր չէր վերականգնել։',
             ],
 
             'restored_none' => [
                 'title' => 'Չհաջողվեց վերականգնել',
                 'missing_authorization_failure_message' => 'Դուք իրավունք չունեք վերականգնելու :count-ը։',
-                'missing_processing_failure_message' => ':count-ը հնարավոր չեղավ վերականգնել։',
+                'missing_processing_failure_message' => ':count-ը հնարավոր չէր վերականգնել։',
             ],
 
         ],

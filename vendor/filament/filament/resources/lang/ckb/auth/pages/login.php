@@ -45,20 +45,20 @@ return [
 
     'multi_factor' => [
 
-        'heading' => 'ناسنامەکەت پشتڕاست بکەرەوە',
+        'heading' => 'Verify your identity',
 
-        'subheading' => 'بۆ بەردەوامبوون لە چوونەژوورەوە، پێویستە ناسنامەکەت پشتڕاست بکەیتەوە.',
+        'subheading' => 'To continue signing in, you need to verify your identity.',
 
         'form' => [
 
             'provider' => [
-                'label' => 'دەتەوێت بە چ ڕێگەیەک پشتڕاستی بکەیتەوە؟',
+                'label' => 'How would you like to verify?',
             ],
 
             'actions' => [
 
                 'authenticate' => [
-                    'label' => 'دڵنیاکردنەوەی چوونەژوورەوە',
+                    'label' => 'Confirm sign in',
                 ],
 
             ],

@@ -4,11 +4,11 @@ return [
 
     'single' => [
 
-        'label' => 'Ջնջել ընդմիշտ',
+        'label' => 'Սպառիչ ջնջում',
 
         'modal' => [
 
-            'heading' => 'Ջնջել :label ընդմիշտ',
+            'heading' => 'Սպառիչ ջնջում :label',
 
             'actions' => [
 
@@ -32,11 +32,11 @@ return [
 
     'multiple' => [
 
-        'label' => 'Ջնջել ընտրվածները ընդմիշտ',
+        'label' => 'Սպառիչ ջնջել ընտրածը',
 
         'modal' => [
 
-            'heading' => 'Ջնջել ընտրված :label ընդմիշտ',
+            'heading' => 'Սպառիչ ջնջել ընտրած :label',
 
             'actions' => [
 
@@ -57,13 +57,13 @@ return [
             'deleted_partial' => [
                 'title' => 'Ջնջվեց :count-ը ընդհանուր :total-ից',
                 'missing_authorization_failure_message' => 'Դուք իրավունք չունեք ջնջելու :count-ը։',
-                'missing_processing_failure_message' => ':count-ը հնարավոր չեղավ ջնջել։',
+                'missing_processing_failure_message' => ':count-ը հնարավոր չէր ջնջել։',
             ],
 
             'deleted_none' => [
                 'title' => 'Չհաջողվեց ջնջել',
                 'missing_authorization_failure_message' => 'Դուք իրավունք չունեք ջնջելու :count-ը։',
-                'missing_processing_failure_message' => ':count-ը հնարավոր չեղավ ջնջել։',
+                'missing_processing_failure_message' => ':count-ը հնարավոր չէր ջնջել։',
             ],
 
         ],

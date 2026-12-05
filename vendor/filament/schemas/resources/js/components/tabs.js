@@ -73,11 +73,7 @@ export default function tabsSchemaComponent({
             })
 
             this.boundFocusHandler = (event) => {
-                if (
-                    !this.root.contains(event.target) ||
-                    event.target.closest('.fi-modal') !==
-                        this.root.closest('.fi-modal')
-                ) {
+                if (!this.root.contains(event.target)) {
                     this.closeOverflow()
                     this.lastFocusedElement = null
                     this.lastFocusedTabset = null
@@ -561,11 +557,10 @@ export default function tabsSchemaComponent({
                     )
                 const clip = `inset(${Math.max(0, panelBounds.top - bounds.top) / scale}px 0 ${Math.max(0, bounds.bottom - panelBounds.bottom) / scale}px 0)`
                 if (
-                    header.style.getPropertyValue(
-                        '--tab-overflow-clip-path',
-                    ) !== clip
+                    header.style.getPropertyValue('--tab-overflow-clip') !==
+                    clip
                 )
-                    header.style.setProperty('--tab-overflow-clip-path', clip)
+                    header.style.setProperty('--tab-overflow-clip', clip)
             }
             const focused = this.pendingOverflowFocus
             this.pendingOverflowFocus = null
@@ -681,8 +676,7 @@ export default function tabsSchemaComponent({
                 const focused = this.lastFocusedElement
                 if (
                     focused &&
-                    ((this.lastFocusedTabset === this.root &&
-                        !this.lastFocusedPanel) ||
+                    (this.lastFocusedTabset === this.root ||
                         (this.lastFocusedPanel &&
                             !this.lastFocusedPanel.checkVisibility())) &&
                     (!focused.checkVisibility() ||

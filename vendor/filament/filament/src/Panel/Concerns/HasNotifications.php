@@ -15,7 +15,7 @@ trait HasNotifications
 
     protected string | Closure | null $databaseNotificationsLivewireComponent = null;
 
-    protected string | Closure | null $databaseNotificationsPollingInterval = '30s';
+    protected string | Closure | null $databaseNotificationsPolling = '30s';
 
     protected DatabaseNotificationsPosition | Closure | null $databaseNotificationsPosition = null;
 
@@ -49,19 +49,11 @@ trait HasNotifications
         return $this;
     }
 
-    public function databaseNotificationsPollingInterval(string | Closure | null $interval): static
-    {
-        $this->databaseNotificationsPollingInterval = $interval;
-
-        return $this;
-    }
-
-    /**
-     * @deprecated Use `databaseNotificationsPollingInterval()` instead.
-     */
     public function databaseNotificationsPolling(string | Closure | null $interval): static
     {
-        return $this->databaseNotificationsPollingInterval($interval);
+        $this->databaseNotificationsPolling = $interval;
+
+        return $this;
     }
 
     public function hasDatabaseNotifications(): bool
@@ -84,7 +76,7 @@ trait HasNotifications
 
     public function getDatabaseNotificationsPollingInterval(): ?string
     {
-        return $this->evaluate($this->databaseNotificationsPollingInterval);
+        return $this->evaluate($this->databaseNotificationsPolling);
     }
 
     public function getDatabaseNotificationsPosition(): DatabaseNotificationsPosition

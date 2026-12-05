@@ -6,7 +6,6 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Services\RelationshipJoiner;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -65,7 +64,6 @@ class TableSelectLivewireComponent extends Component implements HasActions, HasF
     #[Modelable]
     public string | array | null $state = null;
 
-    #[Unexposed]
     public function table(Table $table): Table
     {
         $tableConfiguration = base64_decode($this->tableConfiguration);
@@ -147,13 +145,11 @@ class TableSelectLivewireComponent extends Component implements HasActions, HasF
     /**
      * @return array<mixed>
      */
-    #[Unexposed]
     public function getTableArguments(): array
     {
         return $this->tableArguments;
     }
 
-    #[Unexposed]
     public function render(): string
     {
         return '{{ $this->table }}';

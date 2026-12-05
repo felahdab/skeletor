@@ -2,7 +2,7 @@
 
 return [
 
-    'title' => 'Įrašo kūrimas',
+    'title' => 'Sukurti :label',
 
     'breadcrumb' => 'Sukurti',
 

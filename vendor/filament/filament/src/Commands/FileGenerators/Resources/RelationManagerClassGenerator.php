@@ -276,11 +276,11 @@ class RelationManagerClassGenerator extends ClassGenerator implements HasSkipped
         return <<<PHP
             return {$this->simplifyFqn($tableFqn)}::configure(\$table){$recordTitleAttributeOutput}{$headerActionsOutput}
                 ->recordActions([
-                    {$this->outputTableRecordActions()}
+                    {$this->outputTableActions()}
                 ])
                 ->toolbarActions([
                     {$this->simplifyFqn(BulkActionGroup::class)}::make([
-                        {$this->outputTableBulkActions()}
+                        {$this->outputTableMethodBulkActions()}
                     ]),
                 ]);
             PHP;

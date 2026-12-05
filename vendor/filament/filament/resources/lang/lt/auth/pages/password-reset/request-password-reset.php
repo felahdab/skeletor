@@ -9,7 +9,7 @@ return [
     'actions' => [
 
         'login' => [
-            'label' => 'grįžti į prisijungimo puslapį',
+            'label' => 'grįžti į prisijungimą',
         ],
 
     ],
@@ -17,13 +17,13 @@ return [
     'form' => [
 
         'email' => [
-            'label' => 'El. pašto adresas',
+            'label' => 'El. paštas',
         ],
 
         'actions' => [
 
             'request' => [
-                'label' => 'Siųsti el. laišką',
+                'label' => 'Siųsti',
             ],
 
         ],
@@ -37,8 +37,8 @@ return [
         ],
 
         'throttled' => [
-            'title' => 'Per daug užklausų',
-            'body' => 'Bandykite dar kartą po :seconds sekundžių.',
+            'title' => 'Per daug bandymų',
+            'body' => 'Bandykite dar kartą už :seconds sekundžių.',
         ],
 
     ],

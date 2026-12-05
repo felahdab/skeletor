@@ -82,11 +82,11 @@ trait CanGenerateResourceTables
                     {$this->outputTableFilters()}
                 ]){$headerActionsOutput}
                 ->recordActions([
-                    {$this->outputTableRecordActions()}
+                    {$this->outputTableActions()}
                 ])
                 ->toolbarActions([
                     {$this->simplifyFqn(BulkActionGroup::class)}::make([
-                        {$this->outputTableBulkActions()}
+                        {$this->outputTableMethodBulkActions()}
                     ]),
                 ]){$modifyQueryOutput};
             PHP;
@@ -197,16 +197,6 @@ trait CanGenerateResourceTables
     /**
      * @return array<class-string<Action>>
      */
-    public function getTableRecordActions(): array
-    {
-        return $this->getTableActions();
-    }
-
-    /**
-     * @deprecated Use `getTableRecordActions()` instead.
-     *
-     * @return array<class-string<Action>>
-     */
     public function getTableActions(): array
     {
         $actions = [];
@@ -261,19 +251,11 @@ trait CanGenerateResourceTables
         return $this->isSimple();
     }
 
-    public function outputTableRecordActions(): string
-    {
-        return $this->outputTableActions();
-    }
-
-    /**
-     * @deprecated Use `outputTableRecordActions()` instead.
-     */
     public function outputTableActions(): string
     {
         return implode(PHP_EOL . '        ', array_map(
             fn (string $action) => "{$this->simplifyFqn($action)}::make(),",
-            $this->getTableRecordActions(),
+            $this->getTableActions(),
         ));
     }
 
@@ -306,14 +288,6 @@ trait CanGenerateResourceTables
         return $actions;
     }
 
-    public function outputTableBulkActions(): string
-    {
-        return $this->outputTableMethodBulkActions();
-    }
-
-    /**
-     * @deprecated Use `outputTableBulkActions()` instead.
-     */
     public function outputTableMethodBulkActions(): string
     {
         return implode(PHP_EOL . '            ', array_map(

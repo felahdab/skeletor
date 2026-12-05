@@ -2,6 +2,6 @@
 
 return [
 
-    'title' => 'Kelola :relationship :label',
+    'title' => 'Manage :label :relationship',
 
 ];

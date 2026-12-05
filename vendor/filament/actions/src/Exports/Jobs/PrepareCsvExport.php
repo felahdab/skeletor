@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 use League\Csv\Bom;
 use League\Csv\Writer;
 use League\Flysystem\UnableToWriteFile;
+use SplTempFileObject;
 
 class PrepareCsvExport implements ShouldQueue
 {
@@ -60,7 +61,7 @@ class PrepareCsvExport implements ShouldQueue
             return;
         }
 
-        $csv = Writer::fromString();
+        $csv = Writer::from(new SplTempFileObject);
         $csv->setOutputBOM(Bom::Utf8);
         $csv->setDelimiter($this->exporter::getCsvDelimiter());
         $csv->insertOne(array_values($this->columnMap));
@@ -224,7 +225,7 @@ class PrepareCsvExport implements ShouldQueue
                 fn (Collection $records) => $dispatchRecords(
                     Arr::pluck($records->all(), $keyName),
                 ),
-                column: $baseQueryOrders[0]['column'] ?? $qualifiedKeyName,
+                column: $qualifiedKeyName,
                 alias: $keyName,
                 descending: ($baseQueryOrders[0]['direction'] ?? 'asc') === 'desc',
             );

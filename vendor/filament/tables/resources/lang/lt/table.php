@@ -6,38 +6,14 @@ return [
 
         'heading' => 'Stulpeliai',
 
-        'position' => 'Pozicija :position iš :count.',
-
-        'position_in_group' => 'Pozicija :position iš :count grupėje :group.',
-
-        'reordered' => ':column perkeltas į poziciją :position iš :count.',
-
-        'reordered_deferred' => ':column perkeltas į poziciją :position iš :count. Pritaikykite stulpelius, kad pakeitimai būtų išsaugoti.',
-
-        'reordered_in_group' => ':column perkeltas į poziciją :position iš :count grupėje :group.',
-
-        'reordered_in_group_deferred' => ':column perkeltas į poziciją :position iš :count grupėje :group. Pritaikykite stulpelius, kad pakeitimai būtų išsaugoti.',
-
         'actions' => [
 
             'apply' => [
-                'label' => 'Pritaikyti stulpelius',
-            ],
-
-            'move_up' => [
-                'label' => 'Perkelti :column aukštyn',
-            ],
-
-            'move_down' => [
-                'label' => 'Perkelti :column žemyn',
-            ],
-
-            'reorder' => [
-                'label' => 'Pertvarkyti stulpelį',
+                'label' => 'Taikyti stulpelius',
             ],
 
             'reset' => [
-                'label' => 'Pirminiai stulpeliai',
+                'label' => 'Atstatyti',
             ],
 
         ],
@@ -47,28 +23,12 @@ return [
     'columns' => [
 
         'actions' => [
-            'label' => 'Veiksmas|Veiksmai|Veiksmų',
-        ],
-
-        'editable' => [
-            'saving' => 'Išsaugoma...',
-            'saved' => 'Pakeitimai išsaugoti.',
-            'failure' => 'Nepavyko patvirtinti išsaugojimo. Atnaujinkite puslapį ir bandykite dar kartą.',
-            'unavailable' => 'Šio elemento nebegalima redaguoti.',
-        ],
-
-        'icon' => [
-
-            'boolean' => [
-                'true' => 'Taip',
-                'false' => 'Ne',
-            ],
-
+            'label' => 'Veiksmas|Veiksmai',
         ],
 
         'select' => [
 
-            'loading_message' => 'Įkeliama...',
+            'loading_message' => 'Kraunama...',
 
             'no_options_message' => 'Nėra galimų parinkčių.',
 
@@ -78,7 +38,7 @@ return [
 
             'searching_message' => 'Ieškoma...',
 
-            'search_prompt' => 'Norėdami ieškoti pradėkite rašyti...',
+            'search_prompt' => 'Pradėkite rašyti, kad ieškotumėte...',
 
         ],
 
@@ -147,23 +107,11 @@ return [
     'actions' => [
 
         'disable_reordering' => [
-            'label' => 'Baigti pertvarkyti įrašus',
+            'label' => 'Pabaik pertvarkyti įrašus',
         ],
 
         'enable_reordering' => [
             'label' => 'Pertvarkyti įrašus',
-        ],
-
-        'reorder_record' => [
-            'label' => 'Pertvarkyti įrašą :key',
-        ],
-
-        'move_record_up' => [
-            'label' => 'Perkelti :label aukštyn',
-        ],
-
-        'move_record_down' => [
-            'label' => 'Perkelti :label žemyn',
         ],
 
         'filter' => [
@@ -175,15 +123,11 @@ return [
         ],
 
         'open_bulk_actions' => [
-            'label' => 'Masiniai veiksmai',
+            'label' => 'Atidaryti veiksmus',
         ],
 
         'column_manager' => [
-            'label' => 'Stulpelių tvarkymas',
-        ],
-
-        'toggle_record_content' => [
-            'label' => 'Išskleisti/sutraukti įrašą :key',
+            'label' => 'Perjungti stulpelius',
         ],
 
     ],
@@ -192,7 +136,7 @@ return [
 
         'heading' => 'Nerasta įrašų',
 
-        'description' => 'Norėdami pradėti, sukurkite įrašą.',
+        'description' => 'Norėdami pradėti, sukurkite :model.',
 
     ],
 
@@ -214,7 +158,7 @@ return [
             ],
 
             'reset' => [
-                'label' => 'Pirminiai filtrai',
+                'label' => 'Nustatyti filtrus iš naujo',
             ],
 
         ],
@@ -272,20 +216,11 @@ return [
 
     ],
 
-    'loading' => 'Įkeliama...',
-
     'reorder_indicator' => 'Vilkite ir paleiskite įrašų rikiavimui.',
-
-    'reordering' => [
-        'position' => ':label, pozicija :position iš :count.',
-        'moved' => ':label perkeltas į poziciją :position iš :count.',
-    ],
-
-    'result_count' => ':count rezultatas|:count rezultatai|:count rezultatų',
 
     'selection_indicator' => [
 
-        'selected_count' => '1 įrašas pasirinktas|:count įrašai pasirinkti|:count įrašų pasirinkta',
+        'selected_count' => '1 įrašas pasirinktas|:count įrašai pasirinkti',
 
         'actions' => [
 

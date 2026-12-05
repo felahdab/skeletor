@@ -7,6 +7,4 @@ return [
         'only_one_must_be_selected' => 'دەبێت تەنها یەک :attribute هەڵبژێردرێت.',
     ],
 
-    'tampered_file_path' => 'خانەی :attribute ڕێڕەوی پەڕگەیەکی تێدایە کە ڕێگەپێدراو نییە.',
-
 ];

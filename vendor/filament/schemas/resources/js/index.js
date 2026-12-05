@@ -1,5 +1,35 @@
 import actions from './components/actions.js'
-import schemaComponent from './components/component.js'
+
+const resolveRelativeStatePath = function (containerPath, path, isAbsolute) {
+    let containerPathCopy = containerPath
+
+    if (path.startsWith('/')) {
+        isAbsolute = true
+        path = path.slice(1)
+    }
+
+    if (isAbsolute) {
+        return path
+    }
+
+    while (path.startsWith('../')) {
+        containerPathCopy = containerPathCopy.includes('.')
+            ? containerPathCopy.slice(0, containerPathCopy.lastIndexOf('.'))
+            : null
+
+        path = path.slice(3)
+    }
+
+    if (['', null, undefined].includes(containerPathCopy)) {
+        return path
+    }
+
+    if (['', null, undefined].includes(path)) {
+        return containerPathCopy
+    }
+
+    return `${containerPathCopy}.${path}`
+}
 
 const findClosestLivewireComponent = (el) => {
     let closestRoot = Alpine.findClosest(el, (i) => i.__livewire)
@@ -86,15 +116,12 @@ document.addEventListener(
 document.addEventListener('alpine:init', () => {
     window.Alpine.data(
         'filamentSchema',
-        ({ livewireId, schemaKey, isLazyLoaded = false }) => ({
+        ({ livewireId, schemaKey, isLoadingDeferred = false }) => ({
             intersectionObserver: null,
-            stopInterceptingSchemaRequest: null,
-            isLoadingSchema: false,
-            hasSchemaLoadingFailed: false,
-            isDestroyed: false,
+            isLoadingDeferredSchema: false,
 
             init() {
-                if (!isLazyLoaded) {
+                if (!isLoadingDeferred) {
                     return
                 }
 
@@ -102,72 +129,20 @@ document.addEventListener('alpine:init', () => {
                     async (entries) => {
                         if (
                             !entries[0]?.isIntersecting ||
-                            this.isLoadingSchema ||
-                            this.isDestroyed
+                            this.isLoadingDeferredSchema
                         ) {
                             return
                         }
 
-                        this.isLoadingSchema = true
-                        this.intersectionObserver.disconnect()
-
-                        this.stopInterceptingSchemaRequest =
-                            Livewire.interceptRequest(
-                                ({ request, onError }) => {
-                                    const { components } = request.payload
-
-                                    if (
-                                        !components.some(
-                                            (component) =>
-                                                JSON.parse(component.snapshot)
-                                                    .memo.id === livewireId &&
-                                                component.calls.some(
-                                                    (call) =>
-                                                        call.method ===
-                                                            'loadLazySchema' &&
-                                                        call.params[0] ===
-                                                            schemaKey,
-                                                ),
-                                        )
-                                    ) {
-                                        return
-                                    }
-
-                                    onError(({ response, preventDefault }) => {
-                                        if (
-                                            response.status !== 419 &&
-                                            components.every(
-                                                (component) =>
-                                                    !Object.keys(
-                                                        component.updates,
-                                                    ).length &&
-                                                    component.calls.length &&
-                                                    component.calls.every(
-                                                        (call) =>
-                                                            call.method ===
-                                                            'loadLazySchema',
-                                                    ),
-                                            )
-                                        ) {
-                                            preventDefault()
-                                        }
-                                    })
-                                },
-                            )
+                        this.isLoadingDeferredSchema = true
 
                         try {
-                            await this.$wire.loadLazySchema(schemaKey)
+                            await this.$wire.loadDeferredSchema(schemaKey)
+                            this.intersectionObserver?.disconnect()
                         } catch {
-                            if (!this.isDestroyed) {
-                                this.hasSchemaLoadingFailed = true
-                            }
+                            // Keep observing so leaving and re-entering the viewport retries the request.
                         } finally {
-                            if (!this.isDestroyed) {
-                                this.isLoadingSchema = false
-                            }
-
-                            this.stopInterceptingSchemaRequest?.()
-                            this.stopInterceptingSchemaRequest = null
+                            this.isLoadingDeferredSchema = false
                         }
                     },
                 )
@@ -253,15 +228,32 @@ document.addEventListener('alpine:init', () => {
             },
 
             destroy() {
-                this.isDestroyed = true
                 this.intersectionObserver?.disconnect()
-                this.stopInterceptingSchemaRequest?.()
-                this.stopInterceptingSchemaRequest = null
             },
         }),
     )
 
-    window.Alpine.data('filamentSchemaComponent', schemaComponent)
+    window.Alpine.data(
+        'filamentSchemaComponent',
+        ({ path, containerPath, $wire }) => ({
+            $statePath: path,
+            $get: (path, isAbsolute) => {
+                return $wire.$get(
+                    resolveRelativeStatePath(containerPath, path, isAbsolute),
+                )
+            },
+            $set: (path, state, isAbsolute, isLive = false) => {
+                return $wire.$set(
+                    resolveRelativeStatePath(containerPath, path, isAbsolute),
+                    state,
+                    isLive,
+                )
+            },
+            get $state() {
+                return $wire.$get(path)
+            },
+        }),
+    )
 
     window.Alpine.data('filamentActionsSchemaComponent', actions)
 

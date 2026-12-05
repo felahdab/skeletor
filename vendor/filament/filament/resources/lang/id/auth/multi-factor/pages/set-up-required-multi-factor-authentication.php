@@ -2,16 +2,16 @@
 
 return [
 
-    'title' => 'Aktifkan autentikasi dua faktor (2FA)',
+    'title' => 'Set up two-factor authentication (2FA)',
 
-    'heading' => 'Aktifkan autentikasi dua faktor',
+    'heading' => 'Set up two-factor authentication',
 
-    'subheading' => '2FA menambahkan lapisan keamanan ekstra pada akun Anda dengan meminta verifikasi tambahan saat login.',
+    'subheading' => '2FA adds an extra layer of security to your account by requiring a second form of verification when signing in.',
 
     'actions' => [
 
         'continue' => [
-            'label' => 'Lanjutkan',
+            'label' => 'Continue',
         ],
 
     ],

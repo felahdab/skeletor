@@ -2,45 +2,6 @@
 
 return [
 
-    'callout' => [
-
-        'statuses' => [
-            'danger' => 'Սխալ․',
-            'info' => 'Նշում․',
-            'success' => 'Հաջողություն․',
-            'warning' => 'Զգուշացում․',
-        ],
-
-    ],
-
-    'section' => [
-
-        'actions' => [
-
-            'collapse' => [
-                'label' => 'Ծալել բաժինը',
-            ],
-
-            'expand' => [
-                'label' => 'Ընդարձակել բաժինը',
-            ],
-
-        ],
-
-    ],
-
-    'tabs' => [
-
-        'actions' => [
-
-            'more' => [
-                'label' => 'Այլ ներդիրներ',
-            ],
-
-        ],
-
-    ],
-
     'wizard' => [
 
         'actions' => [
@@ -51,19 +12,6 @@ return [
 
             'next_step' => [
                 'label' => 'Հաջորդը',
-            ],
-
-        ],
-
-        'header' => [
-
-            'step' => [
-
-                'statuses' => [
-                    'completed' => 'Ավարտված',
-                    'upcoming' => 'Չավարտված',
-                ],
-
             ],
 
         ],

@@ -7,7 +7,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\Concerns\CanBeCollapsed;
-use Filament\Schemas\Components\Concerns\CanLimitItemsForProcessing;
 use Filament\Schemas\Components\Contracts\HasExtraItemActions;
 use Filament\Schemas\Schema;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
@@ -37,10 +36,9 @@ use function Filament\Support\generate_loading_indicator_html;
 class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
 {
     use CanBeCollapsed;
-    use CanLimitItemsForProcessing;
     use Concerns\CanBeCloned;
     use Concerns\CanGenerateUuids;
-    use Concerns\CanLimitItemsCount;
+    use Concerns\CanLimitItemsLength;
     use Concerns\HasExtraItemActions;
     use HasReorderAnimationDuration;
 
@@ -1031,15 +1029,7 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
      */
     public function getDefaultChildSchemas(): array
     {
-        $this->ensureItemsCanBeProcessed($this->getItemsCount());
-
-        $rawState = $this->getRawState() ?? [];
-        $rawStateWithSafeKeys = $this->rekeyItemsWithUnsafeKeys($rawState);
-
-        if ($rawStateWithSafeKeys !== $rawState) {
-            $this->rawState($rawStateWithSafeKeys);
-            $rawState = $rawStateWithSafeKeys;
-        }
+        $rawState = $this->getRawState();
 
         $this->cachedItemsRawStateStructure = $this->getRawStateStructure($rawState);
 
@@ -1379,19 +1369,9 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @deprecated Use `getItemStateSnapshot()` instead.
-     *
      * @return array<string, mixed>
      */
     public function getRawItemState(string $key): array
-    {
-        return $this->getItemStateSnapshot($key);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function getItemStateSnapshot(string $key): array
     {
         return $this->getChildSchema($key)->getStateSnapshot();
     }
@@ -1446,8 +1426,6 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
     }
 
     /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
      * @param  array<Block>  $blocks
      * @param  array<string, ?int> | int | null  $columns
      */
@@ -1621,9 +1599,7 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
                                         'x-on:click' => 'close',
                                         'wire:click' => $wireClick,
                                         'type' => 'button',
-                                        'wire:loading.attr' => 'aria-disabled',
-                                        'wire:loading.class' => 'fi-disabled',
-                                        'wire:loading.class.delay.' . $loadingDelay => 'fi-loading',
+                                        'wire:loading.attr' => 'disabled',
                                         'wire:target' => $wireClick,
                                         'wire:key' => $isSearchable ? md5($wireClick . $blockSearchLabel) : null,
                                         'data-block-label' => $isSearchable ? e($blockSearchLabel) : null,
@@ -1634,11 +1610,17 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
                                 ?>
 
                             <button <?= $itemAttributes->toHtml() ?>>
-                                <?= generate_loading_indicator_html((new FilamentComponentAttributeBag)->color(IconComponent::class, 'gray'))->toHtml() ?>
-
                                 <?php if (filled($blockIcon)) { ?>
-                                    <?= generate_icon_html($blockIcon, attributes: (new FilamentComponentAttributeBag)->color(IconComponent::class, 'gray'))?->toHtml() ?>
+                                    <?= generate_icon_html($blockIcon, attributes: (new FilamentComponentAttributeBag([
+                                        'wire:loading.remove.delay.' . $loadingDelay => true,
+                                        'wire:target' => $wireClick,
+                                    ]))->color(IconComponent::class, 'gray'))?->toHtml() ?>
                                 <?php } ?>
+
+                                <?= generate_loading_indicator_html((new FilamentComponentAttributeBag([
+                                    'wire:loading.delay.' . $loadingDelay => '',
+                                    'wire:target' => $wireClick,
+                                ]))->color(IconComponent::class, 'gray'))->toHtml() ?>
 
                                 <span class="fi-dropdown-list-item-label">
                                     <?= e($blockLabel) ?>
@@ -1742,8 +1724,7 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
         ob_start(); ?>
 
         <div <?= $outerAttributes->toHtml() ?>>
-            <span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
-
+            <?= $this->getReorderingDescriptionHtml($items) ?>
             <?php if ($collapseAllActionIsVisible || $expandAllActionIsVisible) { ?>
                 <div
                     <?= (new FilamentComponentAttributeBag)->class([
@@ -1968,8 +1949,6 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
                     width: $blockPickerWidth,
                 ) ?>
             <?php } ?>
-
-            <?= $this->generateReorderingDescriptionHtml($items) ?>
         </div>
 
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
@@ -2009,14 +1988,10 @@ class Builder extends Field implements HasEmbeddedView, HasExtraItemActions
         ];
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
-     * @param  array<Schema>  $items
-     */
-    protected function generateReorderingDescriptionHtml(array $items): string
+    /** @param array<Schema> $items */
+    protected function getReorderingDescriptionHtml(array $items): string
     {
-        $html = '';
+        $html = '<span wire:ignore x-ref="reorderStatus" class="fi-sr-only" role="status" aria-live="polite" aria-atomic="true"></span>';
         $position = 0;
 
         foreach ($items as $itemKey => $item) {

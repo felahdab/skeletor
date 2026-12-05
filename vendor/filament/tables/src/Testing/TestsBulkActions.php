@@ -126,7 +126,7 @@ class TestsBulkActions
         return function (array $names): static {
             $this->assertActionListInOrder(
                 $names,
-                $this->instance()->getTable()->getToolbarActions(),
+                $this->instance()->getTable()->getBulkActions(),
                 'table bulk',
                 BulkAction::class,
             );

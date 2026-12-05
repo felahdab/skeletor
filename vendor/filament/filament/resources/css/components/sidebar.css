@@ -60,8 +60,6 @@
 }
 
 .fi-sidebar {
-    --sidebar-footer-margin-x: calc(var(--spacing) * 4);
-
     @apply fixed inset-y-0 start-0 z-30 flex h-dvh flex-col content-start bg-white transition-all lg:z-20 lg:bg-transparent lg:transition-none dark:bg-gray-900 dark:lg:bg-transparent;
 
     &.fi-sidebar-open {
@@ -98,21 +96,14 @@
         &.fi-body-has-sidebar-collapsible-on-desktop {
             & .fi-sidebar {
                 &:not(.fi-sidebar-open) {
-                    @apply lg:sticky lg:w-(--sidebar-collapsed-width) lg:translate-x-0 lg:rtl:-translate-x-0;
-
-                    & .fi-sidebar-database-notifications-btn,
-                    & .fi-sidebar-group-dropdown-trigger-btn,
-                    & .fi-sidebar-item-btn,
-                    & .fi-user-menu-trigger {
-                        @apply lg:px-0;
-                    }
+                    @apply lg:sticky lg:w-(--collapsed-sidebar-width) lg:translate-x-0 lg:rtl:-translate-x-0;
 
                     & .fi-sidebar-nav {
-                        @apply lg:[scrollbar-gutter:stable_both-edges] lg:px-0;
+                        @apply lg:pe-0;
                     }
 
                     & .fi-sidebar-nav-groups {
-                        @apply lg:mx-auto lg:w-full lg:max-w-10;
+                        @apply lg:w-max;
                     }
                 }
             }
@@ -250,7 +241,7 @@
 }
 
 .fi-sidebar-footer {
-    @apply mx-(--sidebar-footer-margin-x) mb-3 grid gap-y-3 border-t border-gray-950/5 pt-3 dark:border-white/10;
+    @apply mx-4 mb-3 grid gap-y-3 border-t border-gray-950/5 pt-3 dark:border-white/10;
 
     & > .fi-no-database {
         @apply block;

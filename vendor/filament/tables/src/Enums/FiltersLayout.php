@@ -2,25 +2,25 @@
 
 namespace Filament\Tables\Enums;
 
-enum FiltersLayout: string
+enum FiltersLayout
 {
-    case AboveContent = 'above_content';
+    case AboveContent;
 
-    case AboveContentCollapsible = 'above_content_collapsible';
+    case AboveContentCollapsible;
 
-    case BelowContent = 'below_content';
+    case BelowContent;
 
-    case BeforeContent = 'before_content';
+    case BeforeContent;
 
-    case AfterContent = 'after_content';
+    case AfterContent;
 
-    case BeforeContentCollapsible = 'before_content_collapsible';
+    case BeforeContentCollapsible;
 
-    case AfterContentCollapsible = 'after_content_collapsible';
+    case AfterContentCollapsible;
 
-    case Dropdown = 'dropdown';
+    case Dropdown;
 
-    case Modal = 'modal';
+    case Modal;
 
-    case Hidden = 'hidden';
+    case Hidden;
 }

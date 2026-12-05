@@ -21,8 +21,9 @@ Action::make('delete')
 
 <AutoScreenshot name="actions/modal/confirmation" alt="Confirmation modal" />
 
-> [!WARNING]
-> The confirmation modal is not available when a `url()` is set instead of an `action()`. Instead, you should redirect to the URL within the `action()` closure.
+<Aside variant="warning">
+    The confirmation modal is not available when a `url()` is set instead of an `action()`. Instead, you should redirect to the URL within the `action()` closure.
+</Aside>
 
 ## Controlling modal content
 
@@ -44,25 +45,6 @@ Action::make('delete')
 
 <AutoScreenshot name="actions/modal/confirmation-custom-text" alt="Confirmation modal with custom text" />
 
-#### Adding an eyebrow above the modal heading
-
-You may add an eyebrow, a short line of text displayed above the modal heading, using the `modalEyebrow()` method. This is useful when the heading names a specific record and the eyebrow names the operation being performed on it:
-
-```php
-use App\Models\Post;
-use Filament\Actions\EditAction;
-
-EditAction::make()
-    ->modalEyebrow('Edit post')
-    ->modalHeading(static fn (Post $record): string => $record->title)
-```
-
-<UtilityInjection set="actions">The `modalEyebrow()` method also accepts a function to dynamically calculate the value. You can inject various utilities into the function as parameters.</UtilityInjection>
-
-The eyebrow requires a heading and is not included in the modal's accessible name.
-
-<AutoScreenshot name="actions/modal/eyebrow" alt="An edit post form with an eyebrow above the post title" />
-
 ### Rendering a schema in a modal
 
 Filament allows you to render a [schema](../schemas) in a modal, which allows you to render any of the available components to build a UI. Usually, it is useful to build a form in the schema that can collect extra information from the user before the action runs, but any UI can be rendered:
@@ -73,7 +55,6 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 
 Action::make('viewUser')
@@ -178,8 +159,6 @@ Action::make('approvePost')
         $record->approve();
     })
 ```
-
-The form is still validated when submitted, but its fields are not passed to the action's `$data` and its relationships are not automatically saved, even if fields use `saved()` or `dehydrated()`. The action itself still runs. Read any values it needs from the `$record`, as in the example above.
 
 <AutoScreenshot name="actions/modal/disabled-form" alt="Modal with disabled form fields" />
 
@@ -438,7 +417,7 @@ Action::make('updateAuthor')
 
 <AutoScreenshot name="actions/modal/slide-over-start" alt="Slide over from the start of the screen" />
 
-This is useful when the action trigger sits near the start of the viewport — for example, a record action at the beginning of a table row — so the slide-over opens adjacent to its trigger instead of across the screen.
+This is useful when the action trigger sits near the start of the viewport — for example, a row action at the beginning of a table row — so the slide-over opens adjacent to its trigger instead of across the screen.
 
 ## Changing the modal width
 
@@ -498,8 +477,9 @@ Action::make('help')
 
 The [methods available to customize trigger buttons](overview) will work to modify the `$action` instance inside the closure.
 
-> [!TIP]
-> To customize the button labels in your modal, the `modalSubmitActionLabel()` and `modalCancelActionLabel()` methods can be used instead of passing a function to `modalSubmitAction()` and `modalCancelAction()`, if you don't require any further customizations.
+<Aside variant="tip">
+    To customize the button labels in your modal, the `modalSubmitActionLabel()` and `modalCancelActionLabel()` methods can be used instead of passing a function to `modalSubmitAction()` and `modalCancelAction()`, if you don't require any further customizations.
+</Aside>
 
 ### Removing a default modal footer action button
 
@@ -749,8 +729,9 @@ Action::make('second')
     })
 ```
 
-> [!WARNING]
-> `getValidatedData()` validates the data without submitting the parent action. It skips `beforeStateDehydrated()` hooks, so a newly uploaded file can remain a `TemporaryUploadedFile` instead of a stored path. It also skips `mutateDataUsing()`, `beforeFormValidated()`, and `afterFormValidated()`.
+<Aside variant="warning">
+    `getValidatedData()` validates the data without submitting the parent action. It skips `beforeStateDehydrated()` hooks, so a newly uploaded file can remain a `TemporaryUploadedFile` instead of a stored path. It also skips `mutateDataUsing()`, `beforeFormValidated()`, and `afterFormValidated()`.
+</Aside>
 
 ### Filling in the data of a parent action
 
@@ -908,8 +889,9 @@ Action::make('updateAuthor')
 
 When a modal is click-through, its backdrop is removed, clicks outside the modal window pass through to the page beneath, and the page remains scrollable. The modal can still be closed using its close button or by pressing the escape key.
 
-> [!NOTE]
-> A click-through modal cannot be closed by clicking away, as that would be incompatible with interacting with the page behind it. Enabling `modalClickThrough()` therefore disables closing by clicking away automatically.
+<Aside variant="info">
+    A click-through modal cannot be closed by clicking away, as that would be incompatible with interacting with the page behind it. Enabling `modalClickThrough()` therefore disables closing by clicking away automatically.
+</Aside>
 
 <UtilityInjection set="actions">The `modalClickThrough()` method also accepts a function to dynamically calculate the value. You can inject various utilities into the function as parameters.</UtilityInjection>
 
@@ -946,7 +928,7 @@ By default, when a child action opens its modal, the parent action's modal is te
 
 ```php
 use Filament\Actions\Action;
-use Filament\Forms\Components\Repeater;
+use Filament\Schemas\Components\Repeater;
 
 Action::make('editItems')
     ->slideOver()
@@ -1056,8 +1038,9 @@ Action::make('updateAuthor')
 
 <UtilityInjection set="actions">As well as allowing a static value, the `extraModalWindowAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!TIP]
-> By default, calling `extraModalWindowAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass `merge: true` to the method.
+<Aside variant="tip">
+    By default, calling `extraModalWindowAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass `merge: true` to the method.
+</Aside>
 
 
 ## Adding extra attributes to the modal overlay
@@ -1073,5 +1056,6 @@ Action::make('updateAuthor')
 
 <UtilityInjection set="actions">As well as allowing a static value, the `extraModalOverlayAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
-> [!TIP]
-> By default, calling `extraModalOverlayAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass <code>merge: true</code> to the method.
+<Aside variant="tip">
+    By default, calling `extraModalOverlayAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass <code>merge: true</code> to the method.
+</Aside>

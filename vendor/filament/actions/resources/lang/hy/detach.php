@@ -32,16 +32,16 @@ return [
 
     'multiple' => [
 
-        'label' => 'Անջատել ընտրվածները',
+        'label' => 'Անջատել ընտրվածը',
 
         'modal' => [
 
-            'heading' => 'Անջատել ընտրված :label',
+            'heading' => 'Անջատել ընտրված :labelը',
 
             'actions' => [
 
                 'detach' => [
-                    'label' => 'Անջատել',
+                    'label' => 'Անջատել ընտրվածը',
                 ],
 
             ],

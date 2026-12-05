@@ -4,14 +4,10 @@ return [
 
     'direction' => 'ltr',
 
-    'skip_to_content' => [
-        'label' => 'Անցնել բովանդակությանը',
-    ],
-
     'actions' => [
 
         'billing' => [
-            'label' => 'Կառավարել բաժանորդագրությունը',
+            'label' => 'Բաժանորդագրության կառավարում',
         ],
 
         'logout' => [
@@ -20,7 +16,6 @@ return [
 
         'open_database_notifications' => [
             'label' => 'Բացել ծանուցումները',
-            'label_with_unread_count' => '{1} Ծանուցումներ, :count չկարդացված ծանուցում|[2,*] Ծանուցումներ, :count չկարդացված ծանուցում',
         ],
 
         'open_user_menu' => [
@@ -30,21 +25,19 @@ return [
         'sidebar' => [
 
             'collapse' => [
-                'label' => 'Ծալել կողային վահանակը',
+                'label' => 'Նվազագույնի հասցնել կողային տողը',
             ],
 
             'expand' => [
-                'label' => 'Ընդարձակել կողային վահանակը',
+                'label' => 'Ընդլայնել կողային տողը',
             ],
 
         ],
 
         'theme_switcher' => [
 
-            'label' => 'Թեմա',
-
             'dark' => [
-                'label' => 'Միացնել մուգ թեման',
+                'label' => 'Միացնել մութ թեման',
             ],
 
             'light' => [
@@ -58,29 +51,13 @@ return [
         ],
 
     ],
-    'navigation' => [
-        'label' => 'Կողային նավիգացիա',
-    ],
-
-    'topbar' => [
-        'label' => 'Վերին վահանակ',
-    ],
 
     'avatar' => [
-        'alt' => ':name-ի անձնանշանը',
+        'alt' => 'Անձնանշան :name',
     ],
 
     'logo' => [
-        'alt' => ':name լոգոտիպ',
-    ],
-
-    'tenant_menu' => [
-
-        'search_field' => [
-            'label' => 'Կազմակերպության որոնում',
-            'placeholder' => 'Որոնում',
-        ],
-
+        'alt' => ':name լոգո',
     ],
 
 ];

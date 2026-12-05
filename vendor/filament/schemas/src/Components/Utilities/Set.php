@@ -6,7 +6,7 @@ use Filament\Schemas\Components\Component;
 
 class Set
 {
-    protected bool $shouldSkipComponentsChildSchemasWhileSearching = true;
+    protected bool $shouldSkipComponentsChildContainersWhileSearching = true;
 
     public function __construct(
         protected Component $component,
@@ -24,7 +24,7 @@ class Set
                 $path,
                 withHidden: true,
                 withAbsoluteStatePath: true,
-                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildSchemasWhileSearching ? [$this->component] : [],
+                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildContainersWhileSearching ? [$this->component] : [],
             );
 
         $state = $this->component->evaluate($state);
@@ -41,18 +41,10 @@ class Set
         return $state;
     }
 
-    public function skipComponentsChildSchemasWhileSearching(bool $condition = true): static
-    {
-        $this->shouldSkipComponentsChildSchemasWhileSearching = $condition;
-
-        return $this;
-    }
-
-    /**
-     * @deprecated Use `skipComponentsChildSchemasWhileSearching()` instead.
-     */
     public function skipComponentsChildContainersWhileSearching(bool $condition = true): static
     {
-        return $this->skipComponentsChildSchemasWhileSearching($condition);
+        $this->shouldSkipComponentsChildContainersWhileSearching = $condition;
+
+        return $this;
     }
 }

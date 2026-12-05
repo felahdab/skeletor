@@ -5,7 +5,7 @@ return [
     'actions' => [
 
         'open_documentation' => [
-            'label' => 'Փաստաթղթավորում',
+            'label' => 'Փաստաթղթեր',
         ],
 
         'open_github' => [

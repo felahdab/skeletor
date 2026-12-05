@@ -2,23 +2,19 @@
 
 namespace Filament\Tables;
 
-use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Components\ViewComponent;
 use Filament\Support\Concerns\HasDefaultDataFormattingSettings;
 use Filament\Support\Concerns\HasExtraAttributes;
-use Filament\Support\Concerns\HasLoadingPlaceholder;
 use Filament\Tables\Contracts\HasTable;
 
-class Table extends ViewComponent implements HasEmbeddedView
+class Table extends ViewComponent
 {
     use HasDefaultDataFormattingSettings;
     use HasExtraAttributes;
-    use HasLoadingPlaceholder;
     use Table\Concerns\BelongsToLivewire;
-    use Table\Concerns\CanBeLazyLoaded;
-    use Table\Concerns\CanBeRendered;
     use Table\Concerns\CanBeStackedOnMobile;
     use Table\Concerns\CanBeStriped;
+    use Table\Concerns\CanDeferLoading;
     use Table\Concerns\CanGroupRecords;
     use Table\Concerns\CanPaginateRecords;
     use Table\Concerns\CanPersistInSession;
@@ -48,10 +44,12 @@ class Table extends ViewComponent implements HasEmbeddedView
     use Table\Concerns\HasRecordClasses;
     use Table\Concerns\HasRecords;
     use Table\Concerns\HasRecordUrl;
-    use Table\Concerns\HasToolbar;
     use Table\Concerns\HasToolbarActions;
 
-    protected ?string $publishedViewOverrideCheckPath = 'filament-tables::index';
+    /**
+     * @var view-string
+     */
+    protected string $view = 'filament-tables::index';
 
     protected string $viewIdentifier = 'table';
 

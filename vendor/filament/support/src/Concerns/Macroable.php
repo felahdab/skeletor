@@ -10,7 +10,7 @@ use ReflectionMethod;
 trait Macroable
 {
     /**
-     * @var array<string, array<class-string, callable>>
+     * @var array<string, array<class-string, Closure>>
      */
     protected static array $macros = [];
 
@@ -43,7 +43,7 @@ trait Macroable
     }
 
     /**
-     * @param  array<array-key, mixed>  $parameters
+     * @param  array<array-key>  $parameters
      */
     public static function __callStatic(string $method, array $parameters): mixed
     {
@@ -65,7 +65,7 @@ trait Macroable
     }
 
     /**
-     * @param  array<array-key, mixed>  $parameters
+     * @param  array<array-key>  $parameters
      */
     public function __call(string $method, array $parameters): mixed
     {

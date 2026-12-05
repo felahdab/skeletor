@@ -19,7 +19,7 @@
     dir="{{ __('filament-panels::layout.direction') ?? 'ltr' }}"
     @class([
         'fi',
-        'dark' => filament()->hasDarkMode() && filament()->isDarkModeForced(),
+        'dark' => filament()->hasDarkMode() && filament()->hasDarkModeForced(),
     ])
 >
     <head>
@@ -83,10 +83,10 @@
         <style>
             :root {
                 --font-family: '{!! filament()->getFontFamily() !!}';
-                --font-family-mono: '{!! filament()->getMonoFontFamily() !!}';
-                --font-family-serif: '{!! filament()->getSerifFontFamily() !!}';
+                --mono-font-family: '{!! filament()->getMonoFontFamily() !!}';
+                --serif-font-family: '{!! filament()->getSerifFontFamily() !!}';
                 --sidebar-width: {{ filament()->getSidebarWidth() }};
-                --sidebar-collapsed-width: {{ filament()->getCollapsedSidebarWidth() }};
+                --collapsed-sidebar-width: {{ filament()->getCollapsedSidebarWidth() }};
                 --default-theme-mode: {{ filament()->getDefaultThemeMode()->value }};
             }
 
@@ -103,7 +103,7 @@
             <script @if (filled($cspNonce)) nonce="{{ $cspNonce }}" @endif>
                 localStorage.setItem('filament:theme:mode', 'light')
             </script>
-        @elseif (filament()->isDarkModeForced())
+        @elseif (filament()->hasDarkModeForced())
             <script @if (filled($cspNonce)) nonce="{{ $cspNonce }}" @endif>
                 localStorage.setItem('filament:theme:mode', 'dark')
             </script>
@@ -163,7 +163,7 @@
             </script>
         @endif
 
-        @if (filament()->hasDarkMode() && (! filament()->isDarkModeForced()))
+        @if (filament()->hasDarkMode() && (! filament()->hasDarkModeForced()))
             <script @if (filled($cspNonce)) nonce="{{ $cspNonce }}" @endif>
                 loadDarkMode()
             </script>

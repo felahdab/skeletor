@@ -18,7 +18,7 @@ trait CanGenerateModelInfolists
     {
         return <<<PHP
             return \$schema
-                ->components([
+                ->columns([
                     {$this->outputInfolistComponents($model)}
                 ]);
             PHP;

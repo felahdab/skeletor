@@ -211,15 +211,6 @@ class RichContentRenderer implements Htmlable
 
     protected function processCustomBlocks(Editor $editor): void
     {
-        $editor->descendants(function (object &$node): void {
-            if ($node->type !== 'renderedCustomBlock') {
-                return;
-            }
-
-            $node->type = 'customBlock';
-            unset($node->html);
-        });
-
         if (blank($this->customBlocks)) {
             return;
         }
@@ -366,19 +357,13 @@ class RichContentRenderer implements Htmlable
 
     protected function processMentions(Editor $editor): void
     {
-        $editor->descendants(function (object &$node): void {
-            if ($node->type === 'mention') {
-                unset($node->attrs->href);
-            }
-        });
-
         if (blank($this->mentionProviders)) {
             return;
         }
 
-        $mentionsByTriggerCharacter = [];
+        $mentionsByChar = [];
 
-        $editor->descendants(function (object &$node) use (&$mentionsByTriggerCharacter): void {
+        $editor->descendants(function (object &$node) use (&$mentionsByChar): void {
             if ($node->type !== 'mention') {
                 return;
             }
@@ -389,39 +374,39 @@ class RichContentRenderer implements Htmlable
                 return;
             }
 
-            $triggerCharacter = $node->attrs->char ?? '@';
-            $mentionsByTriggerCharacter[$triggerCharacter][] = (string) $id;
+            $char = $node->attrs->char ?? '@';
+            $mentionsByChar[$char][] = (string) $id;
         });
 
-        $labelsByTriggerCharacter = [];
+        $labelsByChar = [];
 
-        foreach ($mentionsByTriggerCharacter as $triggerCharacter => $ids) {
-            $provider = $this->getMentionProvider($triggerCharacter);
+        foreach ($mentionsByChar as $char => $ids) {
+            $provider = $this->getMentionProvider($char);
 
             if ($provider) {
-                $labelsByTriggerCharacter[$triggerCharacter] = $provider->getLabels(array_unique($ids));
+                $labelsByChar[$char] = $provider->getLabels(array_unique($ids));
             }
         }
 
-        $editor->descendants(function (object &$node) use ($labelsByTriggerCharacter): void {
+        $editor->descendants(function (object &$node) use ($labelsByChar): void {
             if ($node->type !== 'mention') {
                 return;
             }
 
             $id = $node->attrs->id ?? null;
-            $triggerCharacter = $node->attrs->char ?? '@';
+            $char = $node->attrs->char ?? '@';
 
             if (blank($id)) {
                 return;
             }
 
-            $provider = $this->getMentionProvider($triggerCharacter);
+            $provider = $this->getMentionProvider($char);
 
             if (! $provider) {
                 return;
             }
 
-            $label = $labelsByTriggerCharacter[$triggerCharacter][(string) $id] ?? $node->attrs->label ?? (string) $id;
+            $label = $labelsByChar[$char][(string) $id] ?? $node->attrs->label ?? (string) $id;
             $node->attrs->label = $label;
 
             $url = $provider->getUrl((string) $id, $label);
@@ -577,19 +562,6 @@ class RichContentRenderer implements Htmlable
         // Security: This method returns unsanitized HTML. Only use for
         // internal processing — never render in Blade. Use `toHtml()`.
 
-        return $this->renderHtml(shouldSanitize: false);
-    }
-
-    public function toHtml(): string
-    {
-        return $this->renderHtml(shouldSanitize: true);
-    }
-
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function renderHtml(bool $shouldSanitize): string
-    {
         $editor = $this->getEditor();
 
         $this->processCustomBlocks($editor);
@@ -598,25 +570,16 @@ class RichContentRenderer implements Htmlable
         $this->processMentions($editor);
         $this->processNodes($editor);
 
-        if (! $shouldSanitize) {
-            return $editor->getHTML();
-        }
+        return $editor->getHTML();
+    }
 
-        $customBlockHtml = [];
+    public function toHtml(): string
+    {
+        // Security: Always use `toHtml()` (not `toUnsafeHtml()`) when
+        // rendering user-provided rich content. This applies
+        // Symfony's `HtmlSanitizer` to prevent XSS.
 
-        $editor->descendants(function (object &$node) use (&$customBlockHtml): void {
-            if ($node->type !== 'renderedCustomBlock') {
-                return;
-            }
-
-            // Only registered block renderers may bypass sanitization. Incoming
-            // `renderedCustomBlock` nodes were reset by `processCustomBlocks()`.
-            $placeholder = '<div data-id="' . Str::random(40) . '"></div>';
-            $customBlockHtml[$placeholder] = $node->html ?? '';
-            $node->html = $placeholder;
-        });
-
-        return strtr(Str::sanitizeHtml($editor->getHTML()), $customBlockHtml);
+        return Str::sanitizeHtml($this->toUnsafeHtml());
     }
 
     public function toText(): string
@@ -695,8 +658,6 @@ class RichContentRenderer implements Htmlable
     }
 
     /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
      * @param  array<string, mixed>  $config
      */
     public function getCustomBlockHtml(string $id, array $config): ?string
@@ -737,7 +698,7 @@ class RichContentRenderer implements Htmlable
         }
 
         foreach ($this->mentionProviders as $provider) {
-            if ($provider->getTriggerCharacter() === $char) {
+            if ($provider->getChar() === $char) {
                 return $provider;
             }
         }

@@ -23,7 +23,7 @@ class RelationGroup extends Component
      */
     protected string | array | Closure | null $badgeColor = null;
 
-    protected bool | Closure $isBadgeLazyLoaded = false;
+    protected bool | Closure $isBadgeDeferred = false;
 
     protected ?Model $ownerRecord = null;
 
@@ -81,19 +81,11 @@ class RelationGroup extends Component
         return $this;
     }
 
-    public function lazyLoadedBadge(bool | Closure $condition = true): static
-    {
-        $this->isBadgeLazyLoaded = $condition;
-
-        return $this;
-    }
-
-    /**
-     * @deprecated Use `lazyLoadedBadge()` instead.
-     */
     public function deferBadge(bool | Closure $condition = true): static
     {
-        return $this->lazyLoadedBadge($condition);
+        $this->isBadgeDeferred = $condition;
+
+        return $this;
     }
 
     public function getLabel(): string
@@ -154,17 +146,9 @@ class RelationGroup extends Component
         ]);
     }
 
-    public function isBadgeLazyLoaded(): bool
-    {
-        return (bool) $this->evaluate($this->isBadgeLazyLoaded);
-    }
-
-    /**
-     * @deprecated Use `isBadgeLazyLoaded()` instead.
-     */
     public function isBadgeDeferred(): bool
     {
-        return $this->isBadgeLazyLoaded();
+        return (bool) $this->evaluate($this->isBadgeDeferred);
     }
 
     public function getOwnerRecord(): ?Model
@@ -208,13 +192,13 @@ class RelationGroup extends Component
 
     public function getTabComponent(): Tab
     {
-        $isTabBadgeLazyLoaded = $this->isBadgeLazyLoaded();
+        $isTabBadgeDeferred = $this->isBadgeDeferred();
 
         $tab = Tab::make($this->getLabel())
-            ->badge($isTabBadgeLazyLoaded
+            ->badge($isTabBadgeDeferred
                 ? fn (): ?string => $this->getBadge()
                 : ($badge = $this->getBadge()))
-            ->lazyLoadedBadge($isTabBadgeLazyLoaded)
+            ->deferBadge($isTabBadgeDeferred)
             ->badgeColor($this->getBadgeColor($badge ?? null))
             ->badgeTooltip($this->getBadgeTooltip($badge ?? null))
             ->icon($this->getIcon())

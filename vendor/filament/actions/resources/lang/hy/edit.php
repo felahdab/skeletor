@@ -8,12 +8,12 @@ return [
 
         'modal' => [
 
-            'heading' => 'Խմբագրել :label',
+            'heading' => 'Խմբագրել :labelը',
 
             'actions' => [
 
                 'save' => [
-                    'label' => 'Պահպանել փոփոխությունները',
+                    'label' => 'Պահպանել',
                 ],
 
             ],

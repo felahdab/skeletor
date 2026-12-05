@@ -21,9 +21,10 @@ use function Filament\Support\get_component_color_classes;
 
 class ToggleColumn extends Column implements Editable, HasEmbeddedView
 {
-    // Security: Authorization is opt-in. Use `authorize()` to restrict editing.
+    // Security: This column saves directly without checking Laravel
+    // Model Policies. Use `disabled()` to restrict editing
+    // based on your own authorization logic.
 
-    use Concerns\CanBeAuthorized;
     use Concerns\CanBeValidated;
     use Concerns\CanUpdateState;
     use HasToggleColors;
@@ -58,8 +59,8 @@ class ToggleColumn extends Column implements Editable, HasEmbeddedView
                     state: ' . Js::from($state) . ',
                 })',
                 'x-id' => "['table-column-error']",
-                'x-on:click.capture' => 'preventEdit($event)',
-                'x-on:keydown.capture' => 'preventEdit($event)',
+                'x-on:click.capture' => 'blockEdit($event)',
+                'x-on:keydown.capture' => 'blockEdit($event)',
             ], escape: false)
             ->class([
                 'fi-ta-toggle',
@@ -69,7 +70,7 @@ class ToggleColumn extends Column implements Editable, HasEmbeddedView
 
         $buttonAttributes = (new FilamentComponentAttributeBag)
             ->merge([
-                'aria-disabled' => 'true',
+                'aria-disabled' => $this->isDisabled() ? 'true' : null,
                 'aria-label' => e(trim(strip_tags(($ariaLabel = $this->getLabel()) instanceof Htmlable ? $ariaLabel->toHtml() : $ariaLabel)), doubleEncode: false),
                 'disabled' => $this->isDisabled(),
                 'wire:loading.attr' => 'disabled',
@@ -120,9 +121,9 @@ class ToggleColumn extends Column implements Editable, HasEmbeddedView
                       // served markup valid while still making the switch keyboard-focusable.?>
                 x-bind:tabindex="$el.hasAttribute('disabled') ? '-1' : '0'"
                 x-bind:aria-disabled="isLoading || $el.hasAttribute('disabled') ? 'true' : null"
-                x-on:click.prevent.stop="toggleState($el)"
-                x-on:keydown.enter.prevent.stop="toggleState($el)"
-                x-on:keydown.space.prevent.stop="toggleState($el)"
+                x-on:click.prevent.stop="if (! $el.hasAttribute('disabled')) { clearError(); state = ! state }"
+                x-on:keydown.enter.prevent.stop="if (! $el.hasAttribute('disabled')) { clearError(); state = ! state }"
+                x-on:keydown.space.prevent.stop="if (! $el.hasAttribute('disabled')) { clearError(); state = ! state }"
                 x-bind:class="state ? <?= $onClasses ?> : <?= $offClasses ?>"
                 <?php if ($state) { ?> x-cloak <?php } ?>
                 role="switch"

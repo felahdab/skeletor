@@ -217,8 +217,9 @@ public function table(Table $table): Table
 }
 ```
 
-> [!WARNING]
-> Be aware when using very high numbers and `all` as large number of records can cause performance issues.
+<Aside variant="warning">
+    Be aware when using very high numbers and `all` as large number of records can cause performance issues.
+</Aside>
 
 ### Customizing the default pagination page option
 
@@ -234,54 +235,9 @@ public function table(Table $table): Table
 }
 ```
 
-> [!NOTE]
-> Make sure that the default pagination page option is included in the [pagination options](#customizing-the-pagination-options).
-
-### Enforcing the pagination options
-
-By default, pagination options control the choices displayed in the page-size selector, not the values accepted from a client request. You can use `enforcePaginationPageOptions()` to restrict the page size to the configured options:
-
-```php
-use Filament\Tables\Table;
-
-public function table(Table $table): Table
-{
-    return $table
-        ->paginated([10, 25, 50])
-        ->enforcePaginationPageOptions();
-}
-```
-
-This can be useful for large tables where you want to prevent a modified client request from loading more records per page than you offer in the selector. An invalid page size falls back to a valid saved selection or the default pagination option. If the saved selection is no longer listed, Filament discards it and uses the first option. Numeric strings submitted by the selector are accepted.
-
-> [!WARNING]
-> Enforcement does not impose an additional limit on the options you configure. If you include `'all'` or a very large number, users can still request that many records. Choose options appropriate for your data and server capacity. Enforcement also does not enable pagination for a table configured with `paginated(false)`.
-
-You can enable enforcement for all tables in the `boot()` method of a service provider:
-
-```php
-use Filament\Tables\Table;
-
-Table::configureUsing(function (Table $table): void {
-    $table->enforcePaginationPageOptions();
-});
-```
-
-Before enabling it globally, check tables that set their page size directly in PHP: when options are listed, the size must be included in that list. You can opt an individual table out using `enforcePaginationPageOptions(false)`.
-
-For a fixed page size without a page-size selector, you can provide a single option, such as `paginated([25])`. If you instead provide an empty options list, enforcement uses the configured `defaultPaginationPageOption()`, or the size initialized in the Livewire `$tableRecordsPerPage` property when the component first mounts. Saved or client-selected sizes do not replace that initial value. If neither is specified, it uses 10:
-
-```php
-use Filament\Tables\Table;
-
-public function table(Table $table): Table
-{
-    return $table
-        ->paginationPageOptions([])
-        ->defaultPaginationPageOption(25)
-        ->enforcePaginationPageOptions();
-}
-```
+<Aside variant="info">
+    Make sure that the default pagination page option is included in the [pagination options](#customizing-the-pagination-options).
+</Aside>
 
 ### Disabling records per page persistence in the user's session
 
@@ -413,11 +369,9 @@ public function table(Table $table): Table
 
 When using a [resource](../resources) table, the URL for each row is usually already set up for you, but this method can be called to override the default URL for each row.
 
-> [!CAUTION]
-> If you are passing user-controlled data to the `recordUrl()` method, you should validate that the URL does not use a dangerous scheme such as `javascript:` or `data:`. Failing to do so could expose your application to XSS attacks. The simplest way to guard against this is to wrap the value in Filament's [`Str::sanitizeUrl()`](../advanced/security#validating-user-input) helper, which returns `null` for any URL that does not use `http`/`https` (or a relative path).
-
-> [!TIP]
-> You can also [override the URL](columns/overview#opening-urls) for a specific column, or [trigger an action](columns/overview#triggering-actions) when a column is clicked.
+<Aside variant="tip">
+    You can also [override the URL](columns/overview#opening-urls) for a specific column, or [trigger an action](columns/overview#triggering-actions) when a column is clicked.
+</Aside>
 
 You may also open the URL in a new tab:
 
@@ -608,23 +562,9 @@ public function table(Table $table): Table
 }
 ```
 
-## Lazy loading table data
+## Deferring loading
 
-Tables with lots of data might take a while to load, in which case you can load the table data asynchronously using the `lazyLoaded()` method. The data loads in a separate request when the table enters the viewport:
-
-```php
-use Filament\Tables\Table;
-
-public function table(Table $table): Table
-{
-    return $table
-        ->lazyLoaded();
-}
-```
-
-### Customizing the initial loading placeholder
-
-You may replace the spinner and loading text shown before a lazy table's records have loaded using `loadingPlaceholder()`:
+Tables with lots of data might take a while to load, in which case you can load the table data asynchronously using the `deferLoading()` method:
 
 ```php
 use Filament\Tables\Table;
@@ -632,26 +572,9 @@ use Filament\Tables\Table;
 public function table(Table $table): Table
 {
     return $table
-        ->lazyLoaded()
-        ->loadingPlaceholder(fn () => view('tables.loading-placeholder'));
+        ->deferLoading();
 }
 ```
-
-You may return a Blade view or an `Illuminate\Support\HtmlString` containing trusted HTML. Filament preserves the table shell and its accessible loading announcement. The custom content is decorative and hidden from assistive technologies, so it should not contain interactive controls.
-
-This placeholder is only shown during the initial lazy load. To show skeletons while already-loaded records are refreshed, use [`loadingSkeleton()`](#displaying-a-loading-skeleton) instead.
-
-To set the initial placeholder globally, call `Table::configureUsing()` in a service provider's `boot()` method:
-
-```php
-use Filament\Tables\Table;
-
-Table::configureUsing(function (Table $table): void {
-    $table->loadingPlaceholder(fn () => view('tables.loading-placeholder'));
-});
-```
-
-You may call `loadingPlaceholder(null)` on an individual table to restore the default spinner and loading text.
 
 ## Displaying a loading skeleton
 
@@ -686,7 +609,7 @@ The loading skeleton's background color, border radius, and animation are contro
 ```css
 .fi-ta-content-loading {
     --loading-skeleton-animation: var(--animate-pulse);
-    --loading-skeleton-bg: var(--primary-200);
+    --loading-skeleton-background-color: var(--primary-200);
     --loading-skeleton-border-radius: var(--radius-lg);
 }
 ```

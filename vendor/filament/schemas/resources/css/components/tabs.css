@@ -3,10 +3,6 @@
 
     & > .fi-tabs > .fi-sc-tabs-tablist {
         @apply contents;
-
-        &.fi-disabled > .fi-tabs-item {
-            @apply cursor-default opacity-70;
-        }
     }
 
     & .fi-sc-tabs-header-overflow:not(.fi-sc-tabs-header-overflow-open) {
@@ -20,7 +16,7 @@
         top: var(--tab-overflow-top);
         width: var(--tab-overflow-width);
         height: var(--tab-overflow-height);
-        clip-path: var(--tab-overflow-clip-path);
+        clip-path: var(--tab-overflow-clip);
 
         & .fi-tabs-item-label {
             @apply flex-1 truncate text-start;
@@ -63,10 +59,6 @@
 
     &.fi-vertical {
         @apply flex-row;
-
-        &:not(.fi-contained) > .fi-tabs {
-            @apply self-start;
-        }
 
         & .fi-sc-tabs-tab {
             &.fi-active {

@@ -2,16 +2,16 @@
 
 return [
 
-    'title' => 'ڕێکخستنی ڕەسەنایەتی دوو هۆکار (2FA)',
+    'title' => 'Set up two-factor authentication (2FA)',
 
-    'heading' => 'ڕێکخستنی ڕەسەنایەتی دوو هۆکار',
+    'heading' => 'Set up two-factor authentication',
 
-    'subheading' => '2FA چینێکی زیادەی ئاسایش بۆ هەژمارەکەت زیاد دەکات، بە داواکردنی شێوازێکی دووەمی پشتڕاستکردنەوە لە کاتی چوونەژوورەوەدا.',
+    'subheading' => '2FA adds an extra layer of security to your account by requiring a second form of verification when signing in.',
 
     'actions' => [
 
         'continue' => [
-            'label' => 'بەردەوامبوون',
+            'label' => 'Continue',
         ],
 
     ],

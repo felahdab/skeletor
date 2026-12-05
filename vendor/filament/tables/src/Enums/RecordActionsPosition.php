@@ -2,15 +2,15 @@
 
 namespace Filament\Tables\Enums;
 
-enum RecordActionsPosition: string
+enum RecordActionsPosition
 {
-    case AfterCells = 'after_cells';
+    case AfterCells;
 
-    case AfterColumns = 'after_columns';
+    case AfterColumns;
 
-    case AfterContent = 'after_content';
+    case AfterContent;
 
-    case BeforeCells = 'before_cells';
+    case BeforeCells;
 
-    case BeforeColumns = 'before_columns';
+    case BeforeColumns;
 }

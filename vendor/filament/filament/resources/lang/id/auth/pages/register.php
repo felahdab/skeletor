@@ -27,7 +27,7 @@ return [
 
         'password' => [
             'label' => 'Kata sandi',
-            'validation_attribute' => 'kata sandi',
+            'validation_attribute' => 'password',
         ],
 
         'password_confirmation' => [

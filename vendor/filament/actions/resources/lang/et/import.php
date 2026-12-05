@@ -72,7 +72,7 @@ return [
     ],
 
     'example_csv' => [
-        'file_name' => ':importer-naidis',
+        'file_name' => ':import-naidis',
     ],
 
     'failure_csv' => [

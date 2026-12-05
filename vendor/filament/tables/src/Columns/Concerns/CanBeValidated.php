@@ -3,14 +3,13 @@
 namespace Filament\Tables\Columns\Concerns;
 
 use Closure;
-use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 trait CanBeValidated
 {
     /**
-     * @var array<mixed> | Closure
+     * @var array<array-key> | Closure
      */
     protected array | Closure $rules = [];
 
@@ -22,7 +21,7 @@ trait CanBeValidated
     protected array $validationMessages = [];
 
     /**
-     * @param  array<mixed> | Closure  $rules
+     * @param  array<array-key> | Closure  $rules
      */
     public function rules(array | Closure $rules): static
     {
@@ -49,7 +48,7 @@ trait CanBeValidated
     }
 
     /**
-     * @return array<mixed>
+     * @return array<array-key>
      */
     public function getRules(): array
     {
@@ -64,7 +63,7 @@ trait CanBeValidated
 
     public function validate(mixed $input): void
     {
-        $originalState = $this->getStateUsingCallback();
+        $originalState = $this->getGetStateUsingCallback();
 
         $this->getStateUsing($input);
         $this->clearCachedState();
@@ -84,13 +83,7 @@ trait CanBeValidated
 
     public function getValidationAttribute(): string
     {
-        if (($validationAttribute = $this->evaluate($this->validationAttribute)) !== null) {
-            return $validationAttribute;
-        }
-
-        $label = $this->getLabel();
-
-        return Str::lcfirst($label instanceof Htmlable ? $label->toHtml() : $label);
+        return $this->evaluate($this->validationAttribute) ?? Str::lcfirst($this->getLabel());
     }
 
     /**

@@ -4,24 +4,24 @@ return [
 
     'actions' => [
 
-        'کرتە بکە بۆ',
+        'Click to',
 
         'copy' => [
-            'label' => 'لەبەرگرتنەوە',
+            'label' => 'copy',
         ],
 
-        'یان',
+        'or',
 
         'download' => [
-            'label' => 'داگرتنی',
+            'label' => 'download',
         ],
 
-        'هەموو کۆدەکان بەیەکجار.',
+        'all the codes at once.',
 
     ],
 
     'messages' => [
-        'copied' => 'لەبەرگیرایەوە',
+        'copied' => 'Copied',
     ],
 
 ];

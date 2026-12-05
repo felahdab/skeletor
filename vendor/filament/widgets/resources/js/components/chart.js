@@ -109,8 +109,6 @@ export default function chart({ cachedData, options, type }) {
                     250,
                 )
                 window.addEventListener('resize', this.dprChangeHandler)
-
-                this.$dispatch('async-component-ready')
             })
         },
 
@@ -156,23 +154,19 @@ export default function chart({ cachedData, options, type }) {
                 options.elements.arc ??= {}
 
                 options.plugins ??= {}
-                if (options.plugins.legend !== false) {
-                    options.plugins.legend ??= {}
-                    options.plugins.legend.labels ??= {}
-                    options.plugins.legend.labels.generateLabels ??= (
-                        chart,
-                    ) => {
-                        const labels =
-                            Chart.overrides[
-                                type
-                            ].plugins.legend.labels.generateLabels(chart)
+                options.plugins.legend ??= {}
+                options.plugins.legend.labels ??= {}
+                options.plugins.legend.labels.generateLabels ??= (chart) => {
+                    const labels =
+                        Chart.overrides[
+                            type
+                        ].plugins.legend.labels.generateLabels(chart)
 
-                        for (const label of labels) {
-                            label.strokeStyle = darken(label.fillStyle, 0.2)
-                        }
-
-                        return labels
+                    for (const label of labels) {
+                        label.strokeStyle = darken(label.fillStyle, 0.2)
                     }
+
+                    return labels
                 }
             }
 
@@ -403,23 +397,20 @@ export default function chart({ cachedData, options, type }) {
             options.plugins.tooltip.borderWidth =
                 this.userTooltipBorderWidth ?? tooltipBorderWidth
 
-            if (options.plugins.legend !== false) {
-                const resolvedLegendBorderRadius =
-                    this.userLegendBorderRadius ?? legendBorderRadius
+            const resolvedLegendBorderRadius =
+                this.userLegendBorderRadius ?? legendBorderRadius
 
-                options.plugins.legend ??= {}
-                options.plugins.legend.labels ??= {}
-                options.plugins.legend.labels.borderRadius =
-                    resolvedLegendBorderRadius
-                // Chart.js ignores the radius unless this is on, and treats a radius of `0` as
-                // "inherit from the data" rather than "square", so it is derived rather than
-                // exposed as a property of its own.
-                options.plugins.legend.labels.useBorderRadius =
-                    this.userLegendUseBorderRadius ??
-                    resolvedLegendBorderRadius > 0
-                options.plugins.legend.labels.boxWidth =
-                    this.userLegendBoxWidth ?? legendBoxWidth
-            }
+            options.plugins.legend ??= {}
+            options.plugins.legend.labels ??= {}
+            options.plugins.legend.labels.borderRadius =
+                resolvedLegendBorderRadius
+            // Chart.js ignores the radius unless this is on, and treats a radius of `0` as
+            // "inherit from the data" rather than "square", so it is derived rather than
+            // exposed as a property of its own.
+            options.plugins.legend.labels.useBorderRadius =
+                this.userLegendUseBorderRadius ?? resolvedLegendBorderRadius > 0
+            options.plugins.legend.labels.boxWidth =
+                this.userLegendBoxWidth ?? legendBoxWidth
         },
 
         // The parts of a chart that a stylesheet cannot otherwise reach, since Chart.js

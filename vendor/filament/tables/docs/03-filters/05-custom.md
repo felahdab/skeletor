@@ -4,7 +4,7 @@ title: Custom filters
 
 ## Custom filter schemas
 
-You may use [form fields](../../forms) and [schema components](../../schemas) to create custom filters using the `form()` method. The data from the custom filter form is available in the `$data` array of the `query()` callback:
+You may use [schema components](../../schemas) to create custom filters. The data from the custom filter schema is available in the `$data` array of the `query()` callback:
 
 ```php
 use Filament\Forms\Components\DatePicker;
@@ -12,7 +12,7 @@ use Filament\Tables\Filters\Filter;
 use Illuminate\Database\Eloquent\Builder;
 
 Filter::make('created_at')
-    ->form([
+    ->schema([
         DatePicker::make('created_from'),
         DatePicker::make('created_until'),
     ])
@@ -29,7 +29,7 @@ Filter::make('created_at')
     })
 ```
 
-<UtilityInjection set="tableFilters" extras="Query;;Illuminate\Database\Eloquent\Builder;;$query;;The Eloquent query builder to modify.||Data;;array<string, mixed>;;$data;;The data from the filter's form fields.">The `query()` function can inject various utilities into the function as parameters.</UtilityInjection>
+<UtilityInjection set="formFields" extras="Query;;Illuminate\Database\Eloquent\Builder;;$query;;The Eloquent query builder to modify.||Data;;array<string, mixed>;;$data;;The data from the filter's form fields.">The `query()` function can inject various utilities into the function as parameters.</UtilityInjection>
 
 <AutoScreenshot name="tables/filters/custom-form" alt="Table with custom filter schema" />
 
@@ -42,7 +42,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Filters\Filter;
 
 Filter::make('created_at')
-    ->form([
+    ->schema([
         DatePicker::make('created_from'),
         DatePicker::make('created_until')
             ->default(now()),
@@ -81,7 +81,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Filters\Filter;
 
 Filter::make('created_at')
-    ->form([DatePicker::make('date')])
+    ->schema([DatePicker::make('date')])
     // ...
     ->indicateUsing(function (array $data): ?string {
         if (! $data['date']) {
@@ -103,7 +103,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\Indicator;
 
 Filter::make('created_at')
-    ->form([
+    ->schema([
         DatePicker::make('from'),
         DatePicker::make('until'),
     ])

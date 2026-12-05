@@ -81,8 +81,8 @@ class Summarizer extends ViewComponent implements HasEmbeddedView
 
         $hasRelationship = $query && $column->hasRelationship($query->getModel());
 
-        if ($this->hasQueryModificationCallback() && $hasRelationship) {
-            $baseQueryForModification = $query->getQuery();
+        if ($this->hasQueryModification() && $hasRelationship) {
+            $baseQueryForModification = $query->toBase();
             $this->evaluate($this->modifyQueryUsing, [
                 'attribute' => $attribute,
                 'query' => $baseQueryForModification,
@@ -151,7 +151,7 @@ class Summarizer extends ViewComponent implements HasEmbeddedView
         $query = $query?->getModel()->resolveConnection($query->getModel()->getConnectionName())
             ->table($query->toBase(), $asName);
 
-        if ($this->hasQueryModificationCallback() && ! $hasRelationship) {
+        if ($this->hasQueryModification() && ! $hasRelationship) {
             $query = $this->evaluate($this->modifyQueryUsing, [
                 'attribute' => $attribute,
                 'query' => $query,

@@ -14,13 +14,8 @@ return [
 
             'label' => 'Grupės',
 
-            'group' => [
-                'label' => 'Grupė',
-            ],
-
             'block' => [
-                'label' => 'Sąlyga ARBA',
-                'picker_group' => 'Logika',
+                'label' => 'Blokas (ARBA)',
                 'or' => 'ARBA',
             ],
 
@@ -39,8 +34,6 @@ return [
     ],
 
     'no_rules' => '(Nėra taisyklių)',
-
-    'max_rules_reached_tooltip' => 'Pasiekėte didžiausią taisyklių skaičių: :count.',
 
     'item_separators' => [
         'and' => 'IR',

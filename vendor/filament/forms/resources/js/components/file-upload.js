@@ -34,10 +34,13 @@ export default function fileUploadFormComponent({
     automaticallyResizeImagesHeight,
     automaticallyResizeImagesMode,
     automaticallyResizeImagesWidth,
+    cancelUploadUsing,
     canEditSvgs,
     confirmSvgEditingMessage,
+    deleteUploadedFileUsing,
     disabledSvgEditingMessage,
     downloadActionLabel,
+    getUploadedFilesUsing,
     hasCircleCropper,
     hasImageEditor,
     imageEditorEmptyFillColor,
@@ -70,15 +73,17 @@ export default function fileUploadFormComponent({
     panelLayout,
     placeholder,
     removeUploadedFileButtonPosition,
+    removeUploadedFileUsing,
+    reorderUploadedFilesUsing,
     shouldAppendFiles,
     shouldAutomaticallyUpscaleImagesWhenResizing,
     shouldOrientImageFromExif,
     shouldTransformImage,
     state,
-    statePath,
     uploadButtonPosition,
     uploadingMessage,
     uploadProgressIndicatorPosition,
+    uploadUsing,
 }) {
     let isDestroyed = false
 
@@ -317,8 +322,6 @@ export default function fileUploadFormComponent({
                         this.activeUploads++
                         this.shouldUpdateState = false
 
-                        const cancelUpload = this.$wire.cancelUpload
-
                         let fileKey = (
                             [1e7] +
                             -1e3 +
@@ -341,10 +344,10 @@ export default function fileUploadFormComponent({
                             }
                         }
 
-                        this.$wire.upload(
-                            `${statePath}.${fileKey}`,
+                        uploadUsing(
+                            fileKey,
                             file,
-                            () => {
+                            (fileKey) => {
                                 finishUpload()
 
                                 load(fileKey)
@@ -354,20 +357,14 @@ export default function fileUploadFormComponent({
 
                                 error(...args)
                             },
-                            (progressEvent) =>
-                                progress(
-                                    true,
-                                    progressEvent.detail.progress,
-                                    100,
-                                ),
+                            progress,
                         )
 
                         return {
                             abort: () => {
                                 finishUpload()
 
-                                cancelUpload(`${statePath}.${fileKey}`)
-
+                                cancelUploadUsing(fileKey)
                                 abort()
                             },
                         }
@@ -379,14 +376,12 @@ export default function fileUploadFormComponent({
                             return
                         }
 
-                        await this.$deleteUploadedFile({ fileKey })
+                        await deleteUploadedFileUsing(fileKey)
 
                         load()
                     },
                     revert: async (uniqueFileId, load) => {
-                        await this.$removeUploadedFile({
-                            fileKey: uniqueFileId,
-                        })
+                        await removeUploadedFileUsing(uniqueFileId)
 
                         load()
                     },
@@ -498,11 +493,11 @@ export default function fileUploadFormComponent({
                     ) // file.serverId is null for a file that is not yet uploaded
                     .filter((fileKey) => fileKey)
 
-                const fileKeys = shouldAppendFiles
-                    ? orderedFileKeys
-                    : orderedFileKeys.reverse()
-
-                await this.$reorderUploadedFiles({ fileKeys })
+                await reorderUploadedFilesUsing(
+                    shouldAppendFiles
+                        ? orderedFileKeys
+                        : orderedFileKeys.reverse(),
+                )
             })
 
             this.pond.on('addfile', async (error, fileItem) => {
@@ -544,18 +539,7 @@ export default function fileUploadFormComponent({
 
                 this.error = null
 
-                handleFileProcessingStart(file)
-            })
-
-            const handleFileProcessingStart = (file) => {
-                if (isDestroyed) {
-                    return
-                }
-
-                if (
-                    file.status !== FilePond.FileStatus.PROCESSING_QUEUED &&
-                    file.status !== FilePond.FileStatus.PROCESSING
-                ) {
+                if (file.status !== FilePond.FileStatus.PROCESSING_QUEUED) {
                     return
                 }
 
@@ -568,9 +552,7 @@ export default function fileUploadFormComponent({
                 this.dispatchFormEvent('form-processing-started', {
                     message: uploadingMessage,
                 })
-            }
-
-            this.pond.on('processfilestart', handleFileProcessingStart)
+            })
 
             const handleFileProcessing = async () => {
                 if (isDestroyed || !this.pond) {
@@ -633,8 +615,6 @@ export default function fileUploadFormComponent({
             this.pond.on('removefile', () => (this.error = null))
 
             this.isInitializing = false
-
-            this.$dispatch('async-component-ready')
         },
 
         dispatchFormEvent(name, detail = {}) {
@@ -648,11 +628,7 @@ export default function fileUploadFormComponent({
         },
 
         async getUploadedFiles() {
-            const uploadedFiles = await this.$callSchemaComponentMethod(
-                'getUploadedFiles',
-                {},
-                { async: true },
-            )
+            const uploadedFiles = await getUploadedFilesUsing()
 
             this.fileKeyIndex = uploadedFiles ?? {}
 
@@ -1147,9 +1123,6 @@ export default function fileUploadFormComponent({
 
             if (this.pond) {
                 this.pond.destroy()
-                // `pond.destroy()` only restores the original input after a timeout,
-                // too late for the page snapshot Livewire stores for the back button.
-                FilePond.destroy(this.pond.element)
                 this.pond = null
             }
         },

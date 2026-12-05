@@ -4,16 +4,16 @@ return [
 
     'single' => [
 
-        'label' => 'Կապակցել',
+        'label' => 'Ասոցացնել',
 
         'modal' => [
 
-            'heading' => 'Կապակցել :label',
+            'heading' => 'Ասոցացնել :label',
 
             'fields' => [
 
                 'record_id' => [
-                    'label' => 'Գրառում',
+                    'label' => 'Գրառումներ',
                 ],
 
             ],
@@ -21,11 +21,11 @@ return [
             'actions' => [
 
                 'associate' => [
-                    'label' => 'Կապակցել',
+                    'label' => 'Ասոցացնել',
                 ],
 
                 'associate_another' => [
-                    'label' => 'Կապակցել և կապակցել ևս մեկը',
+                    'label' => 'Ասոցացնել և ասոցացնել մեկ այլ',
                 ],
 
             ],
@@ -35,7 +35,7 @@ return [
         'notifications' => [
 
             'associated' => [
-                'title' => 'Կապակցվել է',
+                'title' => 'Ասոցացվել է',
             ],
 
         ],

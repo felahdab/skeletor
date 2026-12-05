@@ -64,7 +64,7 @@ export default Node.create({
         return {
             mergeTags: [],
             suggestions: [],
-            getSuggestionFromTriggerCharacter: () => null,
+            getSuggestionFromChar: () => null,
         }
     },
 
@@ -128,9 +128,9 @@ export default Node.create({
         // We cannot use the `this.storage` property here because, when accessed this method,
         // it returns the initial value of the extension storage
         const suggestion =
-            this.editor?.extensionStorage?.[
-                this.name
-            ]?.getSuggestionFromTriggerCharacter('{{')
+            this.editor?.extensionStorage?.[this.name]?.getSuggestionFromChar(
+                '{{',
+            )
 
         const mergedOptions = { ...this.options }
 
@@ -167,7 +167,7 @@ export default Node.create({
             suggestion:
                 this.editor?.extensionStorage?.[
                     this.name
-                ]?.getSuggestionFromTriggerCharacter('{{'),
+                ]?.getSuggestionFromChar('{{'),
         }
 
         return this.options.renderText(args)
@@ -262,9 +262,9 @@ export default Node.create({
             }),
         )
 
-        this.storage.getSuggestionFromTriggerCharacter = (triggerCharacter) => {
+        this.storage.getSuggestionFromChar = (char) => {
             const suggestion = this.storage.suggestions.find(
-                (suggestion) => suggestion.char === triggerCharacter,
+                (s) => s.char === char,
             )
             if (suggestion) {
                 return suggestion

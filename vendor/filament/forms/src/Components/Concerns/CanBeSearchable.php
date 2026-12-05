@@ -67,14 +67,14 @@ trait CanBeSearchable
 
     public function searchLabels(bool | Closure | null $condition = true): static
     {
-        $this->shouldSearchLabels = $condition ?? false;
+        $this->shouldSearchLabels = $condition;
 
         return $this;
     }
 
     public function searchValues(bool | Closure | null $condition = true): static
     {
-        $this->shouldSearchValues = $condition ?? false;
+        $this->shouldSearchValues = $condition;
 
         return $this;
     }

@@ -41,12 +41,8 @@ export default function editableTableColumn({
                     onSuccess(({ payload, onMorphed }) =>
                         onMorphed(() => {
                             const effects = payload.effects
-                            const hasRenderedCell =
-                                Boolean(effects.html) ||
-                                this.isRenderedByPartial(effects.partials)
-
                             if (isSaveCommit || isRefreshCommit) {
-                                this.hasRenderedState = hasRenderedCell
+                                this.hasRenderedState = Boolean(effects.html)
                             }
 
                             if (isRefreshCommit) {
@@ -54,7 +50,7 @@ export default function editableTableColumn({
                                 this.isRefreshing = false
                             }
 
-                            if (!hasRenderedCell) {
+                            if (!effects.html) {
                                 return
                             }
 
@@ -161,30 +157,6 @@ export default function editableTableColumn({
             })
         },
 
-        isRenderedByPartial(partials) {
-            if (!partials) {
-                return false
-            }
-
-            // Published table views may not mark the cell as a partial, so the save falls back to a full refresh.
-            let element = this.$el.closest('[wire\\:partial]')
-
-            while (element) {
-                if (
-                    Object.hasOwn(
-                        partials,
-                        element.getAttribute('wire:partial'),
-                    )
-                ) {
-                    return true
-                }
-
-                element = element.parentElement?.closest('[wire\\:partial]')
-            }
-
-            return false
-        },
-
         syncServerState() {
             const serverState = this.getServerState()
 
@@ -221,7 +193,7 @@ export default function editableTableColumn({
             this.isLoading = false
         },
 
-        preventEdit(event) {
+        blockEdit(event) {
             if (
                 !this.isLoading ||
                 (event.type === 'keydown' &&

@@ -8,14 +8,14 @@ trait HasDarkMode
 {
     protected bool | Closure $hasDarkMode = true;
 
-    protected bool | Closure $isDarkModeForced = false;
+    protected bool | Closure $hasDarkModeForced = false;
 
     protected bool | Closure $hasThemeSwitcher = true;
 
     public function darkMode(bool | Closure $condition = true, bool | Closure $isForced = false): static
     {
         $this->hasDarkMode = $condition;
-        $this->isDarkModeForced = $isForced;
+        $this->hasDarkModeForced = $isForced;
 
         return $this;
     }
@@ -32,17 +32,9 @@ trait HasDarkMode
         return (bool) $this->evaluate($this->hasDarkMode);
     }
 
-    /**
-     * @deprecated Use `isDarkModeForced()` instead.
-     */
     public function hasDarkModeForced(): bool
     {
-        return $this->isDarkModeForced();
-    }
-
-    public function isDarkModeForced(): bool
-    {
-        return (bool) $this->evaluate($this->isDarkModeForced);
+        return (bool) $this->evaluate($this->hasDarkModeForced);
     }
 
     public function hasThemeSwitcher(): bool

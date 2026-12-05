@@ -85,10 +85,10 @@ class MentionExtension extends Node
      */
     public function renderText($node): string
     {
-        $triggerCharacter = $node->attrs->char ?? '@';
+        $char = $node->attrs->char ?? '@';
         $label = $node->attrs->label ?? '';
 
-        return "{$triggerCharacter}{$label}";
+        return "{$char}{$label}";
     }
 
     /**
@@ -98,7 +98,7 @@ class MentionExtension extends Node
      */
     public function renderHTML($node, $HTMLAttributes = []): array
     {
-        $triggerCharacter = $node->attrs->char ?? '@';
+        $char = $node->attrs->char ?? '@';
         $label = $node->attrs->label ?? null;
         $href = $node->attrs->href ?? null;
 
@@ -106,7 +106,7 @@ class MentionExtension extends Node
             $node->content = [
                 (object) [
                     'type' => 'text',
-                    'text' => "{$triggerCharacter}{$label}",
+                    'text' => "{$char}{$label}",
                 ],
             ];
         } else {

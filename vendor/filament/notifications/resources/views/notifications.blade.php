@@ -3,10 +3,7 @@
     use Filament\Support\Enums\VerticalAlignment;
 @endphp
 
-<div
-    x-data="notificationsComponent()"
-    data-filament-notifications="{{ $hasPulledNotificationsOnMount ? 'mounted' : 'pending' }}"
->
+<div x-data="notificationsComponent()">
     <div
         @class([
             'fi-no',
@@ -28,8 +25,8 @@
                     $wire,
                     broadcastChannel: @js($broadcastChannel),
                     event: '.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated',
-                    onNotifications: (notifications) =>
-                        $wire.handleBroadcastNotifications(notifications),
+                    onNotification: (notification) =>
+                        $wire.handleBroadcastNotification(notification),
                 })
             </script>
         @endscript

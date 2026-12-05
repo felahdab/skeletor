@@ -29,18 +29,6 @@ return [
 
     ],
 
-    'tabs' => [
-
-        'actions' => [
-
-            'more' => [
-                'label' => 'Další záložky',
-            ],
-
-        ],
-
-    ],
-
     'wizard' => [
 
         'actions' => [

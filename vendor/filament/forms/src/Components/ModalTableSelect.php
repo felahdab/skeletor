@@ -33,17 +33,13 @@ use Znck\Eloquent\Relations\BelongsToThrough;
 
 class ModalTableSelect extends Field implements HasEmbeddedView
 {
-    use Concerns\CanLimitItemsCount;
+    use Concerns\CanLimitItemsLength;
     use Concerns\HasPivotData;
     use Concerns\HasPlaceholder;
 
     protected ?string $publishedViewOverrideCheckPath = 'filament-forms::components.modal-table-select';
 
     protected ?Model $cachedSelectedRecord = null;
-
-    protected mixed $cachedSelectedRecordState = null;
-
-    protected ?string $cachedSelectedRecordStatePath = null;
 
     protected bool | Closure $isMultiple = false;
 
@@ -60,8 +56,6 @@ class ModalTableSelect extends Field implements HasEmbeddedView
     protected string | Closure | null $relationship = null;
 
     protected ?Closure $modifyRelationshipQueryUsing = null;
-
-    protected bool $shouldUseLoadedRelationshipForSelectedRecords = true;
 
     protected string | Closure | null $tableConfiguration = null;
 
@@ -302,7 +296,6 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
-            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($relationship instanceof BelongsTo)
         ) {
             $record = $this->getRecord();
@@ -350,7 +343,6 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
         if (
             (! $this->modifyRelationshipQueryUsing) &&
-            $this->shouldUseLoadedRelationshipForSelectedRecords &&
             ($record instanceof Model) &&
             $record->relationLoaded($relationshipName) &&
             (
@@ -785,26 +777,15 @@ class ModalTableSelect extends Field implements HasEmbeddedView
 
     public function getSelectedRecord(): ?Model
     {
-        $state = $this->getState();
-        $statePath = $this->getStatePath();
-
-        if (
-            $this->cachedSelectedRecord &&
-            ($this->cachedSelectedRecordState === $state) &&
-            ($this->cachedSelectedRecordStatePath === $statePath)
-        ) {
+        if ($this->cachedSelectedRecord) {
             return $this->cachedSelectedRecord;
         }
 
-        if (blank($state)) {
-            return $this->cachedSelectedRecord = null;
+        if (blank($this->getState())) {
+            return null;
         }
 
-        $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
-        $this->cachedSelectedRecordState = $state;
-        $this->cachedSelectedRecordStatePath = $statePath;
-
-        return $this->cachedSelectedRecord;
+        return $this->cachedSelectedRecord = $this->evaluate($this->getSelectedRecordUsing);
     }
 
     public function hasRelationship(): bool
@@ -852,28 +833,10 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         }
 
         if ($this->isMultiple()) {
-            $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
-            $this->shouldUseLoadedRelationshipForSelectedRecords = false;
-
-            try {
-                return array_keys($this->getOptionLabels(withDefaults: false));
-            } finally {
-                $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
-            }
+            return array_keys($this->getOptionLabels(withDefaults: false));
         }
 
-        $this->cachedSelectedRecord = null;
-        $this->cachedSelectedRecordState = null;
-        $this->cachedSelectedRecordStatePath = null;
-
-        $shouldUseLoadedRelationshipForSelectedRecords = $this->shouldUseLoadedRelationshipForSelectedRecords;
-        $this->shouldUseLoadedRelationshipForSelectedRecords = false;
-
-        try {
-            return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
-        } finally {
-            $this->shouldUseLoadedRelationshipForSelectedRecords = $shouldUseLoadedRelationshipForSelectedRecords;
-        }
+        return blank($this->getOptionLabel(withDefault: false)) ? [] : null;
     }
 
     public function hasInValidationOnMultipleValues(): bool
@@ -1010,9 +973,6 @@ class ModalTableSelect extends Field implements HasEmbeddedView
         <?php return $this->wrapEmbeddedHtml(ob_get_clean(), labelTag: 'div');
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     protected function generateBadgeHtml(string | Htmlable $label, ?string $color): string
     {
         $attributes = (new FilamentComponentAttributeBag)

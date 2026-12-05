@@ -9,13 +9,11 @@ trait CanTrimState
 {
     protected bool | Closure $isTrimmed = false;
 
-    protected ?bool $cachedIsTrimmed = null;
+    protected bool $cachedIsTrimmed;
 
     public function trim(bool | Closure $condition = true): static
     {
         $this->isTrimmed = $condition;
-
-        $this->cachedIsTrimmed = null;
 
         return $this;
     }

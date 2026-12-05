@@ -91,7 +91,7 @@ trait HasRecordUrl
         // pass unsanitized user input as attribute names or values.
 
         if ($merge) {
-            if (is_array($attributes) && in_array($attributes, $this->extraRecordLinkAttributes, strict: true)) {
+            if (($attributes instanceof Closure) && in_array($attributes, $this->extraRecordLinkAttributes, strict: true)) {
                 return $this;
             }
 

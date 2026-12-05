@@ -3,7 +3,7 @@
 namespace Filament\Forms\Components\Concerns;
 
 use Closure;
-use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -50,7 +50,7 @@ trait HasFileAttachments
         return $this;
     }
 
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getUploadedFileAttachmentTemporaryUrl(TemporaryUploadedFile | string | null $attachment = null): ?string
     {
@@ -121,14 +121,10 @@ trait HasFileAttachments
         return null;
     }
 
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function saveUploadedFileAttachmentAndGetUrl(): ?string
     {
-        if ($this->isDisabled()) {
-            return null;
-        }
-
         $attachment = $this->getUploadedFileAttachment();
 
         if (! $attachment) {

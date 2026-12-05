@@ -7,7 +7,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
-use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Widgets\StatsOverviewWidget\Concerns\HasChartData;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -38,7 +37,6 @@ class StatsOverviewWidget extends Widget implements HasSchemas
      */
     protected string $view = 'filament-widgets::stats-overview-widget';
 
-    #[Unexposed]
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -47,7 +45,6 @@ class StatsOverviewWidget extends Widget implements HasSchemas
             ]);
     }
 
-    #[Unexposed]
     public function getSectionContentComponent(): Component
     {
         return Section::make()

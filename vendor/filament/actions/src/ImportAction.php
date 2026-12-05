@@ -37,6 +37,7 @@ use League\Csv\Statement;
 use League\Csv\Writer;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use SplTempFileObject;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ImportAction extends Action
@@ -53,8 +54,6 @@ class ImportAction extends Action
     protected int | Closure | null $maxRows = null;
 
     protected int | Closure | null $headerOffset = null;
-
-    protected string | Closure | null $csvEncoding = null;
 
     protected string | Closure | null $csvDelimiter = null;
 
@@ -283,7 +282,7 @@ class ImportAction extends Action
                 ->action(function (): StreamedResponse {
                     $columns = $this->getImporter()::getColumns();
 
-                    $csv = Writer::fromString();
+                    $csv = Writer::createFromFileObject(new SplTempFileObject);
 
                     if (filled($csvDelimiter = $this->getCsvDelimiter())) {
                         $csv->setDelimiter($csvDelimiter);
@@ -356,7 +355,7 @@ class ImportAction extends Action
             ]));
         }
 
-        $inputEncoding = $this->getCsvEncoding($resource) ?? $this->detectCsvEncoding($resource);
+        $inputEncoding = $this->detectCsvEncoding($resource);
         $outputEncoding = 'UTF-8';
 
         if (
@@ -462,13 +461,6 @@ class ImportAction extends Action
         return $this;
     }
 
-    public function csvEncoding(string | Closure | null $encoding): static
-    {
-        $this->csvEncoding = $encoding;
-
-        return $this;
-    }
-
     public function csvDelimiter(string | Closure | null $delimiter): static
     {
         $this->csvDelimiter = $delimiter;
@@ -505,16 +497,6 @@ class ImportAction extends Action
     public function getHeaderOffset(): ?int
     {
         return $this->evaluate($this->headerOffset);
-    }
-
-    /**
-     * @param  resource | null  $resource
-     */
-    public function getCsvEncoding(mixed $resource = null): ?string
-    {
-        return $this->evaluate($this->csvEncoding, [
-            'resource' => $resource,
-        ]);
     }
 
     public function getCsvDelimiter(?CsvReader $reader = null): ?string

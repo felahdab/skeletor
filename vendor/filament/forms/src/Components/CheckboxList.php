@@ -34,7 +34,7 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
     use Concerns\CanDisableOptions;
     use Concerns\CanDisableOptionsWhenSelectedInSiblingRepeaterItems;
     use Concerns\CanFixIndistinctState;
-    use Concerns\CanLimitItemsCount;
+    use Concerns\CanLimitItemsLength;
     use Concerns\HasDescriptions;
     use Concerns\HasExtraInputAttributes;
     use Concerns\HasGridDirection;
@@ -60,8 +60,6 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
     protected ?Closure $getOptionDescriptionFromRecordUsing = null;
 
     protected string | Closure | null $relationship = null;
-
-    protected bool $shouldUseCachedRelationshipOptions = true;
 
     protected ?Closure $modifyRelationshipQueryUsing = null;
 
@@ -202,7 +200,6 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
             if ($component->hasOptionLabelFromRecordUsingCallback() || $component->hasOptionDescriptionFromRecordUsingCallback()) {
                 if (
                     (! $modifyQueryUsing) &&
-                    $component->shouldUseCachedRelationshipOptions &&
                     ($cachedRecords !== null)
                 ) {
                     $records = $cachedRecords;
@@ -217,7 +214,7 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
 
                     $records = $relationshipQuery->get();
 
-                    if ((! $modifyQueryUsing) && $component->shouldUseCachedRelationshipOptions) {
+                    if (! $modifyQueryUsing) {
                         $cachedRecords = $records;
                     }
                 }
@@ -243,7 +240,6 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
 
             if (
                 (! $modifyQueryUsing) &&
-                $component->shouldUseCachedRelationshipOptions &&
                 ($cachedOptions !== null)
             ) {
                 return $cachedOptions;
@@ -281,7 +277,7 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
                 ->pluck($relationshipTitleAttribute, $relationship->getQualifiedRelatedKeyName())
                 ->toArray();
 
-            if ((! $modifyQueryUsing) && $component->shouldUseCachedRelationshipOptions) {
+            if (! $modifyQueryUsing) {
                 $cachedOptions = $options;
             }
 
@@ -530,14 +526,7 @@ class CheckboxList extends Field implements Contracts\CanDisableOptions, Contrac
             return $values;
         }
 
-        $shouldUseCachedRelationshipOptions = $this->shouldUseCachedRelationshipOptions;
-        $this->shouldUseCachedRelationshipOptions = false;
-
-        try {
-            return array_keys($this->getEnabledOptions());
-        } finally {
-            $this->shouldUseCachedRelationshipOptions = $shouldUseCachedRelationshipOptions;
-        }
+        return array_keys($this->getEnabledOptions());
     }
 
     public function hasInValidationOnMultipleValues(): bool

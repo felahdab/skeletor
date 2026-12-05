@@ -15,7 +15,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use UnitEnum;
 
 use function Filament\Support\apply_search_constraint;
 use function Filament\Support\generate_search_column_expression;
@@ -78,7 +77,13 @@ class AssociateAction extends Action
             $relationship = Relation::noConstraints(fn () => $table->getRelationship());
 
             $relationshipQuery = $relationship->getQuery();
-            $relationshipQuery = $this->applyRecordSelectOptionsQuery($relationshipQuery, $relationship, $table);
+
+            if ($this->modifyRecordSelectOptionsQueryUsing) {
+                $relationshipQuery = $this->evaluate($this->modifyRecordSelectOptionsQueryUsing, [
+                    'query' => $relationshipQuery,
+                    'search' => null,
+                ]) ?? $relationshipQuery;
+            }
 
             $record = $relationshipQuery->find($data['recordId']);
 
@@ -218,7 +223,13 @@ class AssociateAction extends Action
             $relationship = Relation::noConstraints(fn () => $table->getRelationship());
 
             $relationshipQuery = $relationship->getQuery();
-            $relationshipQuery = $this->applyRecordSelectOptionsQuery($relationshipQuery, $relationship, $table, $search);
+
+            if ($this->modifyRecordSelectOptionsQueryUsing) {
+                $relationshipQuery = $this->evaluate($this->modifyRecordSelectOptionsQueryUsing, [
+                    'query' => $relationshipQuery,
+                    'search' => $search,
+                ]) ?? $relationshipQuery;
+            }
 
             if (! isset($relationshipQuery->getQuery()->limit)) {
                 $relationshipQuery->limit($optionsLimit);
@@ -257,6 +268,21 @@ class AssociateAction extends Action
                 });
             }
 
+            $relationCountHash = $relationship->getRelationCountHash(incrementJoinCount: false);
+
+            if ($relationship instanceof MorphMany) {
+                $relationshipQuery->whereNotMorphedTo($table->getInverseRelationship(), $relationship->getParent());
+            } else {
+                $relationshipQuery
+                    ->whereDoesntHave($table->getInverseRelationship(), fn (Builder $query): Builder => $query->where(
+                        // https://github.com/filamentphp/filament/issues/8067
+                        $relationship->getParent()->getTable() === $relationship->getRelated()->getTable() ?
+                            "{$relationCountHash}.{$relationship->getParent()->getKeyName()}" :
+                            $relationship->getParent()->getQualifiedKeyName(),
+                        $relationship->getParent()->getKey(),
+                    ));
+            }
+
             if (
                 filled($titleAttribute) &&
                 (! $this->hasCustomRecordTitle()) &&
@@ -268,7 +294,7 @@ class AssociateAction extends Action
 
                 return $relationshipQuery
                     ->pluck($titleAttribute, $relationship->getModel()->getQualifiedKeyName())
-                    ->map(fn (mixed $title): mixed => ($this->hasCustomRecordTitleAttribute() && (! $title instanceof UnitEnum)) ? $title : $this->formatRecordTitle($title))
+                    ->map(fn (mixed $title): mixed => $this->hasCustomRecordTitleAttribute() ? $title : $this->formatRecordTitle($title))
                     ->all();
             }
 
@@ -285,22 +311,32 @@ class AssociateAction extends Action
             ->searchable($this->getRecordSelectSearchColumns() ?? true)
             ->getSearchResultsUsing(static fn (Select $component, string $search): array => $getOptions(optionsLimit: $component->getOptionsLimit(), search: $search, searchColumns: $component->getSearchColumns()))
             ->getOptionLabelUsing(function ($value) use ($table): ?string {
-                /** @var HasMany | MorphMany $relationship */
                 $relationship = Relation::noConstraints(fn () => $table->getRelationship());
 
                 $relationshipQuery = $relationship->getQuery();
-                $relationshipQuery = $this->applyRecordSelectOptionsQuery($relationshipQuery, $relationship, $table);
+
+                if ($this->modifyRecordSelectOptionsQueryUsing) {
+                    $relationshipQuery = $this->evaluate($this->modifyRecordSelectOptionsQueryUsing, [
+                        'query' => $relationshipQuery,
+                        'search' => null,
+                    ]) ?? $relationshipQuery;
+                }
 
                 $record = $relationshipQuery->find($value);
 
                 return $record ? $this->getRecordTitle($record) : null;
             })
             ->getOptionLabelsUsing(function (array $values) use ($table): array {
-                /** @var HasMany | MorphMany $relationship */
                 $relationship = Relation::noConstraints(fn () => $table->getRelationship());
 
                 $relationshipQuery = $relationship->getQuery();
-                $relationshipQuery = $this->applyRecordSelectOptionsQuery($relationshipQuery, $relationship, $table);
+
+                if ($this->modifyRecordSelectOptionsQueryUsing) {
+                    $relationshipQuery = $this->evaluate($this->modifyRecordSelectOptionsQueryUsing, [
+                        'query' => $relationshipQuery,
+                        'search' => null,
+                    ]) ?? $relationshipQuery;
+                }
 
                 return $relationshipQuery->findMany($values)
                     ->mapWithKeys(fn (Model $record): array => [$record->getKey() => $this->getRecordTitle($record)])
@@ -329,35 +365,5 @@ class AssociateAction extends Action
     public function isSearchForcedCaseInsensitive(): ?bool
     {
         return $this->evaluate($this->isSearchForcedCaseInsensitive);
-    }
-
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function applyRecordSelectOptionsQuery(Builder $query, HasMany | MorphMany $relationship, Table $table, ?string $search = null): Builder
-    {
-        if ($this->modifyRecordSelectOptionsQueryUsing) {
-            $query = $this->evaluate($this->modifyRecordSelectOptionsQueryUsing, [
-                'query' => $query,
-                'search' => $search,
-            ]) ?? $query;
-        }
-
-        if ($relationship instanceof MorphMany) {
-            return $query->whereNotMorphedTo($table->getInverseRelationshipName(), $relationship->getParent());
-        }
-
-        $relationCountHash = $relationship->getRelationCountHash(incrementJoinCount: false);
-
-        return $query->whereDoesntHave(
-            $table->getInverseRelationshipName(),
-            fn (Builder $query): Builder => $query->where(
-                // https://github.com/filamentphp/filament/issues/8067
-                $relationship->getParent()->getTable() === $relationship->getRelated()->getTable() ?
-                    "{$relationCountHash}.{$relationship->getParent()->getKeyName()}" :
-                    $relationship->getParent()->getQualifiedKeyName(),
-                $relationship->getParent()->getKey(),
-            ),
-        );
     }
 }

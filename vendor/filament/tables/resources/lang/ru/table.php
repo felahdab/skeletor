@@ -83,7 +83,7 @@ return [
 
         'subheadings' => [
             'all' => 'Все :label',
-            'group' => 'Сводка :group',
+            'group' => 'Cводка :group',
             'page' => 'Эта страница',
         ],
 

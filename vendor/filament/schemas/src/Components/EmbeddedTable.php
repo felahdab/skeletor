@@ -3,11 +3,11 @@
 namespace Filament\Schemas\Components;
 
 use Closure;
-use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Tables\Contracts\HasTable;
+use Illuminate\Contracts\View\View;
 use LogicException;
 
-class EmbeddedTable extends Component implements HasEmbeddedView
+class EmbeddedTable extends Component
 {
     /**
      * @param  array<string, mixed> | Closure  $livewireComponentData
@@ -24,7 +24,7 @@ class EmbeddedTable extends Component implements HasEmbeddedView
         return $static;
     }
 
-    public function toEmbeddedHtml(): string
+    public function render(): View
     {
         $livewire = $this->getLivewire();
 
@@ -32,6 +32,6 @@ class EmbeddedTable extends Component implements HasEmbeddedView
             throw new LogicException('The [' . $livewire::class . '] component must have a table defined.');
         }
 
-        return $livewire->getTable()->toHtml();
+        return $livewire->getTable()->render();
     }
 }

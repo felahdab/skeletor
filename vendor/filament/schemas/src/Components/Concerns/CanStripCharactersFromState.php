@@ -13,9 +13,9 @@ trait CanStripCharactersFromState
     protected string | array | Closure | null $stripCharacters = null;
 
     /**
-     * @var array<string> | null
+     * @var array<string>
      */
-    protected ?array $cachedStripCharacters = null;
+    protected array $cachedStripCharacters;
 
     /**
      * @param  string | array<string> | Closure | null  $characters
@@ -23,8 +23,6 @@ trait CanStripCharactersFromState
     public function stripCharacters(string | array | Closure | null $characters): static
     {
         $this->stripCharacters = $characters;
-
-        $this->cachedStripCharacters = null;
 
         return $this;
     }

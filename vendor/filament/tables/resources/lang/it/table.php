@@ -71,7 +71,7 @@ return [
         'heading' => 'Riepilogo',
 
         'subheadings' => [
-            'all' => 'Tutte le righe',
+            'all' => 'Tutti gli :label',
             'group' => 'Riepilogo :group',
             'page' => 'Questa pagina',
         ],

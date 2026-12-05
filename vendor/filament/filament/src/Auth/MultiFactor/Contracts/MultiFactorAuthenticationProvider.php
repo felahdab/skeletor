@@ -16,7 +16,7 @@ interface MultiFactorAuthenticationProvider
     public function getLoginFormLabel(): string;
 
     /**
-     * @return array<Component | Action | ActionGroup>
+     * @return array<Component| Action>
      */
     public function getManagementSchemaComponents(): array;
 

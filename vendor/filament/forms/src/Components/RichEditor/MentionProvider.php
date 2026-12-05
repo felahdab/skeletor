@@ -31,13 +31,9 @@ class MentionProvider
 
     protected ?string $searchPrompt = null;
 
-    protected string $triggerCharacter;
-
     final public function __construct(
-        string $char,
-    ) {
-        $this->triggerCharacter = $char;
-    }
+        protected string $char,
+    ) {}
 
     public static function make(string $char): static
     {
@@ -126,17 +122,9 @@ class MentionProvider
         return $this;
     }
 
-    public function getTriggerCharacter(): string
-    {
-        return $this->triggerCharacter;
-    }
-
-    /**
-     * @deprecated Use `getTriggerCharacter()` instead.
-     */
     public function getChar(): string
     {
-        return $this->getTriggerCharacter();
+        return $this->char;
     }
 
     /**
@@ -208,15 +196,7 @@ class MentionProvider
         return $result;
     }
 
-    /**
-     * @deprecated Use `hasSearchResultsUsingCallback()` instead.
-     */
     public function hasSearchResultsUsing(): bool
-    {
-        return $this->hasSearchResultsUsingCallback();
-    }
-
-    public function hasSearchResultsUsingCallback(): bool
     {
         return $this->getSearchResultsUsing instanceof Closure;
     }

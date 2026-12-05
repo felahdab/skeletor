@@ -29,7 +29,6 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Facades\FilamentView;
 use Filament\Widgets\Widget;
-use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\Guard;
@@ -191,49 +190,31 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->getSerifFontFamily();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getFontHtml();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getMonoFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getMonoFontHtml();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getSerifFontHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getSerifFontHtml();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getFontPreloadHtml();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getMonoFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getMonoFontPreloadHtml();
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
     public function getSerifFontPreloadHtml(): Htmlable
     {
         return $this->getCurrentOrDefaultPanel()->getSerifFontPreloadHtml();
@@ -704,7 +685,7 @@ class FilamentManager
     }
 
     /**
-     * @return array<class-string<Widget> | WidgetConfiguration>
+     * @return array<class-string<Widget>>
      */
     public function getWidgets(): array
     {
@@ -731,17 +712,9 @@ class FilamentManager
         return $this->getCurrentOrDefaultPanel()->hasDarkMode();
     }
 
-    /**
-     * @deprecated Use `isDarkModeForced()` instead.
-     */
     public function hasDarkModeForced(): bool
     {
-        return $this->isDarkModeForced();
-    }
-
-    public function isDarkModeForced(): bool
-    {
-        return $this->getCurrentOrDefaultPanel()->isDarkModeForced();
+        return $this->getCurrentOrDefaultPanel()->hasDarkModeForced();
     }
 
     public function hasThemeSwitcher(): bool
@@ -925,15 +898,7 @@ class FilamentManager
         Event::listen(ServingFilament::class, $callback);
     }
 
-    /**
-     * @deprecated Use `setCurrentDomain()` instead.
-     */
     public function currentDomain(?string $domain): void
-    {
-        $this->setCurrentDomain($domain);
-    }
-
-    public function setCurrentDomain(?string $domain): void
     {
         $this->currentDomain = $domain;
     }
@@ -1194,7 +1159,7 @@ class FilamentManager
         }
 
         if (app()->runningInConsole()) {
-            throw new LogicException('The current domain is not set, but multiple domains are registered for the panel. Please use [Filament::setCurrentDomain(\'example.com\')] to set the current domain to ensure that panel URLs are generated correctly.');
+            throw new LogicException('The current domain is not set, but multiple domains are registered for the panel. Please use [Filament::currentDomain(\'example.com\')] to set the current domain to ensure that panel URLs are generated correctly.');
         }
 
         return request()->getHost();
@@ -1229,7 +1194,7 @@ class FilamentManager
     }
 
     /**
-     * @return array<array{ title: ?string, body: ?string, isHidden: bool, isDisabled: bool }>
+     * @return array<array{ title: string | Closure, body: string | Closure | null }>
      */
     public function getErrorNotifications(): array
     {

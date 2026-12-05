@@ -21,7 +21,7 @@ trait CanBeHidden
 
     protected ?bool $cachedIsAuthorizedOrNotHiddenWhenUnauthorized = null;
 
-    protected Model | string | null $cachedVisibilityRecordKey = null;
+    protected ?string $cachedVisibilityRecordKey = null;
 
     protected bool $hasVisibilityCache = false;
 
@@ -120,12 +120,12 @@ trait CanBeHidden
         return true;
     }
 
-    protected function getCurrentVisibilityRecordKey(): Model | string | null
+    protected function getCurrentVisibilityRecordKey(): ?string
     {
         $record = $this->getRecord();
 
         if ($record instanceof Model) {
-            return $record;
+            return (string) spl_object_id($record);
         }
 
         if (is_array($record)) {
@@ -145,11 +145,5 @@ trait CanBeHidden
         $this->cachedIsAuthorizedOrNotHiddenWhenUnauthorized = null;
         $this->cachedVisibilityRecordKey = null;
         $this->hasVisibilityCache = false;
-
-        if ($this instanceof ActionGroup) {
-            foreach ($this->getActions() as $action) {
-                $action->clearVisibilityCache();
-            }
-        }
     }
 }

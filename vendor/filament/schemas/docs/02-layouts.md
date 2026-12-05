@@ -444,9 +444,9 @@ Grid::make()
 
 In this example, the fallback breakpoints ensure that even in browsers that don't support container queries, the layout will still respond to viewport size changes, with the name field appearing first and the email field second on larger screens.
 
-## Lazy loading a layout's child schema
+## Deferring the loading of a layout's child schema
 
-If a layout contains components that are expensive to render, you can pass a `Schema` object to its `schema()` method and use `lazyLoaded()`. The child schema will initially render a loading indicator and will be loaded when it enters the viewport:
+If a layout contains components that are expensive to render, you can pass a `Schema` object to its `schema()` method and use `deferLoading()`. The child schema will initially render a loading indicator and will be loaded when it enters the viewport:
 
 ```php
 use Filament\Forms\Components\TextInput;
@@ -462,11 +462,11 @@ Group::make()
                 TextInput::make('email')
                     ->email(),
             ])
-            ->lazyLoaded(),
+            ->deferLoading(),
     )
 ```
 
-In this example, a `Group` is used because it has no visual styling of its own. You can use the same approach with other layout components that accept a child schema. Every lazy schema must have a unique key, which it can inherit from a keyed parent component as in this example. You can learn more in the [schema overview](overview#lazy-loading-a-child-schema).
+In this example, a `Group` is used because it has no visual styling of its own. You can use the same approach with other layout components that accept a child schema. Every deferred schema must have a unique key, which it can inherit from a keyed parent component as in this example. You can learn more in the [schema overview](overview#deferring-the-loading-of-a-child-schema).
 
 ## Adding extra HTML attributes to a layout component
 
@@ -482,5 +482,3 @@ Section::make()
 <UtilityInjection set="schemaComponents">As well as allowing a static value, the `extraAttributes()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
 By default, calling `extraAttributes()` multiple times will overwrite the previous attributes. If you wish to merge the attributes instead, you can pass `merge: true` to the method.
-
-When merging attributes, each callback registration is evaluated separately, even if the same callback is registered more than once.

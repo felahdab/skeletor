@@ -3,7 +3,6 @@
 namespace Filament\Auth\MultiFactor\Email;
 
 use Carbon\CarbonImmutable;
-use Carbon\Exceptions\InvalidFormatException;
 use Closure;
 use DateTimeInterface;
 use Filament\Actions\Action;
@@ -40,7 +39,7 @@ class EmailAuthentication implements HasBeforeChallengeHook, MultiFactorAuthenti
 
     protected string $codeNotification = VerifyEmailAuthentication::class;
 
-    protected ?Closure $generateCodeUsing = null;
+    protected ?Closure $generateCodesUsing = null;
 
     public static function make(): static
     {
@@ -108,7 +107,7 @@ class EmailAuthentication implements HasBeforeChallengeHook, MultiFactorAuthenti
 
                 if (! $cache->put($codeCacheKey, [
                     'hash' => $codeHash,
-                    'expiresAt' => $codeExpiresAt->format('Y-m-d\TH:i:s.uP'),
+                    'expiresAt' => $codeExpiresAt,
                 ], $codeExpiresAt)) {
                     return false;
                 }
@@ -140,25 +139,17 @@ class EmailAuthentication implements HasBeforeChallengeHook, MultiFactorAuthenti
         $user->toggleEmailAuthentication(true);
     }
 
-    public function generateCodeUsing(?Closure $callback): static
+    public function generateCodesUsing(?Closure $callback): static
     {
-        $this->generateCodeUsing = $callback;
+        $this->generateCodesUsing = $callback;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `generateCodeUsing()` instead.
-     */
-    public function generateCodesUsing(?Closure $callback): static
-    {
-        return $this->generateCodeUsing($callback);
-    }
-
     public function generateCode(): string
     {
-        if ($this->generateCodeUsing) {
-            return ($this->generateCodeUsing)();
+        if ($this->generateCodesUsing) {
+            return ($this->generateCodesUsing)();
         }
 
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
@@ -203,14 +194,6 @@ class EmailAuthentication implements HasBeforeChallengeHook, MultiFactorAuthenti
             ];
             $activeCodeHash = is_array($activeCode) ? ($activeCode['hash'] ?? null) : null;
             $activeCodeExpiresAt = is_array($activeCode) ? ($activeCode['expiresAt'] ?? null) : null;
-
-            if (is_string($activeCodeExpiresAt)) {
-                try {
-                    $activeCodeExpiresAt = CarbonImmutable::parse($activeCodeExpiresAt);
-                } catch (InvalidFormatException) {
-                    return false;
-                }
-            }
 
             if (
                 (! is_string($activeCodeHash))
@@ -324,26 +307,12 @@ class EmailAuthentication implements HasBeforeChallengeHook, MultiFactorAuthenti
             $scopeCacheKey = "{$codeCacheKey}:legacy_session_expires_at";
             $previousMarkerExpiresAt = $cache->get($scopeCacheKey);
 
-            if ($previousMarkerExpiresAt !== null) {
-                if (is_string($previousMarkerExpiresAt)) {
-                    try {
-                        $previousMarkerExpiresAt = CarbonImmutable::parse($previousMarkerExpiresAt);
-                    } catch (InvalidFormatException) {
-                        return false;
-                    }
-                }
-
-                if (! ($previousMarkerExpiresAt instanceof DateTimeInterface)) {
-                    return false;
-                }
-
-                if ($markerExpiresAt->lessThan($previousMarkerExpiresAt)) {
-                    $markerExpiresAt = CarbonImmutable::instance($previousMarkerExpiresAt);
-                }
+            if (($previousMarkerExpiresAt instanceof DateTimeInterface) && $markerExpiresAt->lessThan($previousMarkerExpiresAt)) {
+                $markerExpiresAt = CarbonImmutable::instance($previousMarkerExpiresAt);
             }
 
             // Keep older, unseen session snapshots invalidated without shortening an existing barrier.
-            if (! $cache->put($scopeCacheKey, $markerExpiresAt->format('Y-m-d\TH:i:s.uP'), $markerExpiresAt)) {
+            if (! $cache->put($scopeCacheKey, $markerExpiresAt, $markerExpiresAt)) {
                 return false;
             }
 

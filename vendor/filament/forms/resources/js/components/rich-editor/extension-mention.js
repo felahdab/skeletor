@@ -12,12 +12,12 @@ const getSuggestionOptions = function ({
 }) {
     const pluginKey = new PluginKey()
 
-    const triggerCharacter = overrideSuggestionOptions?.triggerCharacter ?? '@'
+    const triggerChar = overrideSuggestionOptions?.char ?? '@'
     const extraAttributes = overrideSuggestionOptions?.extraAttributes ?? {}
 
     return {
         editor: tiptapEditor,
-        char: triggerCharacter,
+        char: triggerChar,
         pluginKey,
         command: ({ editor, range, props }) => {
             const nodeAfter = editor.view.state.selection.$to.nodeAfter
@@ -29,7 +29,7 @@ const getSuggestionOptions = function ({
 
             const mentionAttrs = {
                 ...props,
-                char: triggerCharacter,
+                char: triggerChar,
                 extra: extraAttributes,
             }
 
@@ -71,7 +71,7 @@ export default Node.create({
     addStorage() {
         return {
             suggestions: [],
-            getSuggestionFromTriggerCharacter: () => null,
+            getSuggestionFromChar: () => null,
         }
     },
 
@@ -79,8 +79,8 @@ export default Node.create({
         return {
             HTMLAttributes: {},
             renderText({ node }) {
-                const triggerCharacter = node.attrs.char ?? '@'
-                return `${triggerCharacter}`
+                const char = node.attrs.char ?? '@'
+                return `${char}`
             },
             deleteTriggerWithBackspace: true,
             renderHTML({ options, node }) {
@@ -154,7 +154,11 @@ export default Node.create({
             },
             extra: {
                 default: null,
-                rendered: false,
+                renderHTML: (attributes) => {
+                    const value = attributes?.extra
+                    if (!value || typeof value !== 'object') return {}
+                    return value
+                },
             },
         }
     },
@@ -170,7 +174,7 @@ export default Node.create({
     renderHTML({ node, HTMLAttributes }) {
         const suggestion = this.editor?.extensionStorage?.[
             this.name
-        ]?.getSuggestionFromTriggerCharacter(node?.attrs?.char ?? '@')
+        ]?.getSuggestionFromChar(node?.attrs?.char ?? '@')
 
         const mergedOptions = { ...this.options }
 
@@ -178,7 +182,6 @@ export default Node.create({
             { 'data-type': this.name },
             this.options.HTMLAttributes,
             HTMLAttributes,
-            suggestion?.extraAttributes ?? {},
         )
 
         const html = this.options.renderHTML({
@@ -194,7 +197,6 @@ export default Node.create({
                     { 'data-type': this.name },
                     this.options.HTMLAttributes,
                     HTMLAttributes,
-                    suggestion?.extraAttributes ?? {},
                 ),
                 html,
             ]
@@ -208,7 +210,7 @@ export default Node.create({
             node,
             suggestion: this.editor?.extensionStorage?.[
                 this.name
-            ]?.getSuggestionFromTriggerCharacter(node?.attrs?.char ?? '@'),
+            ]?.getSuggestionFromChar(node?.attrs?.char ?? '@'),
         }
         return this.options.renderText(args)
     },
@@ -238,11 +240,11 @@ export default Node.create({
                     })
 
                     if (isMention) {
-                        const triggerCharacter = mentionNode?.attrs?.char ?? '@'
+                        const trigger = mentionNode?.attrs?.char ?? '@'
                         transaction.insertText(
                             this.options.deleteTriggerWithBackspace
                                 ? ''
-                                : triggerCharacter,
+                                : trigger,
                             mentionPos,
                             mentionPos + mentionNode.nodeSize,
                         )
@@ -264,9 +266,9 @@ export default Node.create({
                 if (node.type.name !== this.name) return
                 if (node.attrs?.label) return
                 const id = node.attrs?.id
-                const triggerCharacter = node.attrs?.char ?? '@'
+                const char = node.attrs?.char ?? '@'
                 if (!id) return
-                pending.push({ id, triggerCharacter })
+                pending.push({ id, char })
             })
 
             if (pending.length === 0) return
@@ -286,15 +288,14 @@ export default Node.create({
                         node.type.name !== this.name ||
                         node.attrs.label ||
                         !pending.some(
-                            ({ id, triggerCharacter }) =>
+                            ({ id, char }) =>
                                 id === node.attrs.id &&
-                                triggerCharacter === (node.attrs.char ?? '@'),
+                                char === (node.attrs.char ?? '@'),
                         )
                     )
                         return
 
-                    const label =
-                        labels[node.attrs.char ?? '@']?.[node.attrs.id]
+                    const label = labels[node.attrs.id]
                     if (!label) return
 
                     transaction.setNodeMarkup(position, undefined, {
@@ -341,7 +342,7 @@ export default Node.create({
             : [this.options.suggestion]
 
         this.storage.suggestions = configured.map((suggestionConfig) => {
-            const triggerCharacter = suggestionConfig?.triggerCharacter ?? '@'
+            const char = suggestionConfig?.char ?? '@'
             const baseItems = suggestionConfig?.items ?? []
             const noOptionsMessage = suggestionConfig?.noOptionsMessage ?? null
             const noSearchResultsMessage =
@@ -366,7 +367,7 @@ export default Node.create({
                                 const results =
                                     await getMentionSearchResultsUsing(
                                         context?.query,
-                                        triggerCharacter,
+                                        char,
                                     )
 
                                 return toItemsArray(results)
@@ -407,7 +408,7 @@ export default Node.create({
                                     const results =
                                         await getMentionSearchResultsUsing(
                                             query,
-                                            triggerCharacter,
+                                            char,
                                         )
 
                                     return toItemsArray(results)
@@ -439,7 +440,7 @@ export default Node.create({
                         searchPrompt,
                         searchingMessage,
                     }),
-                    triggerCharacter,
+                    char,
                     ...(extraAttributes ? { extraAttributes } : {}),
                 }
             }
@@ -451,11 +452,9 @@ export default Node.create({
             })
         })
 
-        this.storage.getSuggestionFromTriggerCharacter = (triggerCharacter) => {
+        this.storage.getSuggestionFromChar = (char) => {
             return (
-                this.storage.suggestions.find(
-                    (item) => item.char === triggerCharacter,
-                ) ??
+                this.storage.suggestions.find((item) => item.char === char) ??
                 this.storage.suggestions[0] ??
                 null
             )

@@ -52,8 +52,6 @@ class RichEditorStateCast implements StateCast
             unset($node->attrs->shouldApplyProseStylingToPreview);
         });
 
-        $this->normalizeMentionAttributes($editor);
-
         return $editor->{$this->richEditor->isJson() ? 'getDocument' : 'getHtml'}();
     }
 
@@ -123,37 +121,9 @@ class RichEditorStateCast implements StateCast
             $node->attrs->shouldApplyProseStylingToPreview = $block::shouldApplyProseStylingToPreview($nodeConfig);
         });
 
-        $this->normalizeMentionAttributes($editor);
         $this->hydrateMentionLabels($editor);
 
         return $editor->getDocument();
-    }
-
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function normalizeMentionAttributes(Editor $editor): void
-    {
-        $extraAttributesByTriggerCharacter = [];
-
-        foreach ($this->richEditor->getMentionProviders() as $provider) {
-            $extraAttributesByTriggerCharacter[$provider->getTriggerCharacter()] ??= $provider->getExtraAttributes();
-        }
-
-        $editor->descendants(function (object &$node) use ($extraAttributesByTriggerCharacter): void {
-            if ($node->type !== 'mention') {
-                return;
-            }
-
-            $node->attrs ??= (object) [];
-
-            $triggerCharacter = $node->attrs->char ?? '@';
-            $node->attrs->extra = isset($extraAttributesByTriggerCharacter[$triggerCharacter])
-                ? (object) $extraAttributesByTriggerCharacter[$triggerCharacter]
-                : null;
-
-            unset($node->attrs->href);
-        });
     }
 
     protected function hydrateMentionLabels(Editor $editor): void
@@ -164,52 +134,52 @@ class RichEditorStateCast implements StateCast
             return;
         }
 
-        $mentionsByTriggerCharacter = [];
+        $mentionsByChar = [];
 
-        $editor->descendants(function (object &$node) use (&$mentionsByTriggerCharacter): void {
+        $editor->descendants(function (object &$node) use (&$mentionsByChar): void {
             if ($node->type !== 'mention') {
                 return;
             }
 
-            $triggerCharacter = $node->attrs->char ?? '@';
+            $char = $node->attrs->char ?? '@';
             $id = $node->attrs->id ?? null;
 
             if (blank($id)) {
                 return;
             }
 
-            $mentionsByTriggerCharacter[$triggerCharacter][] = (string) $id;
+            $mentionsByChar[$char][] = (string) $id;
         });
 
-        if (blank($mentionsByTriggerCharacter)) {
+        if (blank($mentionsByChar)) {
             return;
         }
 
-        $labelsByTriggerCharacter = [];
+        $labelsByChar = [];
 
-        foreach ($mentionsByTriggerCharacter as $triggerCharacter => $ids) {
+        foreach ($mentionsByChar as $char => $ids) {
             foreach ($mentionProviders as $provider) {
-                if ($provider->getTriggerCharacter() === $triggerCharacter) {
-                    $labelsByTriggerCharacter[$triggerCharacter] = $provider->getLabels(array_unique($ids));
+                if ($provider->getChar() === $char) {
+                    $labelsByChar[$char] = $provider->getLabels(array_unique($ids));
 
                     break;
                 }
             }
         }
 
-        $editor->descendants(function (object &$node) use ($labelsByTriggerCharacter): void {
+        $editor->descendants(function (object &$node) use ($labelsByChar): void {
             if ($node->type !== 'mention') {
                 return;
             }
 
-            $triggerCharacter = $node->attrs->char ?? '@';
+            $char = $node->attrs->char ?? '@';
             $id = $node->attrs->id ?? null;
 
             if (blank($id)) {
                 return;
             }
 
-            $node->attrs->label = $labelsByTriggerCharacter[$triggerCharacter][(string) $id] ?? '';
+            $node->attrs->label = $labelsByChar[$char][(string) $id] ?? '';
         });
     }
 }

@@ -2,10 +2,8 @@
 
 namespace Filament\Forms\Commands\FileGenerators;
 
-use Filament\Forms\Components\Concerns\HasJsRenderer;
 use Filament\Forms\Components\Field;
 use Filament\Support\Commands\FileGenerators\ClassGenerator;
-use Illuminate\Support\Facades\Vite;
 use Nette\PhpGenerator\ClassType;
 use Nette\PhpGenerator\Property;
 
@@ -14,7 +12,6 @@ class FieldClassGenerator extends ClassGenerator
     final public function __construct(
         protected string $fqn,
         protected string $view,
-        protected ?string $renderer = null,
     ) {}
 
     public function getNamespace(): string
@@ -27,10 +24,9 @@ class FieldClassGenerator extends ClassGenerator
      */
     public function getImports(): array
     {
-        return array_filter([
+        return [
             $this->getExtends(),
-            ...($this->renderer ? [HasJsRenderer::class, Vite::class] : []),
-        ], fn (string $import): bool => strcasecmp(class_basename($import), $this->getBasename()) !== 0);
+        ];
     }
 
     public function getBasename(): string
@@ -45,30 +41,7 @@ class FieldClassGenerator extends ClassGenerator
 
     protected function addPropertiesToClass(ClassType $class): void
     {
-        if ($this->renderer) {
-            return;
-        }
-
         $this->addViewPropertyToClass($class);
-    }
-
-    protected function addTraitsToClass(ClassType $class): void
-    {
-        if ($this->renderer) {
-            $class->addTrait(HasJsRenderer::class);
-        }
-    }
-
-    protected function addMethodsToClass(ClassType $class): void
-    {
-        if (! $this->renderer) {
-            return;
-        }
-
-        $class->addMethod('getRenderer')
-            ->setPublic()
-            ->setReturnType('string')
-            ->setBody('return ' . $this->simplifyFqn(Vite::class) . '::asset(?);', [$this->renderer]);
     }
 
     protected function addViewPropertyToClass(ClassType $class): void

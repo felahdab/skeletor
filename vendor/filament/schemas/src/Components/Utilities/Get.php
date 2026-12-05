@@ -12,9 +12,9 @@ class Get
     /**
      * @var array<Component>
      */
-    protected static array $skipComponentsChildSchemasWhileSearching = [];
+    protected static array $skipComponentsChildContainersWhileSearching = [];
 
-    protected bool $shouldSkipComponentsChildSchemasWhileSearching = true;
+    protected bool $shouldSkipComponentsChildContainersWhileSearching = true;
 
     public function __construct(
         protected Component $component,
@@ -26,7 +26,7 @@ class Get
 
         $path = $this->component->resolveRelativeStatePath($path, $isAbsolute);
 
-        static::$skipComponentsChildSchemasWhileSearching[] = $this->component;
+        static::$skipComponentsChildContainersWhileSearching[] = $this->component;
 
         $component = ($this->component->getStatePath() === $path)
             ? $this->component
@@ -34,7 +34,7 @@ class Get
                 $path,
                 withHidden: true,
                 withAbsoluteStatePath: true,
-                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildSchemasWhileSearching ? static::$skipComponentsChildSchemasWhileSearching : [],
+                skipComponentsChildContainersWhileSearching: $this->shouldSkipComponentsChildContainersWhileSearching ? static::$skipComponentsChildContainersWhileSearching : [],
             );
 
         try {
@@ -44,7 +44,7 @@ class Get
 
             return $component->getState();
         } finally {
-            array_pop(static::$skipComponentsChildSchemasWhileSearching);
+            array_pop(static::$skipComponentsChildContainersWhileSearching);
         }
     }
 
@@ -183,18 +183,10 @@ class Get
         return blank($this($key, $isAbsolute));
     }
 
-    public function skipComponentsChildSchemasWhileSearching(bool $condition = true): static
-    {
-        $this->shouldSkipComponentsChildSchemasWhileSearching = $condition;
-
-        return $this;
-    }
-
-    /**
-     * @deprecated Use `skipComponentsChildSchemasWhileSearching()` instead.
-     */
     public function skipComponentsChildContainersWhileSearching(bool $condition = true): static
     {
-        return $this->skipComponentsChildSchemasWhileSearching($condition);
+        $this->shouldSkipComponentsChildContainersWhileSearching = $condition;
+
+        return $this;
     }
 }

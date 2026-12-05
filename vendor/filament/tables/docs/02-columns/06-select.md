@@ -220,6 +220,19 @@ SelectColumn::make('author_id')
 
 <UtilityInjection set="tableColumns">As well as allowing a static value, the `preloadOptions()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
+### Excluding the current record
+
+When working with recursive relationships, you will likely want to remove the current record from the set of results.
+
+This can be easily be done using the `ignoreRecord` argument:
+
+```php
+use Filament\Tables\Columns\SelectColumn;
+
+SelectColumn::make('parent_id')
+    ->optionsRelationship(name: 'parent', titleAttribute: 'name', ignoreRecord: true)
+```
+
 ### Customizing the relationship query
 
 You may customize the database query that retrieves options using the third parameter of the `optionsRelationship()` method:
@@ -283,8 +296,9 @@ SelectColumn::make('author_id')
     ->rememberOptions(false)
 ```
 
-> [!WARNING]
-> When options are remembered, any record-specific options or disabled options will not work correctly, as the same options will be used for all records in the table. If you need record-specific options or disabled options, you should disable option remembering.
+<Aside variant="warning">
+    When options are remembered, any record-specific options or disabled options will not work correctly, as the same options will be used for all records in the table. If you need record-specific options or disabled options, you should disable option remembering.
+</Aside>
 
 <UtilityInjection set="tableColumns">As well as allowing a static value, the `rememberOptions()` method also accepts a function to dynamically calculate it. You can inject various utilities into the function as parameters.</UtilityInjection>
 
@@ -306,8 +320,9 @@ SelectColumn::make('technology')
     ->allowOptionsHtml()
 ```
 
-> [!CAUTION]
-> Be aware that you will need to ensure that the HTML is safe to render, otherwise your application will be vulnerable to XSS attacks.
+<Aside variant="danger">
+    Be aware that you will need to ensure that the HTML is safe to render, otherwise your application will be vulnerable to XSS attacks.
+</Aside>
 
 Optionally, you may pass a boolean value to control if the input should allow HTML or not:
 
@@ -440,9 +455,7 @@ If you are using the `optionsRelationship()` method, the `getOptionLabelUsing()`
 Hooks may be used to execute code at various points within the select's lifecycle:
 
 ```php
-use Filament\Tables\Columns\SelectColumn;
-
-SelectColumn::make('status')
+SelectColumn::make()
     ->beforeStateUpdated(function ($record, $state) {
         // Runs before the state is saved to the database.
     })
@@ -451,30 +464,10 @@ SelectColumn::make('status')
     })
 ```
 
-## Rendering only the updated cells
-
-By default, the whole table re-renders after a select column is updated. You may [re-render only the updated cells](overview#rendering-only-the-updated-cells-of-editable-columns) using `partiallyRenderAfterStateUpdated()` or `partiallyRenderColumnsAfterStateUpdated()`.
-
 ## Security
 
 ### Authorization
 
-By default, select columns do not check model policies. Without an authorization check, users can update the column for records accessible through the table query, even if the record's `update()` policy denies access to its edit page.
-
-Use `authorize()` to check the record's `update()` policy. Denied columns are disabled, and changes are rejected on the server:
-
-```php
-use Filament\Tables\Columns\SelectColumn;
-
-SelectColumn::make('status')
-    ->options([
-        'draft' => 'Draft',
-        'reviewing' => 'Reviewing',
-        'published' => 'Published',
-    ])
-    ->authorize()
-```
-
-You may pass a different ability, such as `authorize('updateStatus')`, or a custom callback. See [authorizing editable columns](overview#authorizing-editable-columns) for callbacks and global configuration.
+Select columns do not automatically check model policies. Without an authorization check, users can update the column for records accessible through the table query, even if the record's `update()` policy denies access to its edit page. Use `disabled()` with your authorization logic, for example `disabled(fn ($record) => $record->user_id !== auth()->id())`. Filament checks this condition on the server before saving.
 
 Check permission for the specific attribute being changed. If the column updates a related model or pivot, authorize that operation too. Alternatively, use a resource edit page or a policy-backed `EditAction` to apply the resource's edit authorization.

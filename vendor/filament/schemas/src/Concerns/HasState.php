@@ -589,12 +589,6 @@ trait HasState
         return Component::withVisibilityCache(function () use ($shouldCallHooksBefore, $afterValidate): array {
             $state = $this->validate();
 
-            if ($this->isRoot() && $this->isDisabled()) {
-                value($afterValidate, []);
-
-                return [];
-            }
-
             // `validate()` returns data that went through `prepareForValidation()`,
             // which applies `mutateStateForValidation()` mutations. Those mutations
             // should only affect validation rules, not the dehydrated output. Replace
@@ -626,10 +620,8 @@ trait HasState
             if ($shouldCallHooksBefore) {
                 $this->callBeforeStateDehydrated($state);
 
-                if ((! $afterValidate) && (! $this->isDisabled())) {
-                    $this->saveRelationships();
-                    $this->loadStateFromRelationships(shouldHydrate: true);
-                }
+                $afterValidate || $this->saveRelationships();
+                $afterValidate || $this->loadStateFromRelationships(shouldHydrate: true);
             }
 
             $this->dehydrateState($state);
@@ -642,10 +634,8 @@ trait HasState
             if ($afterValidate) {
                 value($afterValidate, $state);
 
-                if ($shouldCallHooksBefore && (! $this->isDisabled())) {
-                    $this->saveRelationships();
-                    $this->loadStateFromRelationships(shouldHydrate: true);
-                }
+                $shouldCallHooksBefore && $this->saveRelationships();
+                $shouldCallHooksBefore && $this->loadStateFromRelationships(shouldHydrate: true);
             }
 
             return $state;

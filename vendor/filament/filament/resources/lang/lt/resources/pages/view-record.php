@@ -2,16 +2,16 @@
 
 return [
 
-    'title' => 'Įrašo peržiūra',
+    'title' => 'Peržiūrėti :label',
 
-    'breadcrumb' => 'Peržiūra',
+    'breadcrumb' => 'Peržiūrėti',
 
-    'navigation_label' => 'Peržiūra',
+    'navigation_label' => 'Peržiūrėti',
 
     'content' => [
 
         'tab' => [
-            'label' => 'Peržiūra',
+            'label' => 'Peržiūrėti',
         ],
 
     ],

@@ -11,7 +11,7 @@ class LivewireField extends Field implements HasEmbeddedView
 {
     protected ?string $publishedViewOverrideCheckPath = 'filament-forms::components.livewire-field';
 
-    protected bool | Closure $isLazyLoaded = false;
+    protected bool | Closure $isLazy = false;
 
     /**
      * @var array<string, mixed> | Closure
@@ -32,32 +32,16 @@ class LivewireField extends Field implements HasEmbeddedView
         return $this->evaluate($this->component);
     }
 
-    public function lazyLoaded(bool | Closure $condition = true): static
+    public function lazy(bool | Closure $condition = true): static
     {
-        $this->isLazyLoaded = $condition;
+        $this->isLazy = $condition;
 
         return $this;
     }
 
-    /**
-     * @deprecated Use `lazyLoaded()` instead.
-     */
-    public function lazy(bool | Closure $condition = true): static
-    {
-        return $this->lazyLoaded($condition);
-    }
-
-    public function isLazyLoaded(): bool
-    {
-        return (bool) $this->evaluate($this->isLazyLoaded);
-    }
-
-    /**
-     * @deprecated Use `isLazyLoaded()` instead.
-     */
     public function isLazy(): bool
     {
-        return $this->isLazyLoaded();
+        return (bool) $this->evaluate($this->isLazy);
     }
 
     /**
@@ -88,7 +72,7 @@ class LivewireField extends Field implements HasEmbeddedView
             $this->applyStateBindingModifiers('wire:model') => $this->getStatePath(),
         ];
 
-        if ($this->isLazyLoaded()) {
+        if ($this->isLazy()) {
             $properties['lazy'] = true;
         }
 

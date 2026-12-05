@@ -6,12 +6,10 @@ return [
 
         'heading' => 'Ծանուցումներ',
 
-        'unread_label' => 'Չկարդացված ծանուցում',
-
         'actions' => [
 
             'clear' => [
-                'label' => 'Մաքրել',
+                'label' => 'Ջնջել',
             ],
 
             'mark_all_as_read' => [
@@ -21,7 +19,7 @@ return [
         ],
 
         'empty' => [
-            'heading' => 'Ծանուցումներ չկան',
+            'heading' => 'Ոչ մի ծանուցում',
             'description' => 'Խնդրում ենք ավելի ուշ կրկին ստուգել։',
         ],
 

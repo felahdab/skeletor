@@ -5,8 +5,6 @@ namespace Filament\Tables\Concerns;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Schemas\Schema;
-use Filament\Support\Components\Attributes\Exposed;
-use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -32,30 +30,13 @@ trait HasBulkActions
 
     public bool $isTrackingDeselectedTableRecords = false;
 
-    protected EloquentCollection | Collection | LazyCollection | null $cachedSelectedTableRecords = null;
-
-    /**
-     * @var array{
-     *     selectedRecords: array<int | string>,
-     *     deselectedRecords: array<int | string>,
-     *     isTrackingDeselectedRecords: bool,
-     *     shouldFetchSelectedRecords: bool,
-     *     chunkSize: ?int,
-     * } | null
-     */
-    protected ?array $cachedSelectedTableRecordsState = null;
-
-    /**
-     * @var array<string, bool>
-     */
-    protected array $cachedTableRecordSelectabilityUsingQuery = [];
+    protected EloquentCollection | Collection | LazyCollection $cachedSelectedTableRecords;
 
     /**
      * @deprecated Use the `callMountedAction()` method instead.
      *
      * @param  array<string, mixed>  $arguments
      */
-    #[Exposed]
     public function callMountedTableBulkAction(array $arguments = []): mixed
     {
         return $this->callMountedAction($arguments);
@@ -66,7 +47,6 @@ trait HasBulkActions
      *
      * @param  array<int | string> | null  $selectedRecords
      */
-    #[Exposed]
     public function mountTableBulkAction(string $name, ?array $selectedRecords = null): mixed
     {
         if ($selectedRecords !== null) {
@@ -81,7 +61,6 @@ trait HasBulkActions
      *
      * @param  array<int | string> | null  $selectedRecords
      */
-    #[Exposed]
     public function replaceMountedTableBulkAction(string $name, ?array $selectedRecords = null): void
     {
         if ($selectedRecords !== null) {
@@ -94,7 +73,6 @@ trait HasBulkActions
     /**
      * @deprecated Use the `mountedActionShouldOpenModal()` method instead.
      */
-    #[Unexposed]
     public function mountedTableBulkActionShouldOpenModal(?BulkAction $mountedBulkAction = null): bool
     {
         return $this->mountedActionShouldOpenModal($mountedBulkAction);
@@ -103,13 +81,11 @@ trait HasBulkActions
     /**
      * @deprecated Use the `mountedActionHasSchema()` method instead.
      */
-    #[Unexposed]
     public function mountedTableBulkActionHasForm(?BulkAction $mountedBulkAction = null): bool
     {
         return $this->mountedActionHasSchema($mountedBulkAction);
     }
 
-    #[Unexposed]
     public function deselectAllTableRecords(): void
     {
         $this->dispatch('deselectAllTableRecords')->self();
@@ -118,20 +94,15 @@ trait HasBulkActions
     /**
      * @return array<string>
      */
-    #[Exposed]
     public function getAllSelectableTableRecordKeys(): array
     {
         $query = $this->getFilteredTableQuery();
-
-        if ($query) {
-            $query = $this->getTable()->modifySelectableRecordsQuery($query);
-        }
 
         if ($query && $this->getTable()->hasPivotRecordKeys() && (! $this->getTable()->selectsCurrentPageOnly())) {
             $query = $this->applyPivotRecordKeyToTableQuery($query);
         }
 
-        if (! $this->shouldCheckIndividualTableRecordSelectability()) {
+        if (! $this->getTable()->checksIfRecordIsSelectable()) {
             if (! $this->getTable()->hasQuery()) {
                 /** @phpstan-ignore-next-line */
                 return $this->getTableRecords()->keys()->all();
@@ -152,11 +123,11 @@ trait HasBulkActions
 
         $records = $this->getTable()->selectsCurrentPageOnly() ?
             $this->getTableRecords() :
-            $this->hydratePivotRelationForTableRecords($query->get());
+            $query->get();
 
         return $records->reduce(
             function (array $carry, Model | array $record, string $key): array {
-                if (! $this->isTableRecordSelectable($record)) {
+                if (! $this->getTable()->isRecordSelectable($record)) {
                     return $carry;
                 }
 
@@ -177,7 +148,6 @@ trait HasBulkActions
     /**
      * @return array<string>
      */
-    #[Unexposed]
     public function getGroupedSelectableTableRecordKeys(?string $group): array
     {
         $tableGrouping = $this->getTableGrouping();
@@ -212,13 +182,11 @@ trait HasBulkActions
 
         $tableGrouping->scopeQueryByKey($query, $group);
 
-        $query = $this->getTable()->modifySelectableRecordsQuery($query);
-
         if ($this->getTable()->hasPivotRecordKeys() && (! $this->getTable()->selectsCurrentPageOnly())) {
             $query = $this->applyPivotRecordKeyToTableQuery($query);
         }
 
-        if (! $this->shouldCheckIndividualTableRecordSelectability()) {
+        if (! $this->getTable()->checksIfRecordIsSelectable()) {
             if ($this->getTable()->selectsCurrentPageOnly()) {
                 $records = $this->getTableRecords()
                     ->filter(fn (Model $record): bool => $tableGrouping->getStringKey($record) === $group); /** @phpstan-ignore method.notFound */
@@ -238,11 +206,11 @@ trait HasBulkActions
             $this->getTableRecords()->filter(
                 fn (Model $record) => $tableGrouping->getStringKey($record) === $group,
             ) :
-            $this->hydratePivotRelationForTableRecords($query->get());
+            $query->get();
 
         return $records->reduce(
             function (array $carry, Model $record): array {
-                if (! $this->isTableRecordSelectable($record)) {
+                if (! $this->getTable()->isRecordSelectable($record)) {
                     return $carry;
                 }
 
@@ -254,28 +222,23 @@ trait HasBulkActions
         );
     }
 
-    #[Unexposed]
     public function getAllSelectableTableRecordsCount(): int
     {
-        if ($this->shouldCheckIndividualTableRecordSelectability()) {
+        if ($this->getTable()->checksIfRecordIsSelectable()) {
             /** @var Collection $records */
             $records = $this->getTable()->selectsCurrentPageOnly() ?
                 $this->getTableRecords() :
-                $this->hydratePivotRelationForTableRecords(($this->getTable()->hasPivotRecordKeys() ?
-                    $this->applyPivotRecordKeyToTableQuery($this->getTable()->modifySelectableRecordsQuery($this->getFilteredTableQuery())) :
-                    $this->getTable()->modifySelectableRecordsQuery($this->getFilteredTableQuery()))->get());
+                ($this->getTable()->hasPivotRecordKeys() ?
+                    $this->applyPivotRecordKeyToTableQuery($this->getFilteredTableQuery()) :
+                    $this->getFilteredTableQuery())->get();
 
             return $records
-                ->filter(fn (Model | array $record): bool => $this->isTableRecordSelectable($record))
+                ->filter(fn (Model | array $record): bool => $this->getTable()->isRecordSelectable($record))
                 ->count();
         }
 
         if ($this->getTable()->selectsCurrentPageOnly()) {
             return $this->cachedTableRecords->count();
-        }
-
-        if ($this->getTable()->hasSelectableRecordsQuery()) {
-            return $this->getTable()->modifySelectableRecordsQuery($this->getFilteredTableQuery())->toBase()->getCountForPagination();
         }
 
         if ($this->cachedTableRecords instanceof LengthAwarePaginator) {
@@ -285,27 +248,11 @@ trait HasBulkActions
         return $this->getFilteredTableQuery()?->count() ?? $this->cachedTableRecords->count();
     }
 
-    #[Unexposed]
     public function getSelectedTableRecords(bool $shouldFetchSelectedRecords = true, ?int $chunkSize = null): EloquentCollection | Collection | LazyCollection
     {
-        $state = [
-            'selectedRecords' => $this->selectedTableRecords,
-            'deselectedRecords' => $this->deselectedTableRecords,
-            'isTrackingDeselectedRecords' => $this->isTrackingDeselectedTableRecords,
-            'shouldFetchSelectedRecords' => $shouldFetchSelectedRecords,
-            'chunkSize' => $chunkSize,
-        ];
-
-        if (
-            isset($this->cachedSelectedTableRecords) &&
-            ($this->cachedSelectedTableRecordsState === $state)
-        ) {
+        if (isset($this->cachedSelectedTableRecords)) {
             return $this->cachedSelectedTableRecords;
         }
-
-        $this->cachedSelectedTableRecords = null;
-
-        $this->cachedSelectedTableRecordsState = $state;
 
         $table = $this->getTable();
 
@@ -338,179 +285,111 @@ trait HasBulkActions
             return $this->cachedSelectedTableRecords = $resolvedSelectedRecords;
         }
 
-        $query = $this->getSelectedTableRecordsQuery(chunkSize: $chunkSize);
+        $query = $this->getSelectedTableRecordsQuery($shouldFetchSelectedRecords, $chunkSize);
 
-        if ((! $shouldFetchSelectedRecords) && (! $table->checksIfRecordIsSelectable())) {
-            $qualifiedKeyName = $query->getModel()->getQualifiedKeyName();
-            $baseQuery = $query->toBase();
-
-            // Without a limit, group limit, or offset, neither the ordering nor the selected
-            // columns can affect which keys are returned, unless another
-            // clause could still reference a selected column alias.
-            if (
-                ($baseQuery->limit === null) &&
-                ($baseQuery->groupLimit === null) &&
-                (! $baseQuery->offset) &&
-                blank($baseQuery->havings) &&
-                blank($baseQuery->groups) &&
-                blank($baseQuery->unions) &&
-                (! $baseQuery->distinct)
-            ) {
-                $baseQuery->reorder();
-
-                // SQLite allows aliases in `WHERE` and `JOIN`, and PostgreSQL
-                // set-returning projections can determine which rows exist.
-                // Preserve the projection while pruning unused output columns.
-                if (in_array($query->getModel()->getConnection()->getDriverName(), ['pgsql', 'sqlite'])) {
-                    $baseQuery->addSelect($qualifiedKeyName . ' as filament_record_key');
-                    $baseQuery = $baseQuery->newQuery()
-                        ->fromSub($baseQuery, 'filament_bulk_records')
-                        ->when($baseQuery->useWritePdo, static fn ($query) => $query->useWritePdo());
-                    $qualifiedKeyName = 'filament_record_key';
-                }
-
-                $baseQuery->select($qualifiedKeyName);
-            }
-
-            return $this->cachedSelectedTableRecords = $baseQuery->pluck($qualifiedKeyName);
+        if (! $shouldFetchSelectedRecords) {
+            return $this->cachedSelectedTableRecords = $query->toBase()->pluck($query->getModel()->getQualifiedKeyName());
         }
 
-        if ($chunkSize || (! $shouldFetchSelectedRecords)) {
-            $resolvedSelectedRecords = $this->lazyTableRecordsByKey($query, $chunkSize ?? 1000);
+        if ($chunkSize) {
+            $resolvedSelectedRecords = $this->lazyTableRecordsByKey($query, $chunkSize);
+
+            if ($table->getRelationship() instanceof BelongsToMany && ! $table->allowsDuplicates()) {
+                $invadedRelationship = invade($table->getRelationship());
+
+                $resolvedSelectedRecords = $resolvedSelectedRecords
+                    ->tapEach(fn (Model $record) => $invadedRelationship->hydratePivotRelation([$record]));
+            }
         } else {
             $resolvedSelectedRecords = $this->hydratePivotRelationForTableRecords($query->get());
         }
 
         if ($table->checksIfRecordIsSelectable()) {
             $resolvedSelectedRecords = $resolvedSelectedRecords->filter(
-                fn (Model | array $record): bool => $table->isRecordSelectableUsingCallback($record)
+                fn (Model | array $record): bool => $table->isRecordSelectable($record)
             );
-        }
-
-        if (! $shouldFetchSelectedRecords) {
-            return $this->cachedSelectedTableRecords = $resolvedSelectedRecords->pluck($query->getModel()->getKeyName())->collect();
         }
 
         return $this->cachedSelectedTableRecords = $resolvedSelectedRecords;
     }
 
-    #[Unexposed]
     public function getSelectedTableRecordsQuery(bool $shouldFetchSelectedRecords = true, ?int $chunkSize = null): Builder
     {
         $table = $this->getTable();
-        $hasPivotRecordKeys = $table->hasPivotRecordKeys();
-        $query = $table->getQuery();
+        $maxSelectableRecords = $table->getMaxSelectableRecords();
 
-        if ($hasPivotRecordKeys) {
-            $qualifiedKeyName = $this->getQualifiedTablePivotKeyName();
-
+        if (! $table->hasPivotRecordKeys()) {
             if ($this->isTrackingDeselectedTableRecords) {
-                $query->whereNotIn($qualifiedKeyName, $this->deselectedTableRecords);
+                $query = $table->getQuery()->whereKeyNot($this->deselectedTableRecords);
             } else {
-                $query->whereIn($qualifiedKeyName, $this->selectedTableRecords);
+                $query = $table->getQuery()->whereKey($this->selectedTableRecords);
             }
 
-            $table->selectPivotDataInQuery($query);
-        } elseif ($this->isTrackingDeselectedTableRecords) {
-            $query->whereKeyNot($this->deselectedTableRecords);
-        } else {
-            $query->whereKey($this->selectedTableRecords);
-        }
+            if ($maxSelectableRecords) {
+                $query->limit($maxSelectableRecords);
+            }
 
-        $shouldApplyTableColumnRelationshipAggregates = $this->shouldApplyTableColumnRelationshipAggregates;
-        $this->shouldApplyTableColumnRelationshipAggregates = false;
+            if (! $chunkSize) {
+                $this->applySortingToTableQuery($query);
+            }
 
-        try {
-            $query = $this->applySortingToTableQuery($query);
+            if ($shouldFetchSelectedRecords) {
+                foreach ($this->getTable()->getColumns() as $column) {
+                    $column->applyEagerLoading($query);
+                    $column->applyRelationshipAggregates($query);
+                }
+            }
 
             if ($table->shouldDeselectAllRecordsWhenFiltered()) {
-                $query = $this->filterTableQuery($query);
+                $this->filterTableQuery($query);
             }
-        } finally {
-            $this->shouldApplyTableColumnRelationshipAggregates = $shouldApplyTableColumnRelationshipAggregates;
+
+            if (! $shouldFetchSelectedRecords) {
+                $this->constrainQueryToSelectableTableRecords($query);
+            }
+
+            return $query;
         }
 
-        $query = $table->modifySelectableRecordsQuery($query);
+        $query = $table->getQuery();
+        $qualifiedKeyName = $this->getQualifiedTablePivotKeyName();
 
-        // Bulk actions may use hidden aggregates too. Apply each column once,
-        // independently of the aggregates normally added by sorting/filtering.
-        foreach ($table->getColumns() as $column) {
-            if ($shouldFetchSelectedRecords) {
+        if ($this->isTrackingDeselectedTableRecords) {
+            $query->whereNotIn($qualifiedKeyName, $this->deselectedTableRecords);
+        } else {
+            $query->whereIn($qualifiedKeyName, $this->selectedTableRecords);
+        }
+
+        if ($maxSelectableRecords) {
+            $query->limit($maxSelectableRecords);
+        }
+
+        if ($shouldFetchSelectedRecords) {
+            foreach ($this->getTable()->getColumns() as $column) {
                 $column->applyEagerLoading($query);
+                $column->applyRelationshipAggregates($query);
             }
-
-            $column->applyRelationshipAggregates($query);
         }
 
-        if ($hasPivotRecordKeys) {
-            $query = $this->applyPivotRecordKeyToTableQuery($query);
+        $table->selectPivotDataInQuery($query);
+
+        $this->applySortingToTableQuery($query);
+
+        if ($table->shouldDeselectAllRecordsWhenFiltered()) {
+            $query = $this->filterTableQuery($query);
         }
 
-        $query = $this->applySelectionLimitToTableQuery($query, $shouldFetchSelectedRecords);
+        $query = $this->applyPivotRecordKeyToTableQuery($query);
 
         if (! $shouldFetchSelectedRecords) {
+            if ($table->checksIfRecordIsSelectable()) {
+                $query = $query->applyScopes()->withoutGlobalScopes();
+            }
+
             $this->constrainQueryToSelectableTableRecords($query);
         }
 
         return $query;
-    }
-
-    protected function applySelectionLimitToTableQuery(Builder $query, bool $shouldFetchSelectedRecords): Builder
-    {
-        $query = $query->applyScopes()->withoutGlobalScopes();
-        $maxSelectableRecords = $this->getTable()->getMaxSelectableRecords();
-
-        if ($maxSelectableRecords) {
-            $query->limit(min($query->getQuery()->limit ?? $maxSelectableRecords, $maxSelectableRecords));
-        }
-
-        if ($shouldFetchSelectedRecords || (($query->getQuery()->limit === null) && (! $query->getQuery()->offset))) {
-            return $query;
-        }
-
-        // Joined writes do not reliably support `LIMIT`. Resolve the bounded
-        // selection first, retaining its scopes and relationship constraints.
-        $qualifiedKeyName = $this->getTable()->hasPivotRecordKeys()
-            ? $this->getQualifiedTablePivotKeyName()
-            : $query->getModel()->getQualifiedKeyName();
-        $keys = (clone $query)->toBase()->pluck($this->getTable()->hasPivotRecordKeys() ? 'filament_pivot_key' : $qualifiedKeyName)->all();
-
-        $this->constrainTableQueryToResolvedRecordKeys($query, $keys);
-        $query->getQuery()->limit = null;
-        $query->getQuery()->offset = null;
-
-        // The ordering has already determined the selection. MySQL does not
-        // support `ORDER BY` in joined deletes, even without a limit.
-        return $query->reorder();
-    }
-
-    /**
-     * @param  array<int | string>  $keys
-     */
-    protected function constrainTableQueryToResolvedRecordKeys(Builder $query, array $keys): void
-    {
-        $hasPivotRecordKeys = $this->getTable()->hasPivotRecordKeys();
-        $qualifiedKeyName = $hasPivotRecordKeys
-            ? $this->getQualifiedTablePivotKeyName()
-            : $query->getModel()->getQualifiedKeyName();
-        $connection = $query->getModel()->getConnection();
-
-        if ($connection->getDriverName() === 'sqlsrv') {
-            // SQL Server allows at most 2,100 parameters per statement. Escape
-            // database-resolved keys as literals, preserving Unicode strings.
-            $query->whereIn($qualifiedKeyName, array_map(
-                static fn (int | string $key) => $connection->raw((is_string($key) ? 'N' : '') . $connection->escape($key)),
-                $keys,
-            ));
-
-            return;
-        }
-
-        if ($hasPivotRecordKeys) {
-            $query->whereIn($qualifiedKeyName, $keys);
-        } else {
-            $query->whereKey($keys);
-        }
     }
 
     protected function constrainQueryToSelectableTableRecords(Builder $query): void
@@ -524,136 +403,46 @@ trait HasBulkActions
         $selectableKeys = [];
 
         $this->lazyTableRecordsByKey(clone $query, 1000)->each(function (Model $record) use (&$selectableKeys, $table): void {
-            if ($table->isRecordSelectableUsingCallback($record)) {
+            if ($table->isRecordSelectable($record)) {
                 $selectableKeys[] = $table->hasPivotRecordKeys() ? $record->getAttribute('filament_pivot_key') : $record->getKey();
             }
         });
 
-        if ($table->hasPivotRecordKeys() && $query->getQuery()->offset) {
-            $query->getQuery()->offset = null;
-        }
-
-        $this->constrainTableQueryToResolvedRecordKeys($query, $selectableKeys);
-    }
-
-    #[Unexposed]
-    public function isTableRecordSelectableUsingQuery(Model $record): bool
-    {
-        $table = $this->getTable();
-
-        if ((! $table->hasQuery()) || (! $table->hasSelectableRecordsQuery())) {
-            return true;
-        }
-
-        $key = (string) $this->getTableRecordKey($record);
-
-        if (array_key_exists($key, $this->cachedTableRecordSelectabilityUsingQuery)) {
-            return $this->cachedTableRecordSelectabilityUsingQuery[$key];
-        }
-
-        $keys = $this->cachedTableRecords?->map(fn (Model $record): string => (string) $this->getTableRecordKey($record))->values()->all() ?? [];
-
-        if (! in_array($key, $keys, strict: true)) {
-            $keys = [$key];
-        }
-
-        $query = $table->withAppliedFiltersFormState(function () use ($table): Builder {
-            $query = $table->getQuery();
-
-            foreach ($table->getFilters() as $filter) {
-                $filter->applyToBaseQuery($query, $this->getTableFilterState($filter->getName()) ?? []);
+        if ($table->hasPivotRecordKeys()) {
+            if ($query->getQuery()->offset) {
+                $query->getQuery()->offset = null;
             }
 
-            return $query;
-        });
-
-        $qualifiedKeyName = $table->hasPivotRecordKeys() ?
-            $this->getQualifiedTablePivotKeyName() :
-            $query->getModel()->getQualifiedKeyName();
-
-        $query->whereIn($qualifiedKeyName, $keys);
-
-        $query = $table->modifySelectableRecordsQuery($query)->applyScopes()->withoutGlobalScopes();
-        $query->getQuery()->limit = null;
-        $query->getQuery()->offset = null;
-        $query->addSelect("{$qualifiedKeyName} as filament_selectable_record_key");
-
-        $selectableKeys = array_flip($query
-            ->toBase()
-            ->pluck('filament_selectable_record_key')
-            ->map(fn ($key): string => (string) $key)
-            ->all());
-
-        foreach ($keys as $resolvedKey) {
-            $this->cachedTableRecordSelectabilityUsingQuery[$resolvedKey] = array_key_exists($resolvedKey, $selectableKeys);
+            $query->whereIn($this->getQualifiedTablePivotKeyName(), $selectableKeys);
+        } else {
+            $query->whereKey($selectableKeys);
         }
-
-        return $this->cachedTableRecordSelectabilityUsingQuery[$key];
-    }
-
-    protected function shouldCheckIndividualTableRecordSelectability(): bool
-    {
-        $table = $this->getTable();
-
-        if ($table->checksIfRecordIsSelectable()) {
-            return true;
-        }
-
-        return $table->hasQuery() && $table->hasSelectableRecordsQuery() && $table->selectsCurrentPageOnly();
-    }
-
-    /**
-     * @param  Model | array<string, mixed>  $record
-     */
-    protected function isTableRecordSelectable(Model | array $record): bool
-    {
-        $table = $this->getTable();
-
-        // Records fetched from outside the current page have already been
-        // constrained by the selectable records query.
-        if (! $table->selectsCurrentPageOnly()) {
-            return $table->isRecordSelectableUsingCallback($record);
-        }
-
-        return $table->isRecordSelectable($record);
     }
 
     protected function lazyTableRecordsByKey(Builder $query, int $chunkSize): LazyCollection
     {
-        $hasPivotRecordKeys = $this->getTable()->hasPivotRecordKeys();
-
-        if ($hasPivotRecordKeys) {
-            $query = $this->applyPivotRecordKeyToTableQuery($query);
+        if (! $this->getTable()->hasPivotRecordKeys()) {
+            return $query->lazyById($chunkSize);
         }
 
-        $query = $query->applyScopes()->withoutGlobalScopes();
-        $qualifiedKeyName = $hasPivotRecordKeys ? $this->getQualifiedTablePivotKeyName() : $query->getModel()->getQualifiedKeyName();
-        $keyName = $hasPivotRecordKeys ? 'filament_pivot_key' : $query->getModel()->getKeyName();
-        $limit = $query->getQuery()->limit;
+        $query = $this->applyPivotRecordKeyToTableQuery($query)->applyScopes()->withoutGlobalScopes();
+        $qualifiedKeyName = $this->getQualifiedTablePivotKeyName();
+        $keyName = 'filament_pivot_key';
 
-        if (($limit !== null) || $query->getQuery()->offset) {
+        if (($query->getQuery()->limit !== null) || $query->getQuery()->offset) {
             // Resolve bounded selection before changing the traversal order.
-            $keys = (clone $query)->toBase()->pluck($hasPivotRecordKeys ? $keyName : $qualifiedKeyName)->all();
-            $this->constrainTableQueryToResolvedRecordKeys($query, $keys);
+            $keys = (clone $query)->toBase()->pluck($keyName)->all();
+            $query->whereIn($qualifiedKeyName, $keys);
             $query->getQuery()->limit = null;
             $query->getQuery()->offset = null;
         }
 
-        $records = $query->reorder()->lazyById($chunkSize, $qualifiedKeyName, $keyName);
-
-        if ($this->getTable()->getRelationship() instanceof BelongsToMany) {
-            $invadedRelationship = invade($this->getTable()->getRelationship());
-
-            $records = $records->tapEach(fn (Model $record) => $invadedRelationship->hydratePivotRelation([$record]));
-        }
-
-        return ($limit !== null) ? $records->take($limit) : $records;
+        return $query->reorder()->lazyById($chunkSize, $qualifiedKeyName, $keyName);
     }
 
     /**
      * @deprecated Override the `table()` method to configure the table.
      */
-    #[Unexposed]
     public function shouldSelectCurrentPageOnly(): bool
     {
         return false;
@@ -662,7 +451,6 @@ trait HasBulkActions
     /**
      * @deprecated Override the `table()` method to configure the table.
      */
-    #[Unexposed]
     public function shouldDeselectAllRecordsWhenTableFiltered(): bool
     {
         return true;
@@ -671,7 +459,6 @@ trait HasBulkActions
     /**
      * @deprecated Use the `getMountedAction()` method instead.
      */
-    #[Unexposed]
     public function getMountedTableBulkAction(): ?Action
     {
         return $this->getMountedAction();
@@ -680,7 +467,6 @@ trait HasBulkActions
     /**
      * @deprecated Use the `getMountedActionSchema()` method instead.
      */
-    #[Unexposed]
     public function getMountedTableBulkActionForm(?BulkAction $mountedBulkAction = null): ?Schema
     {
         return $this->getMountedActionSchema(0, $mountedBulkAction);

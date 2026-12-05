@@ -24,7 +24,7 @@ use Filament\Forms\Components\RichEditor\TextColor;
 use Filament\Forms\Components\RichEditor\ToolbarButtonGroup;
 use Filament\Forms\View\FormsIconAlias;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
-use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\HasExtraAlpineAttributes;
 use Filament\Support\Facades\FilamentAsset;
@@ -56,7 +56,6 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
     use Concerns\CanBeLengthConstrained;
     use Concerns\HasExtraInputAttributes;
     use Concerns\HasFileAttachments;
-    use Concerns\HasLoadingPlaceholder;
     use Concerns\HasMaxHeight;
     use Concerns\HasMinHeight;
     use Concerns\HasPlaceholder;
@@ -484,10 +483,6 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
         ]);
 
         $this->beforeStateDehydrated(static function (RichEditor $component): void {
-            if ($component->isDisabled()) {
-                return;
-            }
-
             $component->saveFileAttachments();
         }, shouldUpdateValidatedStateAfter: true);
 
@@ -635,20 +630,9 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
             return [];
         }
 
-        $statePath = $this->getStatePath();
+        $attribute = $this->getName();
 
-        if (filled($modelStatePath = $this->getModelRootContainer()->getStatePath())) {
-            $statePath = (string) str($statePath)->after("{$modelStatePath}.");
-        }
-
-        $attribute = explode('.', $statePath)[0];
-        $originalState = [
-            $attribute => str_contains($statePath, '.')
-                ? $record->getOriginal($attribute)
-                : $record->getOriginal($attribute, $record->getAttribute($attribute)),
-        ];
-
-        $originalContent = Arr::get($originalState, $statePath);
+        $originalContent = $record->getOriginal($attribute, $record->getAttribute($attribute));
 
         if (blank($originalContent)) {
             return [];
@@ -1176,16 +1160,16 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
     }
 
     /**
-     * @return array<int, array{triggerCharacter: string, extraAttributes: array<string, mixed>, isSearchable: bool, items: array<int, array{id: string, label: string}>, noOptionsMessage: string, noSearchResultsMessage: string, searchPrompt: string, searchingMessage: string}>
+     * @return array<int, array{char: string, extraAttributes: array<string, mixed>, isSearchable: bool, items: array<int, array{id: string, label: string}>, noOptionsMessage: string, noSearchResultsMessage: string, searchPrompt: string, searchingMessage: string}>
      */
     public function getMentionsForJs(): array
     {
         return array_map(
             function (MentionProvider $provider): array {
                 return [
-                    'triggerCharacter' => $provider->getTriggerCharacter(),
+                    'char' => $provider->getChar(),
                     'extraAttributes' => $provider->getExtraAttributes(),
-                    'isSearchable' => $provider->hasSearchResultsUsingCallback(),
+                    'isSearchable' => $provider->hasSearchResultsUsing(),
                     'items' => $this->transformMentionItemsForJs($provider->getItems()),
                     'noOptionsMessage' => $provider->getNoItemsMessage(),
                     'noSearchResultsMessage' => $provider->getNoSearchResultsMessage(),
@@ -1200,16 +1184,16 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
     /**
      * @return array<int, array{id: string, label: string}>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
-    public function getMentionSearchResultsForJs(?string $search = null, ?string $triggerCharacter = '@'): array
+    public function getMentionSearchResultsForJs(?string $search = null, ?string $char = '@'): array
     {
-        $triggerCharacter = $triggerCharacter ?? '@';
+        $char = $char ?? '@';
 
         $providers = $this->getMentionProviders();
 
-        $provider = collect($providers)->first(function (MentionProvider $mentionProvider) use ($triggerCharacter): bool {
-            return $mentionProvider->getTriggerCharacter() === $triggerCharacter;
+        $provider = collect($providers)->first(function (MentionProvider $mentionProvider) use ($char): bool {
+            return $mentionProvider->getChar() === $char;
         }) ?? ($providers[0] ?? null);
 
         if (! $provider) {
@@ -1237,29 +1221,33 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
     }
 
     /**
-     * @param  array<array{id: mixed, triggerCharacter: string}>  $mentions
-     * @return array<string, array<string, string>>
+     * @param  array<array{id: mixed, char: string}>  $mentions
+     * @return array<mixed, string>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getMentionLabelsForJs(array $mentions = []): array
     {
         $providers = $this->getMentionProviders();
         $labels = [];
 
-        $mentionsByTriggerCharacter = collect($mentions)->groupBy('triggerCharacter');
+        $mentionsByChar = collect($mentions)->groupBy('char');
 
-        foreach ($mentionsByTriggerCharacter as $triggerCharacter => $mentionsForTriggerCharacter) {
-            $provider = collect($providers)->first(function (MentionProvider $mentionProvider) use ($triggerCharacter): bool {
-                return $mentionProvider->getTriggerCharacter() === $triggerCharacter;
+        foreach ($mentionsByChar as $char => $charMentions) {
+            $provider = collect($providers)->first(function (MentionProvider $mentionProvider) use ($char): bool {
+                return $mentionProvider->getChar() === $char;
             }) ?? ($providers[0] ?? null);
 
             if (! $provider) {
                 continue;
             }
 
-            $ids = $mentionsForTriggerCharacter->pluck('id')->all();
-            $labels[$triggerCharacter] = $provider->getLabels($ids);
+            $ids = $charMentions->pluck('id')->all();
+            $charLabels = $provider->getLabels($ids);
+
+            foreach ($charLabels as $id => $label) {
+                $labels[$id] = $label;
+            }
         }
 
         return $labels;
@@ -1269,7 +1257,7 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
      * @param  array<array{config?: mixed, id?: mixed, key?: mixed}>  $customBlocks
      * @return array<array{key: int, label: string, preview: string, shouldApplyProseStylingToPreview: bool}>
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getCustomBlockPreviewsForJs(array $customBlocks = []): array
     {
@@ -1417,7 +1405,7 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
      */
     protected function resolveCustomBlocks(): array
     {
-        return $this->evaluate($this->customBlocks) ?? $this->getContentAttribute()?->getCustomBlocksConfiguration() ?? [];
+        return $this->evaluate($this->customBlocks) ?? $this->getContentAttribute()?->getCustomBlocksConfig() ?? [];
     }
 
     /**
@@ -1734,9 +1722,9 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
         $wrapperAttributes = $this->getExtraAttributeBag()
             ->merge(['x-cloak' => true], escape: false)
             ->style(array_filter([
-                filled($minHeight) ? ('--min-height: ' . e($minHeight)) : null,
-                filled($maxHeight) ? ('--max-height: ' . e($maxHeight)) : null,
-                filled($stickyOffset) ? ('--rich-editor-sticky-offset: ' . e($stickyOffset)) : null,
+                filled($minHeight) ? "--min-height: {$minHeight}" : null,
+                filled($maxHeight) ? "--max-height: {$maxHeight}" : null,
+                filled($stickyOffset) ? "--fi-fo-rich-editor-sticky-offset: {$stickyOffset}" : null,
             ]))
             ->class(['fi-fo-rich-editor']);
 
@@ -1769,11 +1757,6 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
             data-rich-editor-key="<?= e($key) ?>"
             id="<?= e($id) ?>"
             role="group"
-            x-bind:inert="isLoading"
-            x-bind:aria-hidden="isLoading"
-            inert
-            aria-hidden="true"
-            class="fi-async-component-content"
             x-load
             x-load-src="<?= e(FilamentAsset::getAlpineComponentSrc('rich-editor', 'filament/forms')) ?>"
             x-data="richEditorFormComponent({
@@ -1787,6 +1770,20 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
                             editCustomBlockButtonLabel: <?= Js::from(__('filament-forms::components.rich_editor.custom_blocks.actions.edit.label')) ?>,
                             extensions: <?= Js::from($this->getTipTapJsExtensions()) ?>,
                             floatingToolbars: <?= Js::from($floatingToolbars) ?>,
+                            getMentionLabelsUsing: async (mentions) => {
+                                return await $wire.callSchemaComponentMethod(
+                                    <?= Js::from($key) ?>,
+                                    'getMentionLabelsForJs',
+                                    { mentions },
+                                )
+                            },
+                            getMentionSearchResultsUsing: async (query, char) => {
+                                return await $wire.callSchemaComponentMethod(
+                                    <?= Js::from($key) ?>,
+                                    'getMentionSearchResultsForJs',
+                                    { search: query, char },
+                                )
+                            },
                             hasResizableImages: <?= Js::from((! $isDisabled) && $this->hasResizableImages()) ?>,
                             hasMinimalCustomBlockControls: <?= Js::from($this->hasMinimalCustomBlockControls()) ?>,
                             hasStickyToolbar: <?= Js::from($this->hasStickyToolbar()) ?>,
@@ -2027,10 +2024,7 @@ class RichEditor extends Field implements Contracts\CanBeLengthConstrained, HasE
             </div>
         </div>
 
-        <?php $slotHtml = $this->wrapAsyncComponentHtml(
-            ob_get_clean(),
-            key: $livewireKey . '.' . md5(serialize([$isDisabled])),
-        );
+        <?php $slotHtml = ob_get_clean();
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

@@ -12,11 +12,11 @@ return [
 
             'add' => [
 
-                'label' => ':Label listesine ekle',
+                'label' => ':label\'e Ekle',
 
                 'modal' => [
 
-                    'heading' => ':Label listesine ekle',
+                    'heading' => ':label\'e Ekle',
 
                     'actions' => [
 
@@ -36,7 +36,7 @@ return [
 
                 'modal' => [
 
-                    'heading' => ':Label listesine ekle',
+                    'heading' => ':label\'e Ekle',
 
                     'actions' => [
 
@@ -396,7 +396,7 @@ return [
         'actions' => [
 
             'add' => [
-                'label' => ':Label listesine ekle',
+                'label' => ':label\'e ekle',
             ],
 
             'add_between' => [

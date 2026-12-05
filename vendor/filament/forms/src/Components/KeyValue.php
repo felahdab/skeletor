@@ -17,7 +17,6 @@ use Illuminate\Support\Js;
 
 class KeyValue extends Field implements HasEmbeddedView
 {
-    use Concerns\HasLoadingPlaceholder;
     use HasExtraAlpineAttributes;
     use HasReorderAnimationDuration;
 
@@ -99,8 +98,7 @@ class KeyValue extends Field implements HasEmbeddedView
     public function getDeleteAction(): Action
     {
         $action = Action::make($this->getDeleteActionName())
-            ->schemaComponent($this)
-            ->label(static fn (KeyValue $component) => $component->getDeleteActionLabel())
+            ->label(__('filament-forms::components.key_value.actions.delete.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_KEY_VALUE_ACTIONS_DELETE) ?? Heroicon::Trash)
             ->color('danger')
             ->livewireClickHandlerEnabled(false)
@@ -132,8 +130,7 @@ class KeyValue extends Field implements HasEmbeddedView
     public function getReorderAction(): Action
     {
         $action = Action::make($this->getReorderActionName())
-            ->schemaComponent($this)
-            ->label(static fn (KeyValue $component) => $component->getReorderActionLabel())
+            ->label(__('filament-forms::components.key_value.actions.reorder.label'))
             ->icon(FilamentIcon::resolve(FormsIconAlias::COMPONENTS_KEY_VALUE_ACTIONS_REORDER) ?? Heroicon::ArrowsUpDown)
             ->color('gray')
             ->livewireClickHandlerEnabled(false)
@@ -413,10 +410,6 @@ class KeyValue extends Field implements HasEmbeddedView
         ob_start(); ?>
 
         <div
-            x-bind:inert="isLoading"
-            x-bind:aria-hidden="isLoading"
-            inert
-            aria-hidden="true"
             x-load
             x-load-src="<?= e(FilamentAsset::getAlpineComponentSrc('key-value', 'filament/forms')) ?>"
             x-id="['key-value-row']"
@@ -430,7 +423,7 @@ class KeyValue extends Field implements HasEmbeddedView
                     })"
             wire:ignore
             wire:key="<?= e($livewireKey) ?>.<?= e(substr(md5(serialize([$isDisabled, $isReorderable])), 0, 64)) ?>"
-            <?= $alpineDivAttributes->class(['fi-async-component-content'])->toHtml() ?>
+            <?= $alpineDivAttributes->toHtml() ?>
         >
                 <table aria-labelledby="<?= e($id) ?>-label" id="<?= e($id) ?>" class="fi-fo-key-value-table">
                     <thead>
@@ -568,10 +561,7 @@ class KeyValue extends Field implements HasEmbeddedView
             <?php } ?>
         </div>
 
-        <?php $slotHtml = $this->wrapAsyncComponentHtml(
-            ob_get_clean(),
-            key: $livewireKey . '.' . md5(serialize([$isDisabled, $isReorderable])),
-        );
+        <?php $slotHtml = ob_get_clean();
 
         return $this->wrapEmbeddedHtml(
             $this->wrapInputHtml(

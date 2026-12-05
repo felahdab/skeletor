@@ -7,14 +7,11 @@ use Closure;
 use Exception;
 use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Concerns\CanLimitItemsForProcessing;
 use Filament\Schemas\Components\Concerns\HasContainerGridLayout;
 use Filament\Schemas\Schema;
-use Filament\Schemas\StatePathSegment;
 use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\Concerns\CanBeContained;
 use Filament\Support\Enums\Alignment;
-use Filament\Support\State\LazyLoadedState;
 use Generator;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -26,17 +23,12 @@ use Traversable;
 class RepeatableEntry extends Entry implements HasEmbeddedView
 {
     use CanBeContained;
-    use CanLimitItemsForProcessing;
     use HasContainerGridLayout;
 
     /**
      * @var array<TableColumn> | Closure | null
      */
     protected array | Closure | null $tableColumns = null;
-
-    protected bool $hasResolvedLazyLoadedState = false;
-
-    protected mixed $cachedLazyLoadedState = null;
 
     protected mixed $cachedItemsState = null;
 
@@ -46,62 +38,6 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
      * @var array<array-key, mixed> | null
      */
     protected ?array $cachedItemsStateGeneratorSnapshot = null;
-
-    public function state(mixed $state): static
-    {
-        $this->hasResolvedLazyLoadedState = false;
-        $this->cachedLazyLoadedState = null;
-
-        return parent::state($state);
-    }
-
-    public function getState(): mixed
-    {
-        if (! $this->isStateLazyLoaded()) {
-            return parent::getState();
-        }
-
-        if ($this->isRenderingLazyLoadedState && (! $this->hasResolvedLazyLoadedState)) {
-            $this->cachedLazyLoadedState = parent::getState();
-            $this->hasResolvedLazyLoadedState = true;
-        }
-
-        return $this->hasResolvedLazyLoadedState ? $this->cachedLazyLoadedState : null;
-    }
-
-    /**
-     * @internal
-     */
-    public function prepareChildSchemasForLookup(): void
-    {
-        if ($this->hasResolvedLazyLoadedState || $this->isRenderingLazyLoadedState || (! $this->isStateLazyLoaded())) {
-            return;
-        }
-
-        if ($this->isHidden()) {
-            return;
-        }
-
-        $schema = $this->getContainer();
-
-        while ($schema !== null) {
-            if ($schema->isHidden()) {
-                return;
-            }
-
-            $schema = $schema->getParentComponent()?->getContainer();
-        }
-
-        if ($this->getLazyLoadedStateGroup()) {
-            $state = app(LazyLoadedState::class)->getGroupState([$this->getKey() => $this])[$this->getLazyLoadedStateKey()];
-            $component = $this->getClone()->state(static fn (): mixed => $state);
-            $this->cachedLazyLoadedState = $component->getConstantState();
-        } else {
-            $this->cachedLazyLoadedState = $this->getConstantState();
-        }
-
-        $this->hasResolvedLazyLoadedState = true;
-    }
 
     /**
      * Configure table columns for display
@@ -148,28 +84,15 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
     {
         $state = $this->normalizeItemsState($this->getState() ?? []);
 
-        $this->ensureItemsCanBeProcessed(is_array($state) ? count($state) : 0);
-
         $this->cachedItemsState = $state;
 
         $containers = [];
-        $usedItemStatePaths = [];
-
-        foreach (array_keys($state) as $itemKey) {
-            if (StatePathSegment::isSafe($itemKey)) {
-                $usedItemStatePaths[(string) $itemKey] = true;
-            }
-        }
 
         foreach ($state as $itemKey => $itemData) {
-            $itemStatePath = StatePathSegment::isSafe($itemKey)
-                ? $itemKey
-                : $this->generateSafeItemStatePath($itemKey, $usedItemStatePaths);
-
             $container = $this
                 ->getChildSchema()
                 ->getClone()
-                ->statePath($itemStatePath)
+                ->statePath($itemKey)
                 ->inlineLabel(false);
 
             if ($itemData instanceof Model) {
@@ -184,27 +107,6 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
         return $containers;
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
-     * @param  array<string, true>  $usedItemStatePaths
-     */
-    protected function generateSafeItemStatePath(string | int $itemKey, array &$usedItemStatePaths): string
-    {
-        $baseItemStatePath = 'item-' . hash('sha256', (string) $itemKey);
-        $itemStatePath = $baseItemStatePath;
-        $itemStatePathSuffix = 1;
-
-        while (isset($usedItemStatePaths[$itemStatePath])) {
-            $itemStatePath = "{$baseItemStatePath}-{$itemStatePathSuffix}";
-            $itemStatePathSuffix++;
-        }
-
-        $usedItemStatePaths[$itemStatePath] = true;
-
-        return $itemStatePath;
-    }
-
     protected function areCachedDefaultChildSchemasFresh(): bool
     {
         return $this->cachedItemsState === $this->normalizeItemsState($this->getState() ?? []);
@@ -212,7 +114,7 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
 
     protected function isCachedDefaultChildSchemaFresh(string | int $key): bool
     {
-        [$hasItem, $itemState] = $this->getItemStateWithExistence($this->getState() ?? [], $key);
+        [$hasItem, $itemState] = $this->getItemState($this->getState() ?? [], $key);
 
         return $hasItem
             && is_array($this->cachedItemsState)
@@ -221,19 +123,9 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
     }
 
     /**
-     * @deprecated Use `getItemStateWithExistence()` instead.
-     *
      * @return array{bool, mixed}
      */
     protected function getItemState(mixed $state, string | int $key): array
-    {
-        return $this->getItemStateWithExistence($state, $key);
-    }
-
-    /**
-     * @return array{bool, mixed}
-     */
-    protected function getItemStateWithExistence(mixed $state, string | int $key): array
     {
         if ($state instanceof Generator) {
             $state = $this->normalizeItemsState($state);
@@ -302,7 +194,7 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
     public function toEmbeddedHtml(): string
     {
         if ($this->isTable()) {
-            return $this->toTableEmbeddedHtml();
+            return $this->toEmbeddedTableHtml();
         }
 
         $items = $this->getItems();
@@ -355,10 +247,7 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
         <?php return $this->wrapEmbeddedHtml(ob_get_clean());
     }
 
-    /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     */
-    protected function toTableEmbeddedHtml(): string
+    protected function toEmbeddedTableHtml(): string
     {
         $items = $this->getItems();
         $tableColumns = $this->getTableColumns();
@@ -439,10 +328,7 @@ class RepeatableEntry extends Entry implements HasEmbeddedView
                                     <?php $counter++ ?>
 
                                     <?php if ($component->isVisible()) { ?>
-                                        <td
-                                            wire:key="<?= e($component->getLivewireKey()) ?>"
-                                            x-data="filamentSchemaComponent(<?= Js::from($component->getAlpineScopeConfiguration()) ?>)"
-                                        >
+                                        <td>
                                             <?= $component->toHtml() ?>
                                         </td>
                                     <?php } else { ?>

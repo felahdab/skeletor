@@ -4,7 +4,7 @@ namespace Filament\Forms\Components;
 
 use Closure;
 use Filament\Schemas\Components\StateCasts\FileUploadStateCast;
-use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Components\Attributes\ExposedLivewireMethod;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -126,10 +126,6 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
         });
 
         $this->beforeStateDehydrated(static function (BaseFileUpload $component): void {
-            if ($component->isDisabled()) {
-                return;
-            }
-
             $component->saveUploadedFiles();
         }, shouldUpdateValidatedStateAfter: true);
 
@@ -425,10 +421,10 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
     {
         $this->maxSize = $size;
 
-        $this->rule(static function (BaseFileUpload $component): string | array {
+        $this->rule(static function (BaseFileUpload $component): string {
             $size = $component->getMaxSize();
 
-            return $size === null ? [] : "max:{$size}";
+            return "max:{$size}";
         });
 
         return $this;
@@ -801,7 +797,7 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
         return in_array($ruleName, static::ARRAY_VALIDATION_RULES, strict: true);
     }
 
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function deleteUploadedFile(string $fileKey): static
     {
@@ -824,7 +820,7 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
         return $this;
     }
 
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function removeUploadedFile(string $fileKey): string | TemporaryUploadedFile | null
     {
@@ -899,7 +895,7 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
     /**
      * @param  array<array-key>  $fileKeys
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function reorderUploadedFiles(array $fileKeys): void
     {
@@ -924,7 +920,7 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
     /**
      * @return array<array{name: string, size: int, type: string, url: string, openableUrl?: string, downloadableUrl?: string} | null> | null
      */
-    #[Exposed]
+    #[ExposedLivewireMethod]
     #[Renderless]
     public function getUploadedFiles(): ?array
     {
@@ -1084,21 +1080,10 @@ class BaseFileUpload extends Field implements Contracts\HasNestedRecursiveValida
             return [];
         }
 
-        $statePath = $this->getStatePath();
-
-        if (filled($modelStatePath = $this->getModelRootContainer()->getStatePath())) {
-            $statePath = (string) str($statePath)->after("{$modelStatePath}.");
-        }
-
-        $attribute = explode('.', $statePath)[0];
-        $originalState = [
-            $attribute => str_contains($statePath, '.')
-                ? $record->getOriginal($attribute)
-                : $record->getOriginal($attribute, $record->getAttribute($attribute)),
-        ];
+        $attribute = $this->getName();
 
         return array_values(array_filter(
-            Arr::wrap(Arr::get($originalState, $statePath)),
+            Arr::wrap($record->getOriginal($attribute, $record->getAttribute($attribute))),
             static fn (mixed $path): bool => is_string($path) && filled($path),
         ));
     }

@@ -2,6 +2,6 @@
 
 return [
 
-    'title' => 'Կառավարել :label :relationship',
+    'title' => 'Խմբագրել :label :relationship',
 
 ];

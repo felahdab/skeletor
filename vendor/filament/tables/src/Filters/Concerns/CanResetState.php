@@ -7,7 +7,7 @@ use Closure;
 trait CanResetState
 {
     /**
-     * @var array<string, mixed> | Closure | null
+     * @var array<string, mixed>
      */
     protected array | Closure | null $resetState = null;
 

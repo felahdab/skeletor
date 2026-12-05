@@ -3,6 +3,7 @@
 namespace Filament\Support\Components;
 
 use Closure;
+use Filament\Support\Components\Contracts\HasEmbeddedView;
 use Filament\Support\View\ComponentAttributeBag as FilamentComponentAttributeBag;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
@@ -128,7 +129,7 @@ abstract class ViewComponent extends Component implements Htmlable
 
     public function toHtml(): string
     {
-        if ($this->hasView()) {
+        if ((! ($this instanceof HasEmbeddedView)) || $this->hasView()) {
             return $this->render()->render();
         }
 
@@ -141,11 +142,6 @@ abstract class ViewComponent extends Component implements Htmlable
         }
 
         return $this->toEmbeddedHtml();
-    }
-
-    public function toEmbeddedHtml(): string
-    {
-        return $this->render()->render();
     }
 
     public function getPublishedViewOverrideCheckPath(): ?string
@@ -166,30 +162,7 @@ abstract class ViewComponent extends Component implements Htmlable
 
         [$namespace, $name] = explode('::', $view, 2);
 
-        $relativePath = str_replace('.', '/', $name) . '.blade.php';
-
-        if (file_exists(resource_path('views/vendor/' . $namespace . '/' . $relativePath))) {
-            return true;
-        }
-
-        $viewFinder = app('view')->getFinder();
-
-        if (! ($viewFinder instanceof FileViewFinder)) {
-            return false;
-        }
-
-        $paths = $viewFinder->getHints()[$namespace] ?? [];
-
-        // Laravel registers the package's own views after its override paths.
-        array_pop($paths);
-
-        foreach ($paths as $path) {
-            if (file_exists($path . '/' . $relativePath)) {
-                return true;
-            }
-        }
-
-        return false;
+        return file_exists(resource_path('views/vendor/' . $namespace . '/' . str_replace('.', '/', $name) . '.blade.php'));
     }
 
     protected static function registerPublishedEmbeddedViewOverrideNamespace(string $view): void
@@ -243,8 +216,6 @@ abstract class ViewComponent extends Component implements Htmlable
     }
 
     /**
-     * @internal Never call or override this method. It is not part of the public API and may change in minor and patch releases.
-     *
      * @param  view-string  $view
      */
     protected function renderView(string $view): View

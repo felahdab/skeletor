@@ -3,7 +3,6 @@
 namespace Filament\Tables\Concerns;
 
 use Closure;
-use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Support\Services\RelationshipJoiner;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Contracts\Pagination\Paginator;
@@ -18,7 +17,6 @@ trait CanSummarizeRecords
     /**
      * @param  Model | array<string, mixed> | null  $lastRecord
      */
-    #[Unexposed]
     public function shouldRenderTrailingGroupedTableSummary(Model | array | null $lastRecord): bool
     {
         if ($lastRecord === null) {
@@ -68,13 +66,11 @@ trait CanSummarizeRecords
         return $group->getStringKey($nextPageFirstRecord) !== $group->getStringKey($lastRecord);
     }
 
-    #[Unexposed]
     public function getAllTableSummaryQuery(): ?Builder
     {
         return $this->getFilteredTableQuery();
     }
 
-    #[Unexposed]
     public function getPageTableSummaryQuery(): ?Builder
     {
         return $this->getFilteredSortedTableQuery()?->forPage(
@@ -86,7 +82,6 @@ trait CanSummarizeRecords
     /**
      * @return array<string, mixed>
      */
-    #[Unexposed]
     public function getTableSummarySelectedState(?Builder $query = null, ?Closure $modifyQueryUsing = null): array
     {
         if (! $query) {
@@ -131,7 +126,7 @@ trait CanSummarizeRecords
                 ? (string) str($columnName)->after('pivot.')->prepend('pivot_')
                 : 'pivot_' . $columnName;
             $isPivotColumn = $hasPivotColumns && collect($query->getQuery()->getColumns())
-                ->contains(fn (string $column): bool => str($column)->endsWith(" as {$pivotAlias}"));
+                ->contains(fn (string $col): bool => str($col)->endsWith(" as {$pivotAlias}"));
 
             // Use the pivot alias if this is a pivot column, otherwise qualify with the model's table
             $qualifiedAttribute = $isPivotColumn
@@ -139,7 +134,7 @@ trait CanSummarizeRecords
                 : $query->getModel()->qualifyColumn($columnName);
 
             foreach ($summarizers as $summarizer) {
-                if ($summarizer->hasQueryModificationCallback()) {
+                if ($summarizer->hasQueryModification()) {
                     continue;
                 }
 

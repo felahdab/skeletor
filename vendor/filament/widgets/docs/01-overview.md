@@ -171,30 +171,6 @@ Filament also checks `canView()` before a widget's `mount()` method runs, includ
 
 Keep sensitive work out of the widget's `boot()` and lazy `placeholder()` methods, which can run before this authorization check. If you need sensitive work in these methods, authorize it separately.
 
-## Customizing the loading placeholder
-
-Lazy widgets display a section containing a spinner and loading text until they load. You may replace the content with a custom Blade view, such as a skeleton, by overriding `getLoadingPlaceholder()` on the widget class:
-
-```php
-use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Contracts\View\View;
-
-public function getLoadingPlaceholder(): View | Htmlable | null
-{
-    return view('widgets.loading-placeholder');
-}
-```
-
-You may also return an `Illuminate\Support\HtmlString` containing trusted HTML, or `null` to use the default spinner and loading text. Filament preserves the widget's section, grid position, and accessible loading announcement. The custom content is decorative and hidden from assistive technologies, so it should not contain interactive controls.
-
-To change the reserved height, set `$placeholderHeight` on the widget class:
-
-```php
-protected ?string $placeholderHeight = '12rem';
-```
-
-You may still override Livewire's `placeholder()` method if you need to replace the entire placeholder view, including its outer section. In that case, your view is responsible for the loading announcement and grid layout.
-
 ## Table widgets
 
 You may easily add tables to your dashboard. Start by creating a widget with the command:
@@ -216,8 +192,6 @@ php artisan make:filament-widget BlogPostsOverview
 This command will create two files - a widget class in the `/Widgets` directory of the Filament directory, and a view in the `/widgets` directory of the Filament views directory.
 
 The class is a [Livewire component](https://livewire.laravel.com/docs/components), so any Livewire features are available to you. The Blade view can contain any HTML you like, and you can access any public Livewire properties in the view. You can also access the Livewire component instance in the view using `$this`.
-
-You can also render widgets with React, Vue, Svelte, or framework-free JavaScript. Add `--react`, `--vue`, `--svelte`, or `--js` to the command to generate a renderer instead of a Blade view. See [custom widgets](custom-widgets) for the renderer lifecycle, PHP props, and dashboard filter synchronization.
 
 ## Filtering widget data
 
@@ -261,9 +235,8 @@ In widget classes that require data from the filters, you need to add the `Inter
 ```php
 use App\Models\BlogPost;
 use Carbon\CarbonImmutable;
-use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
-use Filament\Widgets\StatsOverviewWidget\Stat;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Database\Eloquent\Builder;
 
 class BlogPostsOverview extends StatsOverviewWidget
@@ -276,7 +249,7 @@ class BlogPostsOverview extends StatsOverviewWidget
         $endDate = $this->pageFilters['endDate'] ?? null;
 
         return [
-            Stat::make(
+            StatsOverviewWidget\Stat::make(
                 label: 'Total posts',
                 value: BlogPost::query()
                     ->when($startDate, fn (Builder $query) => $query->whereDate('created_at', '>=', $startDate))

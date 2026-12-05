@@ -5,6 +5,10 @@ export default function selectFormComponent({
     canSelectPlaceholder,
     clearButtonLabel,
     errorMessage,
+    getOptionLabelUsing,
+    getOptionLabelsUsing,
+    getOptionsUsing,
+    getSearchResultsUsing,
     hasDynamicOptions,
     hasDynamicSearchResults,
     hasInitialNoOptionsMessage,
@@ -51,30 +55,10 @@ export default function selectFormComponent({
                 clearButtonLabel,
                 element: this.$refs.select,
                 errorMessage,
-                getOptionLabelUsing: () =>
-                    this.$callSchemaComponentMethod(
-                        'getOptionLabel',
-                        {},
-                        { async: true },
-                    ),
-                getOptionLabelsUsing: () =>
-                    this.$callSchemaComponentMethod(
-                        'getOptionLabelsForJs',
-                        {},
-                        { async: true },
-                    ),
-                getOptionsUsing: () =>
-                    this.$callSchemaComponentMethod(
-                        'getOptionsForJs',
-                        {},
-                        { async: true },
-                    ),
-                getSearchResultsUsing: (search) =>
-                    this.$callSchemaComponentMethod(
-                        'getSearchResultsForJs',
-                        { search },
-                        { async: true },
-                    ),
+                getOptionLabelUsing,
+                getOptionLabelsUsing,
+                getOptionsUsing,
+                getSearchResultsUsing,
                 hasDynamicOptions,
                 hasDynamicSearchResults,
                 hasInitialNoOptionsMessage,
@@ -138,12 +122,6 @@ export default function selectFormComponent({
                     }
                 })
             })
-
-            this.$dispatch('async-component-ready')
-
-            if (isAutofocused) {
-                this.$nextTick(() => this.select?.selectButton.focus())
-            }
         },
 
         destroy() {

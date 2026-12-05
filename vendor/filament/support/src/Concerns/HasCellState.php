@@ -39,19 +39,19 @@ trait HasCellState
      */
     protected array $cachedRelatedRecords = [];
 
-    protected ?bool $cachedHasMultipleRelationship = null;
+    protected ?bool $hasMultipleRelationshipCache = null;
 
-    protected ?Relation $cachedRelationship = null;
+    protected ?Relation $relationshipCache = null;
 
-    protected ?bool $cachedHasRelationship = null;
+    protected ?bool $hasRelationshipCache = null;
 
-    protected ?string $cachedRelationshipName = null;
+    protected ?string $relationshipNameCache = null;
 
-    protected ?string $cachedFullAttributeName = null;
+    protected ?string $fullAttributeNameCache = null;
 
-    protected ?string $cachedAttributeName = null;
+    protected ?string $attributeNameCache = null;
 
-    protected ?bool $cachedHasNestedMorphToRelationship = null;
+    protected ?bool $hasNestedMorphToRelationshipCache = null;
 
     public function inverseRelationship(?string $name): static
     {
@@ -237,21 +237,21 @@ trait HasCellState
 
     public function hasRelationship(Model $record): bool
     {
-        if (isset($this->cachedHasRelationship)) {
-            return $this->cachedHasRelationship;
+        if (isset($this->hasRelationshipCache)) {
+            return $this->hasRelationshipCache;
         }
 
         $name = $this->getName();
 
         if (! str($name)->contains('.')) {
-            return $this->cachedHasRelationship = false;
+            return $this->hasRelationshipCache = false;
         }
 
         if ($record->hasAttribute((string) str($name)->before('.'))) {
-            return $this->cachedHasRelationship = false;
+            return $this->hasRelationshipCache = false;
         }
 
-        return $this->cachedHasRelationship = $record->isRelation((string) str($name)->before('.'));
+        return $this->hasRelationshipCache = $record->isRelation((string) str($name)->before('.'));
     }
 
     /**
@@ -266,8 +266,8 @@ trait HasCellState
     {
         $hasNestedMorphToRelationship = $this->hasNestedMorphToRelationship($record);
 
-        if ($this->cachedRelationship && (! $hasNestedMorphToRelationship)) {
-            return $this->cachedRelationship;
+        if ($this->relationshipCache && (! $hasNestedMorphToRelationship)) {
+            return $this->relationshipCache;
         }
 
         if (isset($relationshipName)) {
@@ -275,7 +275,7 @@ trait HasCellState
         } else {
             $name = $this->getName();
 
-            if (! str_contains($name, '.')) {
+            if (! str($name)->contains('.')) {
                 return null;
             }
 
@@ -302,15 +302,15 @@ trait HasCellState
             return $relationship;
         }
 
-        return $this->cachedRelationship = $relationship;
+        return $this->relationshipCache = $relationship;
     }
 
     public function hasMultipleRelationship(Model $record): bool
     {
         $hasNestedMorphToRelationship = $this->hasNestedMorphToRelationship($record);
 
-        if (isset($this->cachedHasMultipleRelationship) && (! $hasNestedMorphToRelationship)) {
-            return $this->cachedHasMultipleRelationship;
+        if (isset($this->hasMultipleRelationshipCache) && (! $hasNestedMorphToRelationship)) {
+            return $this->hasMultipleRelationshipCache;
         }
 
         $hasMultipleRelationship = false;
@@ -343,7 +343,7 @@ trait HasCellState
             return $hasMultipleRelationship;
         }
 
-        return $this->cachedHasMultipleRelationship = $hasMultipleRelationship;
+        return $this->hasMultipleRelationshipCache = $hasMultipleRelationship;
     }
 
     /**
@@ -404,14 +404,14 @@ trait HasCellState
     {
         $hasNestedMorphToRelationship = $this->hasNestedMorphToRelationship($record);
 
-        if (($this->cachedAttributeName !== null) && (! $hasNestedMorphToRelationship)) {
-            return $this->cachedAttributeName;
+        if (($this->attributeNameCache !== null) && (! $hasNestedMorphToRelationship)) {
+            return $this->attributeNameCache;
         }
 
         $name = $this->getName();
 
         if (! str($name)->contains('.')) {
-            return $this->cachedAttributeName = $name;
+            return $this->attributeNameCache = $name;
         }
 
         $nameParts = explode('.', $name);
@@ -436,21 +436,21 @@ trait HasCellState
             return $attributeName;
         }
 
-        return $this->cachedAttributeName = $attributeName;
+        return $this->attributeNameCache = $attributeName;
     }
 
     public function getFullAttributeName(Model $record): string
     {
         $hasNestedMorphToRelationship = $this->hasNestedMorphToRelationship($record);
 
-        if (($this->cachedFullAttributeName !== null) && (! $hasNestedMorphToRelationship)) {
-            return $this->cachedFullAttributeName;
+        if (($this->fullAttributeNameCache !== null) && (! $hasNestedMorphToRelationship)) {
+            return $this->fullAttributeNameCache;
         }
 
         $name = $this->getName();
 
         if (! str($name)->contains('.')) {
-            return $this->cachedFullAttributeName = $name;
+            return $this->fullAttributeNameCache = $name;
         }
 
         $nameParts = explode('.', $name);
@@ -475,7 +475,7 @@ trait HasCellState
             return $fullAttributeName;
         }
 
-        return $this->cachedFullAttributeName = $fullAttributeName;
+        return $this->fullAttributeNameCache = $fullAttributeName;
     }
 
     public function getInverseRelationshipName(Model $record): string
@@ -533,8 +533,8 @@ trait HasCellState
     {
         $hasNestedMorphToRelationship = $this->hasNestedMorphToRelationship($record);
 
-        if (($this->cachedRelationshipName !== null) && (! $hasNestedMorphToRelationship)) {
-            return $this->cachedRelationshipName;
+        if (($this->relationshipNameCache !== null) && (! $hasNestedMorphToRelationship)) {
+            return $this->relationshipNameCache;
         }
 
         $name = $this->getName();
@@ -567,7 +567,7 @@ trait HasCellState
             return $relationshipName;
         }
 
-        return $this->cachedRelationshipName = $relationshipName;
+        return $this->relationshipNameCache = $relationshipName;
     }
 
     /**
@@ -579,14 +579,14 @@ trait HasCellState
      */
     public function hasNestedMorphToRelationship(Model $record): bool
     {
-        if (isset($this->cachedHasNestedMorphToRelationship)) {
-            return $this->cachedHasNestedMorphToRelationship;
+        if (isset($this->hasNestedMorphToRelationshipCache)) {
+            return $this->hasNestedMorphToRelationshipCache;
         }
 
         $name = $this->getName();
 
         if (! str($name)->contains('.')) {
-            return $this->cachedHasNestedMorphToRelationship = false;
+            return $this->hasNestedMorphToRelationshipCache = false;
         }
 
         $nameParts = explode('.', $name);
@@ -606,13 +606,13 @@ trait HasCellState
             $relationship = $record->{$namePart}();
 
             if ($relationship instanceof MorphTo) {
-                return $this->cachedHasNestedMorphToRelationship = ($namePartIndex < $lastNamePartIndex);
+                return $this->hasNestedMorphToRelationshipCache = ($namePartIndex < $lastNamePartIndex);
             }
 
             $record = $relationship->getRelated();
         }
 
-        return $this->cachedHasNestedMorphToRelationship = false;
+        return $this->hasNestedMorphToRelationshipCache = false;
     }
 
     protected function cacheState(Closure $state): mixed
@@ -660,10 +660,6 @@ trait HasCellState
         }
 
         if ($this instanceof Column) {
-            if ($this->cachedStateCacheKey !== null) {
-                return $this->cachedStateCacheKey;
-            }
-
             if (
                 ($record instanceof Model) &&
                 blank($record->getKey()) &&
@@ -682,15 +678,7 @@ trait HasCellState
         return (string) $record->getKey();
     }
 
-    /**
-     * @deprecated Use `getStateUsingCallback()` instead.
-     */
     public function getGetStateUsingCallback(): mixed
-    {
-        return $this->getStateUsingCallback();
-    }
-
-    public function getStateUsingCallback(): mixed
     {
         return $this->getStateUsing;
     }
