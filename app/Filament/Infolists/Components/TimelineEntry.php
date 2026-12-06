@@ -387,10 +387,9 @@ class TimelineEntry extends ViewEntry
 
         for ($column = 2; $column <= $columns + 1; $column++) {
             $sheet->getColumnDimension($this->excelColumnName($column))->setWidth(
-                in_array($data['timelinePeriod'], ['day', 'year'], true)
-                    || $data['timelineDisplayMode'] === 'week-by-day'
-                    ? 0.3
-                    : 3.5,
+                $data['timelineDisplayMode'] === 'week-by-day' || $data['timelinePeriod'] === 'day'
+                    ? 1.5
+                    : ($data['timelinePeriod'] === 'year' ? 1 : 3.5),
             );
         }
 

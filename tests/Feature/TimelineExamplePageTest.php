@@ -106,7 +106,7 @@ it('exports the selected timeline as a color-filled Excel workbook', function ()
         $sheet = $workbook->getActiveSheet();
 
         expect($sheet->getCell('B1')->getValue())->toBe($year)
-            ->and($sheet->getColumnDimension('B')->getWidth())->toBe(0.3)
+            ->and($sheet->getColumnDimension('B')->getWidth())->toBe(1.0)
             ->and($sheet->getCell('AP5')->getStyle()->getFill()->getStartColor()->getARGB())->toBe('FF06B6D4')
             ->and($sheet->getCell('AP5')->getValue())->toBe('AT1 — modernisation — Études et préparation des travaux')
             ->and($sheet->getCell('A5')->getValue())->toBeNull()
@@ -139,6 +139,7 @@ it('exports the week-by-day timeline with hourly columns and colored activities'
         $sheet = $workbook->getActiveSheet();
 
         expect($sheet->getCell('B2')->getValue())->toBe('00:00')
+            ->and($sheet->getColumnDimension('B')->getWidth())->toBe(1.5)
             ->and($sheet->getMergeCells())->toContain('B2:M2')
             ->and($sheet->getCell('CW4')->getStyle()->getFill()->getStartColor()->getARGB())->toBe('FF06B6D4')
             ->and($sheet->getCell('CW4')->getValue())->toBe('Briefing de quart — Consignes et situation opérationnelle')
