@@ -7,6 +7,7 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Url;
 
 class TimelineExample extends Page
 {

@@ -48,7 +48,7 @@ class TimelineEntry extends ViewEntry
         'green' => '#22c55e',
         'olive' => '#849500',
         'pink' => '#e879d3',
-        'purple' => '#7e22ce',
+        'purple' => '#7e22ceaf',
         'red' => '#ef4444',
         'amber' => '#f59e0b',
         'gray' => '#6b7280',

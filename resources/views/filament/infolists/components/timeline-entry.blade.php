@@ -281,15 +281,18 @@
         .dark .fi-timeline-bar-start, .dark .fi-timeline-bar-end { color: #d1d5db; }
         .fi-timeline-bar-start { left: 0; transform: translateX(-100%); }
         .fi-timeline-bar-end { right: 0; transform: translateX(100%); }
-        .fi-timeline-bar-content { flex: none; overflow: visible; padding-inline: .25rem; white-space: nowrap; }
+        .fi-timeline-bar-content { flex: none; overflow: visible; padding-inline: .25rem; color: #1f2937; white-space: nowrap; }
+        .dark .fi-timeline-bar-content { color: #f9fafb; }
         .fi-timeline-subevent-bar { position: absolute; z-index: 2; display: block; min-width: 1px; height: var(--fi-timeline-subevent-thickness); background: var(--fi-timeline-event-color); }
         .fi-timeline-comments { position: absolute; left: 0; display: grid; grid-template-rows: repeat(3, 14px); }
         .fi-timeline-comments > span { white-space: nowrap; }
         .fi-timeline-milestone { transform: translateX(-.4rem); }
         .fi-timeline-diamond { width: .5rem; height: .5rem; flex: none; transform: rotate(45deg); background: var(--fi-timeline-event-color); }
-        .fi-timeline-event-label { padding-inline: .25rem; font-weight: 600; }
+        .fi-timeline-event-label { padding-inline: .25rem; color: #1f2937; font-weight: 600; }
+        .dark .fi-timeline-event-label { color: #f9fafb; }
         .fi-timeline-note { display: block; color: var(--fi-timeline-event-color); font-weight: 600; white-space: nowrap; }
-        .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: nowrap; }
+        .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: #1f2937; font-size: .65rem; line-height: 1.15; white-space: nowrap; }
+        .dark .fi-timeline-description { color: #f9fafb; }
         .fi-timeline-empty { padding: 1rem; text-align: center; }
         .fi-timeline-navigation { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
         .fi-timeline-navigation-arrows, .fi-timeline-period-options { display: flex; flex-wrap: wrap; gap: .375rem; }

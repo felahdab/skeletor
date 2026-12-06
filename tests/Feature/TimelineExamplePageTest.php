@@ -57,6 +57,12 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSeeHtml('fi-timeline-subevent-bar')
         ->assertSeeHtml('--fi-timeline-subevent-thickness: 3px')
         ->assertSeeHtml('--fi-timeline-event-color: #22c55e')
+        ->assertSeeHtml('.fi-timeline-event-label { padding-inline: .25rem; color: #1f2937;')
+        ->assertSeeHtml('.dark .fi-timeline-event-label { color: #f9fafb; }')
+        ->assertSeeHtml('.fi-timeline-bar-content { flex: none; overflow: visible; padding-inline: .25rem; color: #1f2937;')
+        ->assertSeeHtml('.dark .fi-timeline-bar-content { color: #f9fafb; }')
+        ->assertSeeHtml('.fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: #1f2937;')
+        ->assertSeeHtml('.dark .fi-timeline-description { color: #f9fafb; }')
         ->assertSeeHtml('fi-timeline-milestone')
         ->assertSeeHtml('fi-timeline-note');
 });
