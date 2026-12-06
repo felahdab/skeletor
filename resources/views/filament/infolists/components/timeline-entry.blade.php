@@ -1,4 +1,5 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
+    <div class="fi-timeline-container">
     <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
         <div class="fi-timeline-canvas">
             <div class="fi-timeline-heading">
@@ -60,7 +61,7 @@
                                     @if ($event['comments'] !== [])
                                         <span class="fi-timeline-comments" style="top: calc(100% + {{ $event['commentsOffset'] }}px);">
                                             @foreach ($event['comments'] as $comment)
-                                                <span style="color: {{ $comment['color'] }};">{{ $comment['text'] }}</span>
+                                                <span style="color: {{ $comment['color'] }};">@if ($comment['text'] !== '')<strong>{{ $comment['label'] }} :</strong> {{ $comment['text'] }}@endif</span>
                                             @endforeach
                                         </span>
                                     @endif
@@ -78,7 +79,7 @@
                                     @if ($event['comments'] !== [])
                                         <span class="fi-timeline-comments" style="top: calc(100% + {{ $event['commentsOffset'] }}px);">
                                             @foreach ($event['comments'] as $comment)
-                                                <span style="color: {{ $comment['color'] }};">{{ $comment['text'] }}</span>
+                                                <span style="color: {{ $comment['color'] }};">@if ($comment['text'] !== '')<strong>{{ $comment['label'] }} :</strong> {{ $comment['text'] }}@endif</span>
                                             @endforeach
                                         </span>
                                     @endif
@@ -105,7 +106,7 @@
                                     @if ($event['comments'] !== [])
                                         <span class="fi-timeline-comments" style="top: calc(100% + {{ $event['commentsOffset'] }}px);">
                                             @foreach ($event['comments'] as $comment)
-                                                <span style="color: {{ $comment['color'] }};">{{ $comment['text'] }}</span>
+                                                <span style="color: {{ $comment['color'] }};">@if ($comment['text'] !== '')<strong>{{ $comment['label'] }} :</strong> {{ $comment['text'] }}@endif</span>
                                             @endforeach
                                         </span>
                                     @endif
@@ -117,6 +118,59 @@
             @empty
                 <div class="fi-timeline-empty">Aucun événement à afficher.</div>
             @endforelse
+        </div>
+    </div>
+
+    <div class="fi-timeline-legend rounded-lg border border-gray-200 dark:border-gray-700">
+        <h3 class="fi-timeline-legend-title">Légende</h3>
+        <div class="fi-timeline-legend-content">
+            <div class="fi-timeline-legend-conventions">
+                <section>
+                    <h4>Sous-événements</h4>
+                    @forelse ($timelineSubeventStyles as $type => $style)
+                        <div class="fi-timeline-legend-item">
+                            <span
+                                class="fi-timeline-legend-line"
+                                style="background: {{ $style['color'] }}; height: {{ $style['thickness'] }};"
+                            ></span>
+                            <span>{{ $type }} — {{ $style['thickness'] }}</span>
+                        </div>
+                    @empty
+                        <p>Aucun type de sous-événement configuré.</p>
+                    @endforelse
+                </section>
+                <section>
+                    <h4>Types de commentaires</h4>
+                    @foreach ($timelineCommentLabels as $index => $label)
+                        <div class="fi-timeline-legend-item">
+                            <span class="fi-timeline-legend-swatch" style="background: {{ $timelineCommentColors[$index] }};"></span>
+                            <span>{{ $label }}</span>
+                        </div>
+                    @endforeach
+                </section>
+            </div>
+
+            <section class="fi-timeline-legend-preview">
+                <h4>Exemple générique d’événement</h4>
+                <div class="fi-timeline-legend-example">
+                    <div class="fi-timeline-legend-main-bar">Évènement principal</div>
+                    <div class="fi-timeline-legend-subevents">
+                        @foreach ($timelineLegendSubeventStyles as $index => $style)
+                            <span
+                                style="left: {{ $index === 0 ? 8 : 32 }}%; width: {{ $index === 0 ? 48 : 56 }}%; top: {{ $index * 14 }}px; height: {{ $style['thickness'] }}; background: {{ $style['color'] }};"
+                            ></span>
+                        @endforeach
+                    </div>
+                    <div class="fi-timeline-legend-comments">
+                        @foreach ($timelineCommentLabels as $index => $label)
+                            <div>
+                                <span class="fi-timeline-legend-swatch" style="background: {{ $timelineCommentColors[$index] }};"></span>
+                                <span><strong>{{ $label }} :</strong> Exemple de commentaire</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 
@@ -156,5 +210,23 @@
         .fi-timeline-note { display: block; color: var(--fi-timeline-event-color); font-weight: 600; white-space: nowrap; }
         .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: nowrap; }
         .fi-timeline-empty { padding: 1rem; text-align: center; }
+        .fi-timeline-legend { margin-top: .75rem; padding: 1rem; color: #374151; font-size: .75rem; }
+        .dark .fi-timeline-legend { color: #d1d5db; }
+        .fi-timeline-legend-title { margin: 0 0 .75rem; font-size: .875rem; font-weight: 600; }
+        .fi-timeline-legend-content { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(20rem, 1.5fr); gap: 1rem; }
+        .fi-timeline-legend-conventions { display: grid; gap: .75rem; align-content: start; }
+        .fi-timeline-legend h4 { margin: 0 0 .35rem; font-size: .75rem; font-weight: 600; }
+        .fi-timeline-legend-item { display: flex; align-items: center; gap: .5rem; min-height: 1.25rem; }
+        .fi-timeline-legend-swatch { display: inline-block; width: .65rem; height: .65rem; flex: none; border-radius: 9999px; }
+        .fi-timeline-legend-line { display: inline-block; width: 2rem; flex: none; }
+        .fi-timeline-legend-example { min-width: 20rem; padding: .75rem; border-radius: .375rem; background: #f9fafb; }
+        .dark .fi-timeline-legend-example { background: #111827; }
+        .fi-timeline-legend-main-bar { width: 13rem; height: 1rem; padding-inline: .35rem; background: #0ea5e9; color: white; font-weight: 600; line-height: 1rem; }
+        .fi-timeline-legend-subevents { position: relative; width: 13rem; height: 2rem; }
+        .fi-timeline-legend-subevents > span { position: absolute; display: block; min-width: 1px; }
+        .fi-timeline-legend-comments { display: grid; grid-template-rows: repeat(3, 1.25rem); }
+        .fi-timeline-legend-comments > div { display: flex; align-items: center; gap: .4rem; white-space: nowrap; }
+        @media (max-width: 640px) { .fi-timeline-legend-content { grid-template-columns: 1fr; } }
     </style>
+    </div>
 </x-filament-infolists::entry-wrapper>

@@ -27,6 +27,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('planning')
                             ->year(now()->year)
                             ->commentColors(['red', 'green', 'purple'])
+                            ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
                                 'study' => ['color' => 'green', 'thickness' => 'small'],
                                 'work' => ['color' => 'purple', 'thickness' => 'medium'],
@@ -40,6 +41,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('activites_a_bord')
                             ->period('day', now())
                             ->commentColors(['red', 'green', 'purple'])
+                            ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
                                 'briefing' => ['color' => 'green', 'thickness' => 'small'],
                                 'exercise' => ['color' => 'red', 'thickness' => 'medium'],

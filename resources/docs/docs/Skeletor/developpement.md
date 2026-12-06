@@ -47,6 +47,7 @@ use App\Filament\Infolists\Components\TimelineEntry;
 TimelineEntry::make('planning')
     ->period('year', 2025)
     ->commentColors(['red', 'green', 'purple'])
+    ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
     ->subeventStyles([
         'briefing' => ['color' => 'green', 'thickness' => 'small'],
         'work' => ['color' => 'purple', 'thickness' => 'medium'],
@@ -103,7 +104,7 @@ Les dates et heures doivent être comprises par Carbon. `start` et `end` défini
 
 Une barre peut comporter un tableau `subevents`. Chaque sous-événement doit définir son propre `start`, `end` et `type`; ses dates doivent rester dans les limites de l'intervalle de la barre parente. Il ne doit pas définir de `label`. Configurez chaque type utilisé par `->subeventStyles()` au niveau de la timeline, avec une couleur de la palette et une épaisseur `small`, `medium` ou `large`. Par exemple, `briefing => ['color' => 'green', 'thickness' => 'small']` donne aux sous-événements de type `briefing` une barre verte et fine. Les barres qui se chevauchent sont automatiquement réparties sur des lignes distinctes. Le style n'est pas configurable par événement, ce qui conserve une représentation cohérente de chaque type.
 
-Chaque événement peut définir jusqu'à trois `comments`. Ils sont affichés sous la barre sur trois lignes distinctes. La méthode `->commentColors(['red', 'green', 'purple'])` définit globalement les couleurs respectives de la première, deuxième et troisième ligne; si moins de trois commentaires sont fournis, les lignes restantes sont laissées vides. Les couleurs doivent appartenir à la palette du composant. Les libellés, dates, commentaires et descriptions de la chronologie restent sur une seule ligne et peuvent dépasser des barres pour rester lisibles.
+Chaque événement peut définir jusqu'à trois `comments`. Ils sont affichés sous la barre sur trois lignes distinctes, avec le nom du type de commentaire et son texte. `->commentLabels(['Planning', 'Responsable', 'Compte rendu'])` définit globalement les noms des trois types, dans le même ordre que les commentaires; `->commentColors(['red', 'green', 'purple'])` définit les couleurs correspondantes. Il faut configurer exactement trois noms non vides et trois couleurs valides. Si moins de trois commentaires sont fournis, les lignes restantes sont laissées vides. La légende située sous la chronologie récapitule les styles de sous-événements et les types de commentaires, avec un exemple générique. Les libellés, dates, commentaires et descriptions de la chronologie restent sur une seule ligne et peuvent dépasser des barres pour rester lisibles.
 
 Pour une chronologie journalière, la position et la durée sont calculées à partir des heures saisies. Une activité de quinze minutes peut ainsi être déclarée comme suit:
 

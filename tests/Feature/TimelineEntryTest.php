@@ -151,6 +151,7 @@ it('displays three event comments using timeline-wide colors', function () {
     $entry = TimelineEntry::make('schedule')
         ->year(2025)
         ->commentColors(['red', 'green', 'purple'])
+        ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
         ->state([
             [
                 'label' => 'Équipe',
@@ -168,9 +169,22 @@ it('displays three event comments using timeline-wide colors', function () {
     $event = $entry->getViewData()['timelineRows'][0]['events'][0];
 
     expect(count($event['comments']))->toBe(3)
+        ->and(array_column($event['comments'], 'label'))->toBe(['Planning', 'Responsable', 'Compte rendu'])
         ->and(array_column($event['comments'], 'text'))->toBe(['Commentaire un', 'Commentaire deux', 'Commentaire trois'])
         ->and(array_column($event['comments'], 'color'))->toBe(['#ef4444', '#22c55e', '#7e22ce']);
 });
+
+it('requires exactly three non-empty comment labels', function (array $labels) {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->commentLabels($labels)
+        ->state([])
+        ->getViewData();
+})->with([
+    'too few labels' => [['Prévision', 'Action']],
+    'empty label' => [['Prévision', '', 'Bilan']],
+    'associative labels' => [['first' => 'Prévision', 'second' => 'Action', 'third' => 'Bilan']],
+])->throws(\InvalidArgumentException::class, 'A timeline must define exactly three non-empty comment labels.');
 
 it('keeps three comment rows when an event supplies fewer comments', function () {
     $event = TimelineEntry::make('schedule')

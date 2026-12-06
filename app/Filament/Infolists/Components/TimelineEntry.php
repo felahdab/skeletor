@@ -18,6 +18,8 @@ class TimelineEntry extends ViewEntry
 
     protected array | Closure $commentColors = ['red', 'green', 'purple'];
 
+    protected array | Closure $commentLabels = ['Commentaire 1', 'Commentaire 2', 'Commentaire 3'];
+
     protected array | Closure $subeventStyles = [];
 
     private const COLORS = [
@@ -58,6 +60,16 @@ class TimelineEntry extends ViewEntry
     }
 
     /**
+     * @param  array<int, string> | Closure  $labels
+     */
+    public function commentLabels(array | Closure $labels): static
+    {
+        $this->commentLabels = $labels;
+
+        return $this;
+    }
+
+    /**
      * @param  array<string, array{color: string, thickness: string}> | Closure  $styles
      */
     public function subeventStyles(array | Closure $styles): static
@@ -93,7 +105,17 @@ class TimelineEntry extends ViewEntry
         [$periodStart, $periodEnd] = $this->getPeriodBounds($period, $anchor);
         $periodSeconds = $periodStart->diffInSeconds($periodEnd);
         $commentColors = $this->validateCommentColors($this->evaluate($this->commentColors));
+        $commentLabels = $this->validateCommentLabels($this->evaluate($this->commentLabels));
         $subeventStyles = $this->prepareSubeventStyles($this->evaluate($this->subeventStyles));
+        $legendSubeventStyles = array_values($subeventStyles);
+
+        if ($legendSubeventStyles === []) {
+            $legendSubeventStyles[] = ['color' => self::COLORS['gray'], 'thickness' => '3px'];
+        }
+
+        if (count($legendSubeventStyles) === 1) {
+            $legendSubeventStyles[] = $legendSubeventStyles[0];
+        }
 
         return [
             ...parent::getViewData(),
@@ -101,9 +123,12 @@ class TimelineEntry extends ViewEntry
             'timelineHeading' => $this->getPeriodHeading($period, $anchor),
             'timelineQuarters' => $period === 'year' ? $this->getQuarters($periodStart, $periodSeconds) : [],
             'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
-            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period, $commentColors, $subeventStyles),
+            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period, $commentColors, $commentLabels, $subeventStyles),
             'timelineColors' => self::COLORS,
             'timelineCommentColors' => array_map(fn (string $color): string => self::COLORS[$color], $commentColors),
+            'timelineCommentLabels' => $commentLabels,
+            'timelineSubeventStyles' => $subeventStyles,
+            'timelineLegendSubeventStyles' => array_slice($legendSubeventStyles, 0, 2),
         ];
     }
 
@@ -158,6 +183,25 @@ class TimelineEntry extends ViewEntry
         }
 
         return $colors;
+    }
+
+    private function validateCommentLabels(mixed $labels): array
+    {
+        if (
+            ! is_array($labels)
+            || ! array_is_list($labels)
+            || count($labels) !== 3
+        ) {
+            throw new InvalidArgumentException('A timeline must define exactly three non-empty comment labels.');
+        }
+
+        foreach ($labels as $label) {
+            if (! is_string($label) || trim($label) === '') {
+                throw new InvalidArgumentException('A timeline must define exactly three non-empty comment labels.');
+            }
+        }
+
+        return array_map(fn (string $label): string => trim($label), $labels);
     }
 
     private function inferDate(array $rows): DateTimeInterface | string
@@ -269,6 +313,7 @@ class TimelineEntry extends ViewEntry
         int $periodSeconds,
         string $period,
         array $commentColors,
+        array $commentLabels,
         array $subeventStyles,
     ): array
     {
@@ -382,6 +427,7 @@ class TimelineEntry extends ViewEntry
                         ? []
                         : array_map(
                             fn (string $comment, int $index): array => [
+                                'label' => $commentLabels[$index],
                                 'text' => $comment,
                                 'color' => self::COLORS[$commentColors[$index]],
                             ],
