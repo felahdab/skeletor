@@ -216,6 +216,13 @@ class TimelineEntry extends ViewEntry
             throw new InvalidArgumentException('Timeline period options cannot contain duplicates.');
         }
 
+        $periodOrder = ['day', 'week', 'month', 'year'];
+
+        usort(
+            $periods,
+            fn (string $first, string $second): int => array_search($first, $periodOrder, true) <=> array_search($second, $periodOrder, true),
+        );
+
         return $periods;
     }
 

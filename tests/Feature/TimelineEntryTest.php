@@ -120,7 +120,7 @@ it('allows only the developer-configured period options', function () {
     $entry = TimelineEntry::make('schedule')
         ->period('week', '2026-03-15')
         ->periodStatePath('date')
-        ->periodOptions(['week', 'month'], 'period')
+        ->periodOptions(['month', 'week'], 'period')
         ->state([]);
     $entry->container(Schema::make($livewire));
 
@@ -132,6 +132,23 @@ it('allows only the developer-configured period options', function () {
         ->and($weekViewData['timelinePeriodOptions']['current'])->toBe('week')
         ->and($monthViewData['timelinePeriod'])->toBe('month')
         ->and($monthViewData['timelineHeading'])->toBe('mars 2026');
+});
+
+it('orders available periods from smallest to largest', function () {
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+        public string $period = 'year';
+    };
+
+    $entry = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->periodOptions(['year', 'month', 'day', 'week'], 'period')
+        ->state([]);
+    $entry->container(Schema::make($livewire));
+
+    expect($entry->getViewData()['timelinePeriodOptions']['options'])->toBe(['day', 'week', 'month', 'year']);
 });
 
 it('uses an integer year as the anchor when switching to month period', function () {
