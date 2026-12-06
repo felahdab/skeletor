@@ -102,6 +102,22 @@ class TimelineArrowEntry extends ViewEntry
         $periodSeconds = $periodStart->diffInSeconds($periodEnd);
         $commentColors = $this->validateArrowCommentColors($this->evaluate($this->commentColors));
         $commentLabels = $this->validateArrowCommentLabels($this->evaluate($this->commentLabels));
+        $timelineRows = $this->prepareArrowRows(
+            $rows,
+            $period,
+            $periodStart,
+            $periodEnd,
+            $periodSeconds,
+            $commentColors,
+            $commentLabels,
+        );
+        $timelineColors = TimelineColorPalette::COLORS;
+
+        foreach ($timelineRows as $row) {
+            foreach ($row['events'] as $event) {
+                $timelineColors[$event['color']] ??= $event['color'];
+            }
+        }
 
         return [
             ...parent::getViewData(),
@@ -110,16 +126,8 @@ class TimelineArrowEntry extends ViewEntry
             'timelinePeriodStart' => $periodStart,
             'timelinePeriodEnd' => $periodEnd,
             'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
-            'timelineRows' => $this->prepareArrowRows(
-                $rows,
-                $period,
-                $periodStart,
-                $periodEnd,
-                $periodSeconds,
-                $commentColors,
-                $commentLabels,
-            ),
-            'timelineColors' => TimelineColorPalette::COLORS,
+            'timelineRows' => $timelineRows,
+            'timelineColors' => $timelineColors,
             'timelineEventLaneHeight' => self::LANE_HEIGHT,
             'timelineNavigation' => $this->periodStatePath === null ? null : [
                 'statePath' => $this->periodStatePath,
@@ -160,7 +168,7 @@ class TimelineArrowEntry extends ViewEntry
                 $startValue = $event['start'] ?? throw new InvalidArgumentException('Each arrow event must have a start date.');
                 $endValue = $event['end'] ?? throw new InvalidArgumentException('Each arrow event must have an end date.');
                 $label = $event['label'] ?? throw new InvalidArgumentException('Each arrow event must have a label.');
-                $color = $event['color'] ?? 'blue';
+                $color = empty($event['color']) ?  'blue' : $event['color'];
                 $comments = $event['comments'] ?? [];
 
                 if ((! is_string($startValue) && ! $startValue instanceof DateTimeInterface)
@@ -172,7 +180,11 @@ class TimelineArrowEntry extends ViewEntry
                     throw new InvalidArgumentException('Arrow event labels must be non-empty strings.');
                 }
 
-                if (! is_string($color) || ! array_key_exists($color, TimelineColorPalette::COLORS)) {
+                if (! is_string($color) || (
+                    ! array_key_exists($color, TimelineColorPalette::COLORS)
+                    && preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/iD', $color) !== 1
+                )) {
+                    ddd($color);
                     throw new InvalidArgumentException('Arrow event color is not supported.');
                 }
 
