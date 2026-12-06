@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Infolists\Components\TimelineArrowEntry;
 use App\Filament\Infolists\Components\TimelineEntry;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
@@ -36,6 +37,10 @@ class TimelineExample extends Page
     public ?string $monthlyPlanningDate = null;
 
     public ?string $monthlyPlanningPeriod = null;
+
+    public ?string $arrowTimelineDate = null;
+
+    public ?string $arrowTimelinePeriod = null;
 
     public function content(Schema $schema): Schema
     {
@@ -122,6 +127,17 @@ class TimelineExample extends Page
                                 'verification' => ['color' => 'green', 'thickness' => 'small'],
                             ])
                             ->state($this->getMonthlyPlanningRows()),
+                    ]),
+                Section::make('Chronologie avec flèches')
+                    ->description('Les périodes d’activité sont représentées par des flèches à deux pointes, avec jusqu’à deux commentaires.')
+                    ->schema([
+                        TimelineArrowEntry::make('chronologie_fleches')
+                            ->period('month', now())
+                            ->periodStatePath('arrowTimelineDate')
+                            ->periodOptions(['month', 'year'], 'arrowTimelinePeriod')
+                            ->commentColors(['red', 'green'])
+                            ->commentLabels(['Responsable', 'Compte rendu'])
+                            ->state($this->getArrowTimelineRows()),
                     ]),
             ]);
     }
@@ -344,6 +360,42 @@ class TimelineExample extends Page
                         'type' => 'milestone',
                         'label' => 'Revue mensuelle',
                         'color' => 'purple',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<array{label: string, events: array<array<string, int|string|array>>}>
+     */
+    private function getArrowTimelineRows(): array
+    {
+        $weekStart = now()->startOfMonth();
+
+        return [
+            [
+                'label' => 'Équipe de conduite',
+                'events' => [
+                    [
+                        'start' => $weekStart->copy()->addDay(2)->setTime(8, 0)->toDateTimeString(),
+                        'end' => $weekStart->copy()->addDay(6)->setTime(10, 30)->toDateTimeString(),
+                        'label' => 'Préparation de la manœuvre',
+                        'color' => 'cyan',
+                        'comments' => ['Officier de quart', 'Briefing terminé'],
+                    ],
+                    [
+                        'start' => $weekStart->copy()->addDays(8)->setTime(13, 0)->toDateTimeString(),
+                        'end' => $weekStart->copy()->addDays(14)->setTime(15, 0)->toDateTimeString(),
+                        'label' => 'Exercice sécurité',
+                        'color' => 'red',
+                        'comments' => ['Équipe de sécurité', 'Exercice validé'],
+                    ],
+                    [
+                        'start' => $weekStart->copy()->addDays(9)->setTime(9, 15)->toDateTimeString(),
+                        'end' => $weekStart->copy()->addDays(20)->setTime(11, 0)->toDateTimeString(),
+                        'label' => 'Débriefing de l’équipage',
+                        'color' => 'green',
                     ],
                 ],
             ],

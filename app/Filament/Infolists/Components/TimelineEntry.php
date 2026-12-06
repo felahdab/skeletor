@@ -4,6 +4,7 @@ namespace App\Filament\Infolists\Components;
 
 use App\Filament\Infolists\Components\Concerns\ExportsTimelineToExcel;
 use App\Filament\Infolists\Components\Concerns\ExportsTimelineToPdf;
+use App\Filament\Infolists\Components\Concerns\HasTimelinePeriods;
 use Closure;
 use DateTimeInterface;
 use Filament\Actions\Action;
@@ -15,6 +16,7 @@ class TimelineEntry extends ViewEntry
 {
     use ExportsTimelineToExcel;
     use ExportsTimelineToPdf;
+    use HasTimelinePeriods;
 
     protected string $view = 'filament.infolists.components.timeline-entry';
 
@@ -24,16 +26,6 @@ class TimelineEntry extends ViewEntry
 
     private const EVENT_TOP_SPACING = 24;
 
-    protected string | Closure $period = 'year';
-
-    protected string | int | DateTimeInterface | Closure | null $periodDate = null;
-
-    protected ?string $periodStatePath = null;
-
-    protected array | Closure | null $periodOptions = null;
-
-    protected ?string $periodOptionsStatePath = null;
-
     protected array | Closure $commentColors = ['red', 'green', 'purple'];
 
     protected array | Closure $commentLabels = ['Commentaire 1', 'Commentaire 2', 'Commentaire 3'];
@@ -41,59 +33,6 @@ class TimelineEntry extends ViewEntry
     protected array | Closure $subeventStyles = [];
 
     protected bool | Closure $weekByDay = false;
-
-    private const COLORS = [
-        'blue' => '#0ea5e9',
-        'cyan' => '#06b6d4',
-        'green' => '#22c55e',
-        'olive' => '#849500',
-        'pink' => '#e879d3',
-        'purple' => '#7e22ceaf',
-        'red' => '#ef4444',
-        'amber' => '#f59e0b',
-        'gray' => '#6b7280',
-    ];
-
-    public function year(int | Closure $year): static
-    {
-        return $this->period('year', $year);
-    }
-
-    public function period(
-        string | Closure $period,
-        string | int | DateTimeInterface | Closure | null $date = null,
-    ): static {
-        $this->period = $period;
-        $this->periodDate = $date;
-
-        return $this;
-    }
-
-    public function periodStatePath(string $path): static
-    {
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) !== 1) {
-            throw new InvalidArgumentException('Timeline period state path must be a valid Livewire property path.');
-        }
-
-        $this->periodStatePath = $path;
-
-        return $this;
-    }
-
-    /**
-     * @param  array<int, string> | Closure  $periods
-     */
-    public function periodOptions(array | Closure $periods, string $statePath): static
-    {
-        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $statePath) !== 1) {
-            throw new InvalidArgumentException('Timeline period options state path must be a valid Livewire property path.');
-        }
-
-        $this->periodOptions = $periods;
-        $this->periodOptionsStatePath = $statePath;
-
-        return $this;
-    }
 
     /**
      * @param  array<int, string> | Closure  $colors
@@ -199,7 +138,7 @@ class TimelineEntry extends ViewEntry
             : $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds);
 
         if ($legendSubeventStyles === []) {
-            $legendSubeventStyles[] = ['color' => self::COLORS['gray'], 'thickness' => '3px'];
+            $legendSubeventStyles[] = ['color' => TimelineColorPalette::COLORS['gray'], 'thickness' => '3px'];
         }
 
         if (count($legendSubeventStyles) === 1) {
@@ -219,8 +158,8 @@ class TimelineEntry extends ViewEntry
                 ? $this->prepareWeekByDayRows($preparedRows, $periodStart)
                 : $preparedRows,
             'timelineEventTopSpacing' => self::EVENT_TOP_SPACING,
-            'timelineColors' => self::COLORS,
-            'timelineCommentColors' => array_map(fn (string $color): string => self::COLORS[$color], $commentColors),
+            'timelineColors' => TimelineColorPalette::COLORS,
+            'timelineCommentColors' => array_map(fn (string $color): string => TimelineColorPalette::COLORS[$color], $commentColors),
             'timelineCommentLabels' => $commentLabels,
             'timelineSubeventStyles' => $subeventStyles,
             'timelineLegendSubeventStyles' => array_slice($legendSubeventStyles, 0, 2),
@@ -256,53 +195,6 @@ class TimelineEntry extends ViewEntry
         ];
     }
 
-    private function validatePeriodOptions(mixed $periods): ?array
-    {
-        if ($periods === null) {
-            return null;
-        }
-
-        if (! is_array($periods) || ! array_is_list($periods) || $periods === []) {
-            throw new InvalidArgumentException('Timeline period options must be a non-empty list.');
-        }
-
-        foreach ($periods as $period) {
-            if (
-                ! is_string($period)
-                || ! in_array($period, ['day', 'week', 'month', 'year'], true)
-            ) {
-                throw new InvalidArgumentException('Timeline period options must contain only day, week, month, or year.');
-            }
-        }
-
-        if (count(array_unique($periods)) !== count($periods)) {
-            throw new InvalidArgumentException('Timeline period options cannot contain duplicates.');
-        }
-
-        $periodOrder = ['day', 'week', 'month', 'year'];
-
-        usort(
-            $periods,
-            fn (string $first, string $second): int => array_search($first, $periodOrder, true) <=> array_search($second, $periodOrder, true),
-        );
-
-        return $periods;
-    }
-
-    private function getAdjacentPeriodDate(Carbon $periodStart, string $period, int $direction): int | string
-    {
-        $adjacentDate = $periodStart->copy()->modify(match ($period) {
-            'day' => "{$direction} day",
-            'week' => "{$direction} week",
-            'month' => "{$direction} month",
-            'year' => "{$direction} year",
-        });
-
-        return $period === 'year' && $this->periodOptionsStatePath === null
-            ? $adjacentDate->year
-            : $adjacentDate->toDateString();
-    }
-
     private function prepareSubeventStyles(mixed $styles): array
     {
         if (! is_array($styles)) {
@@ -324,7 +216,7 @@ class TimelineEntry extends ViewEntry
             $color = $style['color'] ?? null;
             $thickness = $style['thickness'] ?? null;
 
-            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+            if (! is_string($color) || ! array_key_exists($color, TimelineColorPalette::COLORS)) {
                 throw new InvalidArgumentException("Timeline subevent type [{$type}] has an unsupported color.");
             }
 
@@ -333,7 +225,7 @@ class TimelineEntry extends ViewEntry
             }
 
             $preparedStyles[$type] = [
-                'color' => self::COLORS[$color],
+                'color' => TimelineColorPalette::COLORS[$color],
                 'thickness' => $thicknesses[$thickness],
             ];
         }
@@ -348,7 +240,7 @@ class TimelineEntry extends ViewEntry
         }
 
         foreach ($colors as $color) {
-            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+            if (! is_string($color) || ! array_key_exists($color, TimelineColorPalette::COLORS)) {
                 throw new InvalidArgumentException('Timeline comment colors must use supported color names.');
             }
         }
@@ -373,90 +265,6 @@ class TimelineEntry extends ViewEntry
         }
 
         return array_map(fn (string $label): string => trim($label), $labels);
-    }
-
-    private function inferDate(array $rows): DateTimeInterface | string
-    {
-        foreach ($rows as $row) {
-            if (! is_array($row) || ! is_string($row['label'] ?? null) || ! is_array($row['events'] ?? null)) {
-                throw new InvalidArgumentException('Each timeline row must have a string label and an events array.');
-            }
-
-            foreach ($row['events'] as $event) {
-                if (! is_array($event)) {
-                    throw new InvalidArgumentException('Each timeline event must be an array.');
-                }
-
-                $date = $event['start'] ?? $event['date'] ?? null;
-
-                if ($date !== null && (is_string($date) || $date instanceof DateTimeInterface)) {
-                    return $date;
-                }
-            }
-        }
-
-        return now();
-    }
-
-    /**
-     * @return array{Carbon, Carbon}
-     */
-    private function getPeriodBounds(string $period, Carbon $date): array
-    {
-        $start = $date->copy();
-
-        match ($period) {
-            'day' => $start->startOfDay(),
-            'week' => $start->startOfWeek(),
-            'month' => $start->startOfMonth(),
-            'year' => $start->startOfYear(),
-        };
-
-        $end = match ($period) {
-            'day' => $start->copy()->addDay(),
-            'week' => $start->copy()->addWeek(),
-            'month' => $start->copy()->addMonth(),
-            'year' => $start->copy()->addYear(),
-        };
-
-        return [$start, $end];
-    }
-
-    private function getPeriodHeading(string $period, Carbon $date): string
-    {
-        return match ($period) {
-            'day' => $date->locale(app()->getLocale())->translatedFormat('l d F Y'),
-            'week' => $date->locale(app()->getLocale())->translatedFormat('d/m/Y')
-                . ' – ' . $date->copy()->endOfWeek()->locale(app()->getLocale())->translatedFormat('d/m/Y'),
-            'month' => $date->locale(app()->getLocale())->translatedFormat('F Y'),
-            'year' => $date->format('Y'),
-        };
-    }
-
-    private function getTicks(string $period, Carbon $start, Carbon $end, int $periodSeconds): array
-    {
-        $ticks = [];
-        $tick = $start->copy();
-        $step = match ($period) {
-            'day' => '2 hours',
-            'week', 'month' => '1 day',
-            'year' => '1 month',
-        };
-
-        while ($tick->lt($end)) {
-            $ticks[] = [
-                'label' => match ($period) {
-                    'day' => $tick->format('H:i'),
-                    'week' => $tick->locale(app()->getLocale())->translatedFormat('D d/m'),
-                    'month' => $tick->format('d'),
-                    'year' => $tick->locale(app()->getLocale())->translatedFormat('M'),
-                },
-                'left' => ($start->diffInSeconds($tick) / $periodSeconds) * 100,
-            ];
-            $tick->modify("+{$step}");
-        }
-
-        return $ticks;
     }
 
     private function getHourlyTicks(): array
@@ -699,7 +507,7 @@ class TimelineEntry extends ViewEntry
                     throw new InvalidArgumentException('Timeline event lanes must be non-negative integers.');
                 }
 
-                if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+                if (! is_string($color) || ! array_key_exists($color, TimelineColorPalette::COLORS)) {
                     throw new InvalidArgumentException('Timeline event color is not supported.');
                 }
 
@@ -756,7 +564,7 @@ class TimelineEntry extends ViewEntry
                             fn (string $comment, int $index): array => [
                                 'label' => $commentLabels[$index],
                                 'text' => $comment,
-                                'color' => self::COLORS[$commentColors[$index]],
+                                'color' => TimelineColorPalette::COLORS[$commentColors[$index]],
                             ],
                             array_pad($comments, 3, ''),
                             array_keys(array_pad($comments, 3, '')),

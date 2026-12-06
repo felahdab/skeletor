@@ -39,6 +39,35 @@ Par conséquent, lorsqu'un développeur envisage de rajouter une fonctionnalité
 
 Skeletor fournit `App\Filament\Infolists\Components\TimelineEntry`, une entrée Filament réutilisable pour représenter des événements sur une échelle à la journée, à la semaine, au mois ou à l'année. La vue annuelle affiche les mois; la vue journalière affiche les heures et permet de positionner précisément les événements à la minute. Les périodes sont représentées par des barres, les jalons par des marqueurs et les annotations par des libellés. Le contenu reste défilable horizontalement lorsque l'écran est étroit.
 
+Pour afficher les périodes sous forme de flèches horizontales à deux pointes, utilisez `App\Filament\Infolists\Components\TimelineArrowEntry`. Ce composant partage avec `TimelineEntry` la configuration des périodes, leurs graduations, la navigation et le choix d'échelle; son rendu est indépendant et n'affiche pas de sous-événements ni d'exports. Chaque événement doit définir un début, une fin et un libellé. Il peut aussi définir jusqu'à deux commentaires:
+
+```php
+use App\Filament\Infolists\Components\TimelineArrowEntry;
+
+TimelineArrowEntry::make('planning')
+    ->period('week', '2026-03-16')
+    ->periodStatePath('planningWeek')
+    ->periodOptions(['day', 'week', 'month', 'year'], 'planningPeriod')
+    ->commentLabels(['Responsable', 'Compte rendu'])
+    ->commentColors(['red', 'green'])
+    ->state([
+        [
+            'label' => 'Équipe de conduite',
+            'events' => [
+                [
+                    'start' => '2026-03-17 08:00',
+                    'end' => '2026-03-17 10:30',
+                    'label' => 'Préparation de la manœuvre',
+                    'color' => 'cyan',
+                    'comments' => ['Officier de quart', 'Briefing terminé'],
+                ],
+            ],
+        ],
+    ]);
+```
+
+Les couleurs d'événement acceptées sont les mêmes que pour `TimelineEntry`. Les commentaires sont limités à deux chaînes et utilisent les deux libellés et couleurs configurés pour le composant. Chaque événement est placé sur sa propre piste pour laisser visibles le titre et les commentaires, y compris lorsque deux périodes se chevauchent.
+
 Ajoutez cette entrée à un schéma d'infoliste et fournissez des lignes comportant chacune un libellé et une liste d'événements:
 
 ```php
