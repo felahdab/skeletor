@@ -24,6 +24,10 @@ class TimelineEntry extends ViewEntry
 
     protected ?string $periodStatePath = null;
 
+    protected array | Closure | null $periodOptions = null;
+
+    protected ?string $periodOptionsStatePath = null;
+
     protected array | Closure $commentColors = ['red', 'green', 'purple'];
 
     protected array | Closure $commentLabels = ['Commentaire 1', 'Commentaire 2', 'Commentaire 3'];
@@ -69,6 +73,21 @@ class TimelineEntry extends ViewEntry
     }
 
     /**
+     * @param  array<int, string> | Closure  $periods
+     */
+    public function periodOptions(array | Closure $periods, string $statePath): static
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $statePath) !== 1) {
+            throw new InvalidArgumentException('Timeline period options state path must be a valid Livewire property path.');
+        }
+
+        $this->periodOptions = $periods;
+        $this->periodOptionsStatePath = $statePath;
+
+        return $this;
+    }
+
+    /**
      * @param  array<int, string> | Closure  $colors
      */
     public function commentColors(array | Closure $colors): static
@@ -106,9 +125,18 @@ class TimelineEntry extends ViewEntry
             throw new InvalidArgumentException('Timeline state must be an array of rows.');
         }
 
-        $period = $this->evaluate($this->period);
+        $periodOptions = $this->validatePeriodOptions(
+            $this->periodOptions === null ? null : $this->evaluate($this->periodOptions),
+        );
+        $period = $this->periodOptionsStatePath === null
+            ? $this->evaluate($this->period)
+            : data_get($this->getLivewire(), $this->periodOptionsStatePath) ?? $this->evaluate($this->period);
 
-        if (! is_string($period) || ! in_array($period, ['day', 'week', 'month', 'year'], true)) {
+        if (
+            ! is_string($period)
+            || ! in_array($period, ['day', 'week', 'month', 'year'], true)
+            || ($periodOptions !== null && ! in_array($period, $periodOptions, true))
+        ) {
             throw new InvalidArgumentException('Timeline period must be day, week, month, or year.');
         }
 
@@ -117,7 +145,7 @@ class TimelineEntry extends ViewEntry
             : data_get($this->getLivewire(), $this->periodStatePath);
         $date ??= $this->evaluate($this->periodDate) ?? $this->inferDate($rows);
 
-        if ($period === 'year' && is_int($date)) {
+        if (is_int($date)) {
             $date = Carbon::create($date, 1, 1);
         } elseif (! $date instanceof DateTimeInterface && ! is_string($date)) {
             throw new InvalidArgumentException('Timeline period date must be a date or a year.');
@@ -157,7 +185,38 @@ class TimelineEntry extends ViewEntry
                 'previousDate' => $this->getAdjacentPeriodDate($periodStart, $period, -1),
                 'nextDate' => $this->getAdjacentPeriodDate($periodStart, $period, 1),
             ],
+            'timelinePeriodOptions' => $periodOptions === null ? [] : [
+                'statePath' => $this->periodOptionsStatePath,
+                'options' => $periodOptions,
+                'current' => $period,
+            ],
         ];
+    }
+
+    private function validatePeriodOptions(mixed $periods): ?array
+    {
+        if ($periods === null) {
+            return null;
+        }
+
+        if (! is_array($periods) || ! array_is_list($periods) || $periods === []) {
+            throw new InvalidArgumentException('Timeline period options must be a non-empty list.');
+        }
+
+        foreach ($periods as $period) {
+            if (
+                ! is_string($period)
+                || ! in_array($period, ['day', 'week', 'month', 'year'], true)
+            ) {
+                throw new InvalidArgumentException('Timeline period options must contain only day, week, month, or year.');
+            }
+        }
+
+        if (count(array_unique($periods)) !== count($periods)) {
+            throw new InvalidArgumentException('Timeline period options cannot contain duplicates.');
+        }
+
+        return $periods;
     }
 
     private function getAdjacentPeriodDate(Carbon $periodStart, string $period, int $direction): int | string
@@ -169,7 +228,9 @@ class TimelineEntry extends ViewEntry
             'year' => "{$direction} year",
         });
 
-        return $period === 'year' ? $adjacentDate->year : $adjacentDate->toDateString();
+        return $period === 'year' && $this->periodOptionsStatePath === null
+            ? $adjacentDate->year
+            : $adjacentDate->toDateString();
     }
 
     private function prepareSubeventStyles(mixed $styles): array

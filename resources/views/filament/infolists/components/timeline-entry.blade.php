@@ -1,28 +1,49 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
     <div class="fi-timeline-container">
-    @if ($timelineNavigation !== null)
+    @if (($timelineNavigation !== null) || ($timelinePeriodOptions !== []))
         <div class="fi-timeline-navigation">
-            <x-filament::button
-                type="button"
-                color="gray"
-                size="sm"
-                icon="heroicon-m-chevron-left"
-                wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['previousDate'] }}')"
-                aria-label="Période précédente"
-            >
-                Précédent
-            </x-filament::button>
-            <x-filament::button
-                type="button"
-                color="gray"
-                size="sm"
-                icon="heroicon-m-chevron-right"
-                icon-position="after"
-                wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['nextDate'] }}')"
-                aria-label="Période suivante"
-            >
-                Suivant
-            </x-filament::button>
+            <div class="fi-timeline-navigation-arrows">
+                @if ($timelineNavigation !== null)
+                    <x-filament::button
+                        type="button"
+                        color="gray"
+                        size="sm"
+                        icon="heroicon-m-chevron-left"
+                        wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['previousDate'] }}')"
+                        aria-label="Période précédente"
+                    >
+                        Précédent
+                    </x-filament::button>
+                    <x-filament::button
+                        type="button"
+                        color="gray"
+                        size="sm"
+                        icon="heroicon-m-chevron-right"
+                        icon-position="after"
+                        wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['nextDate'] }}')"
+                        aria-label="Période suivante"
+                    >
+                        Suivant
+                    </x-filament::button>
+                @endif
+            </div>
+
+            @if ($timelinePeriodOptions !== [])
+                <div class="fi-timeline-period-options" role="group" aria-label="Échelle de temps">
+                    @php($periodLabels = ['day' => 'Jour', 'week' => 'Semaine', 'month' => 'Mois', 'year' => 'Année'])
+                    @foreach ($timelinePeriodOptions['options'] as $periodOption)
+                        <x-filament::button
+                            type="button"
+                            :color="$periodOption === $timelinePeriodOptions['current'] ? 'primary' : 'gray'"
+                            size="sm"
+                            :aria-pressed="$periodOption === $timelinePeriodOptions['current']"
+                            wire:click="$set('{{ $timelinePeriodOptions['statePath'] }}', '{{ $periodOption }}')"
+                        >
+                            {{ $periodLabels[$periodOption] }}
+                        </x-filament::button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     @endif
     <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -235,7 +256,8 @@
         .fi-timeline-note { display: block; color: var(--fi-timeline-event-color); font-weight: 600; white-space: nowrap; }
         .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: nowrap; }
         .fi-timeline-empty { padding: 1rem; text-align: center; }
-        .fi-timeline-navigation { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+        .fi-timeline-navigation { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+        .fi-timeline-navigation-arrows, .fi-timeline-period-options { display: flex; flex-wrap: wrap; gap: .375rem; }
         .fi-timeline-legend { margin-top: .75rem; padding: 1rem; color: #374151; font-size: .75rem; }
         .dark .fi-timeline-legend { color: #d1d5db; }
         .fi-timeline-legend-title { margin: 0 0 .75rem; font-size: .875rem; font-weight: 600; }

@@ -107,6 +107,77 @@ it('provides previous and next dates one configured period apart', function (str
     'year' => ['year', 2025, 2027],
 ]);
 
+it('allows only the developer-configured period options', function () {
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+        public string $date = '2026-03-15';
+
+        public string $period = 'week';
+    };
+
+    $entry = TimelineEntry::make('schedule')
+        ->period('week', '2026-03-15')
+        ->periodStatePath('date')
+        ->periodOptions(['week', 'month'], 'period')
+        ->state([]);
+    $entry->container(Schema::make($livewire));
+
+    $weekViewData = $entry->getViewData();
+    $livewire->period = 'month';
+    $monthViewData = $entry->getViewData();
+
+    expect($weekViewData['timelinePeriodOptions']['options'])->toBe(['week', 'month'])
+        ->and($weekViewData['timelinePeriodOptions']['current'])->toBe('week')
+        ->and($monthViewData['timelinePeriod'])->toBe('month')
+        ->and($monthViewData['timelineHeading'])->toBe('mars 2026');
+});
+
+it('uses an integer year as the anchor when switching to month period', function () {
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+        public int | string | null $date = null;
+
+        public string $period = 'year';
+    };
+
+    $entry = TimelineEntry::make('schedule')
+        ->year(2026)
+        ->periodStatePath('date')
+        ->periodOptions(['year', 'month'], 'period')
+        ->state([]);
+    $entry->container(Schema::make($livewire));
+
+    expect($entry->getViewData()['timelineHeading'])->toBe('2026');
+
+    $livewire->period = 'month';
+
+    expect($entry->getViewData()['timelineHeading'])->toBe('janvier 2026');
+});
+
+it('rejects invalid period options', function (array $periods) {
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+    };
+
+    $entry = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->periodOptions($periods, 'period')
+        ->state([]);
+    $entry->container(Schema::make($livewire));
+
+    $entry->getViewData();
+})->with([
+    'empty options' => [[]],
+    'unsupported period' => [['day', 'hour']],
+    'duplicate period' => [['week', 'week']],
+    'missing initial period' => [['month']],
+])->throws(\InvalidArgumentException::class);
+
 it('positions overlapping subevents on separate lines below their parent bar', function () {
     $entry = TimelineEntry::make('schedule')
         ->year(2025)

@@ -18,13 +18,21 @@ class TimelineExample extends Page
 
     protected static ?int $navigationSort = 90;
 
-    public ?int $planningYear = null;
+    public int | string | null $planningYear = null;
 
     public ?string $activityDate = null;
 
+    public ?string $planningPeriod = null;
+
+    public ?string $activityPeriod = null;
+
     public ?string $weeklyPlanningDate = null;
 
+    public ?string $weeklyPlanningPeriod = null;
+
     public ?string $monthlyPlanningDate = null;
+
+    public ?string $monthlyPlanningPeriod = null;
 
     public function content(Schema $schema): Schema
     {
@@ -36,6 +44,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('planning')
                             ->year(now()->year)
                             ->periodStatePath('planningYear')
+                            ->periodOptions(['year', 'month'], 'planningPeriod')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
@@ -51,6 +60,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('activites_a_bord')
                             ->period('day', now())
                             ->periodStatePath('activityDate')
+                            ->periodOptions(['day', 'week'], 'activityPeriod')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
@@ -68,6 +78,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('planning_hebdomadaire')
                             ->period('week', now())
                             ->periodStatePath('weeklyPlanningDate')
+                            ->periodOptions(['week', 'day', 'month'], 'weeklyPlanningPeriod')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
                             ->subeventStyles([
@@ -83,6 +94,7 @@ class TimelineExample extends Page
                         TimelineEntry::make('suivi_mensuel')
                             ->period('month', now())
                             ->periodStatePath('monthlyPlanningDate')
+                            ->periodOptions(['month', 'week', 'year'], 'monthlyPlanningPeriod')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
                             ->subeventStyles([
