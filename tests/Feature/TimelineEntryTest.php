@@ -29,14 +29,57 @@ it('positions and sorts events on the requested calendar year', function () {
     $entry->container(Schema::make($livewire));
     $html = $entry->toHtml();
 
-    expect($data['timelineYear'])->toBe(2024)
-        ->and(count($data['timelineMonths']))->toBe(12)
+    expect($data['timelinePeriod'])->toBe('year')
+        ->and($data['timelineHeading'])->toBe('2024')
+        ->and(count($data['timelineTicks']))->toBe(12)
+        ->and(array_column($data['timelineQuarters'], 'label'))->toBe(['T1', 'T2', 'T3', 'T4'])
         ->and(array_column($events, 'label'))->toBe(['Mars', 'Jalon', 'Essais', 'Passage'])
         ->and($events[0]['left'])->toBeGreaterThan(15)
         ->and($events[0]['left'])->toBeLessThan(17)
         ->and($passage['width'])->toBeGreaterThan(0)
         ->and($passage['width'])->toBeLessThan(1)
-        ->and($html)->toContain('Passage', 'T1', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer');
+        ->and($html)->toContain('Passage', '2024', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer');
+});
+
+it('positions activities to the minute on a daily timeline', function () {
+    $entry = TimelineEntry::make('schedule')
+        ->period('day', '2026-03-15')
+        ->state([
+            [
+                'label' => 'Équipage',
+                'events' => [
+                    [
+                        'start' => '2026-03-15 08:15',
+                        'end' => '2026-03-15 08:30',
+                        'label' => 'Briefing',
+                    ],
+                    [
+                        'start' => '2026-03-15 10:00',
+                        'end' => '2026-03-15 12:00',
+                        'label' => 'Exercice',
+                    ],
+                    [
+                        'start' => '2026-03-15 15:00',
+                        'label' => 'Point minute',
+                    ],
+                ],
+            ],
+        ]);
+
+    $data = $entry->getViewData();
+    $events = $data['timelineRows'][0]['events'];
+
+    expect($data['timelinePeriod'])->toBe('day')
+        ->and(count($data['timelineTicks']))->toBe(12)
+        ->and($events[0]['startLabel'])->toBe('08:15')
+        ->and($events[0]['endLabel'])->toBe('08:30')
+        ->and($events[0]['left'])->toBe(round((8 * 60 + 15) / (24 * 60) * 100, 4))
+        ->and(round($events[0]['width'], 4))->toBe(round(15 / (24 * 60) * 100, 4))
+        ->and($events[1]['startLabel'])->toBe('10:00')
+        ->and($events[1]['endLabel'])->toBe('12:00')
+        ->and(round($events[1]['width'], 4))->toBe(round(2 * 60 / (24 * 60) * 100, 4))
+        ->and($events[2]['endLabel'])->toBe('15:01')
+        ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
 it('assigns overlapping events to separate lanes', function () {
@@ -78,3 +121,10 @@ it('rejects an invalid row shape', function () {
         ->state([['events' => []]])
         ->getViewData();
 })->throws(\InvalidArgumentException::class, 'Each timeline row must have a string label and an events array.');
+
+it('rejects unsupported timeline periods', function () {
+    TimelineEntry::make('schedule')
+        ->period('hour', '2026-03-15')
+        ->state([])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Timeline period must be day, week, month, or year.');

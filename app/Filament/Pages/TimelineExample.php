@@ -29,10 +29,10 @@ class TimelineExample extends Page
                             ->state($this->getExampleRows()),
                     ]),
                 Section::make('Activités réalisées à bord')
-                    ->description('Exemple de chronologie des exercices, briefings et activités de l’équipage.')
+                    ->description('Exemple à l’échelle de la journée : les horaires sont affichés à la minute près.')
                     ->schema([
                         TimelineEntry::make('activites_a_bord')
-                            ->year(now()->year)
+                            ->period('day', now())
                             ->state($this->getAboardActivityRows()),
                     ]),
             ]);
@@ -152,31 +152,17 @@ class TimelineExample extends Page
      */
     private function getAboardActivityRows(): array
     {
-        $year = now()->year;
+        $date = now()->toDateString();
 
         return [
             [
                 'label' => 'Équipe sécurité',
                 'events' => [
                     [
-                        'date' => "{$year}-02-12",
-                        'type' => 'milestone',
+                        'start' => "{$date} 08:00",
+                        'end' => "{$date} 10:00",
                         'label' => 'Exercice sécurité',
-                        'description' => 'Mise en situation et coordination de l’équipage',
-                        'color' => 'red',
-                    ],
-                    [
-                        'date' => "{$year}-06-18",
-                        'type' => 'milestone',
-                        'label' => 'Exercice sécurité',
-                        'description' => 'Exercice périodique de l’équipage',
-                        'color' => 'red',
-                    ],
-                    [
-                        'date' => "{$year}-10-09",
-                        'type' => 'milestone',
-                        'label' => 'Exercice sécurité',
-                        'description' => 'Entraînement et retour d’expérience',
+                        'description' => 'Exercice de deux heures avec coordination de l’équipage',
                         'color' => 'red',
                     ],
                 ],
@@ -185,24 +171,17 @@ class TimelineExample extends Page
                 'label' => 'Passerelle',
                 'events' => [
                     [
-                        'date' => "{$year}-03-04",
-                        'type' => 'note',
+                        'start' => "{$date} 06:45",
+                        'end' => "{$date} 07:30",
                         'label' => 'Briefing manœuvre',
-                        'description' => 'Préparation de la manœuvre et rappel des rôles',
+                        'description' => 'Préparation de la manœuvre et répartition des rôles',
                         'color' => 'blue',
                     ],
                     [
-                        'date' => "{$year}-07-22",
-                        'type' => 'note',
-                        'label' => 'Briefing manœuvre',
-                        'description' => 'Briefing de l’équipage avant appareillage',
-                        'color' => 'blue',
-                    ],
-                    [
-                        'date' => "{$year}-11-13",
-                        'type' => 'note',
-                        'label' => 'Briefing manœuvre',
-                        'description' => 'Préparation et coordination de l’équipe passerelle',
+                        'start' => "{$date} 13:00",
+                        'end' => "{$date} 13:15",
+                        'label' => 'Point de situation',
+                        'description' => 'Brief de quinze minutes avant l’évolution prévue',
                         'color' => 'blue',
                     ],
                 ],
@@ -211,17 +190,10 @@ class TimelineExample extends Page
                 'label' => 'Plage arrière',
                 'events' => [
                     [
-                        'date' => "{$year}-04-16",
-                        'type' => 'note',
+                        'start' => "{$date} 14:00",
+                        'end' => "{$date} 15:00",
                         'label' => 'Séance de tir',
-                        'description' => 'Séance encadrée, selon les procédures de sécurité du bord',
-                        'color' => 'amber',
-                    ],
-                    [
-                        'date' => "{$year}-09-24",
-                        'type' => 'note',
-                        'label' => 'Séance de tir',
-                        'description' => 'Entraînement planifié et encadré par l’équipage',
+                        'description' => 'Séance d’une heure encadrée selon les procédures de sécurité du bord',
                         'color' => 'amber',
                     ],
                 ],

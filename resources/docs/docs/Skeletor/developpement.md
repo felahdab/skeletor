@@ -37,7 +37,7 @@ Par conséquent, lorsqu'un développeur envisage de rajouter une fonctionnalité
 
 ## Afficher une chronologie dans Filament
 
-Skeletor fournit `App\Filament\Infolists\Components\TimelineEntry`, une entrée Filament réutilisable pour représenter des événements sur une échelle annuelle. Elle affiche les mois et les trimestres, les périodes sous forme de barres, ainsi que les jalons et les annotations. Le contenu reste défilable horizontalement lorsque l'écran est étroit.
+Skeletor fournit `App\Filament\Infolists\Components\TimelineEntry`, une entrée Filament réutilisable pour représenter des événements sur une échelle à la journée, à la semaine, au mois ou à l'année. La vue annuelle affiche les mois; la vue journalière affiche les heures et permet de positionner précisément les événements à la minute. Les périodes sont représentées par des barres, les jalons par des marqueurs et les annotations par des libellés. Le contenu reste défilable horizontalement lorsque l'écran est étroit.
 
 Ajoutez cette entrée à un schéma d'infoliste et fournissez des lignes comportant chacune un libellé et une liste d'événements:
 
@@ -45,7 +45,7 @@ Ajoutez cette entrée à un schéma d'infoliste et fournissez des lignes comport
 use App\Filament\Infolists\Components\TimelineEntry;
 
 TimelineEntry::make('planning')
-    ->year(2025)
+    ->period('year', 2025)
     ->state([
         [
             'label' => 'Marine nationale',
@@ -75,7 +75,19 @@ TimelineEntry::make('planning')
     ]);
 ```
 
-Les dates doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Le type `bar` est utilisé par défaut. Les types `milestone` et `note` permettent respectivement d'afficher un jalon et une annotation. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. L'année peut être inférée à partir du premier événement, mais il est recommandé de la définir explicitement lorsque les données couvrent plusieurs années. Les événements hors de l'année affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
+La méthode `period()` accepte `day`, `week`, `month` ou `year`, ainsi qu'une date qui détermine la période à afficher. Par exemple, `->period('day', '2026-03-15')` affiche cette journée avec des graduations de deux heures. `->year(2025)` reste disponible comme raccourci pour l'échelle annuelle. Si aucune période n'est précisée, le composant conserve son comportement annuel et déduit l'année du premier événement, ou utilise l'année courante si la liste est vide.
+
+Les dates et heures doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Pour afficher une heure précise, utilisez une date-heure telle que `2026-03-15 08:15` dans `start` et `end`. Une date sans heure représente la journée entière pour une barre; les jalons et annotations utilisant `date` restent ponctuels. Une barre avec un horaire de début mais sans fin représente une minute. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Le type `bar` est utilisé par défaut; `milestone` et `note` affichent un jalon ou une annotation. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. Les événements hors de la période affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
+
+Pour une chronologie journalière, la position et la durée sont calculées à partir des heures saisies. Une activité de quinze minutes peut ainsi être déclarée comme suit:
+
+```php
+[
+    'start' => '2026-03-15 08:15',
+    'end' => '2026-03-15 08:30',
+    'label' => 'Briefing',
+]
+```
 
 La page « Exemple de chronologie » du panneau d'administration présente deux cas fictifs: la planification de travaux et les activités réalisées à bord d'un navire (exercices de sécurité, briefings de manœuvre et séances encadrées à la plage arrière). Elle peut servir de référence visuelle pour les différents types d'événements et les périodes qui se chevauchent.
 

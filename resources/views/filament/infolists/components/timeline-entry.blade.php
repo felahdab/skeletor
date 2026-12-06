@@ -1,27 +1,29 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
-    <div class="fi-timeline overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-        <div class="fi-timeline-canvas" style="min-width: 900px;">
+    <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <div class="fi-timeline-canvas">
             <div class="fi-timeline-heading">
                 <div class="fi-timeline-row-label"></div>
                 <div class="fi-timeline-calendar">
-                    <div class="fi-timeline-year">{{ $timelineYear }}</div>
-                    <div class="fi-timeline-quarters">
-                        @foreach ($timelineQuarters as $quarter)
+                    <div class="fi-timeline-period-label">{{ $timelineHeading }}</div>
+                    @if ($timelinePeriod === 'year')
+                        <div class="fi-timeline-quarters">
+                            @foreach ($timelineQuarters as $quarter)
+                                <div
+                                    class="fi-timeline-quarter"
+                                    style="left: {{ $quarter['left'] }}%; width: {{ $quarter['width'] }}%;"
+                                >
+                                    {{ $quarter['label'] }}
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                    <div class="fi-timeline-ticks">
+                        @foreach ($timelineTicks as $tick)
                             <div
-                                class="fi-timeline-quarter"
-                                style="left: {{ $quarter['left'] }}%; width: {{ $quarter['width'] }}%;"
+                                class="fi-timeline-tick"
+                                style="left: {{ $tick['left'] }}%;"
                             >
-                                {{ $quarter['label'] }}
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="fi-timeline-months">
-                        @foreach ($timelineMonths as $month)
-                            <div
-                                class="fi-timeline-month"
-                                style="left: {{ $month['left'] }}%; width: {{ $month['width'] }}%;"
-                            >
-                                {{ $month['label'] }}
+                                {{ $tick['label'] }}
                             </div>
                         @endforeach
                     </div>
@@ -32,10 +34,10 @@
                 <div class="fi-timeline-row" style="min-height: {{ $row['height'] }}px;">
                     <div class="fi-timeline-row-label">{{ $row['label'] }}</div>
                     <div class="fi-timeline-track">
-                        @foreach ($timelineMonths as $month)
+                        @foreach ($timelineTicks as $tick)
                             <div
-                                class="fi-timeline-month-line"
-                                style="left: {{ $month['left'] }}%;"
+                                class="fi-timeline-tick-line"
+                                style="left: {{ $tick['left'] }}%;"
                                 aria-hidden="true"
                             ></div>
                         @endforeach
@@ -91,30 +93,34 @@
     </div>
 
     <style>
-        .fi-timeline-canvas { color: #374151; font-size: .75rem; }
+        .fi-timeline-canvas { min-width: 900px; color: #374151; font-size: .75rem; }
+        .fi-timeline-period-day .fi-timeline-canvas { min-width: 1440px; }
         .dark .fi-timeline-canvas { color: #d1d5db; }
         .fi-timeline-heading, .fi-timeline-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); }
         .fi-timeline-heading { background: #f9fafb; border-bottom: 1px solid #d1d5db; }
         .dark .fi-timeline-heading { background: #111827; border-color: #4b5563; }
-        .fi-timeline-calendar { position: relative; height: 4.25rem; }
-        .fi-timeline-year { height: 1.25rem; text-align: center; font-weight: 600; }
+        .fi-timeline-calendar { position: relative; min-height: 3.75rem; }
+        .fi-timeline-period-label { height: 1.75rem; text-align: center; font-weight: 600; }
         .fi-timeline-quarters { position: relative; height: 1.25rem; }
         .fi-timeline-quarter { position: absolute; text-align: center; border-left: 1px solid #e5e7eb; }
-        .fi-timeline-months { position: relative; height: 1.75rem; border-top: 1px solid #e5e7eb; }
-        .fi-timeline-month { position: absolute; top: .25rem; overflow: hidden; text-align: center; white-space: nowrap; }
+        .fi-timeline-ticks { position: relative; height: 2rem; border-top: 1px solid #e5e7eb; }
+        .fi-timeline-tick { position: absolute; top: .25rem; transform: translateX(-50%); white-space: nowrap; }
+        .fi-timeline-tick:first-child { transform: none; }
         .fi-timeline-row { border-bottom: 1px solid #d1d5db; }
         .fi-timeline-row-label { display: flex; align-items: center; padding: .5rem; border-right: 1px solid #d1d5db; font-weight: 500; }
         .fi-timeline-track { position: relative; }
-        .fi-timeline-month-line { position: absolute; inset-block: 0; border-left: 1px solid #e5e7eb; }
-        .dark .fi-timeline-month-line, .dark .fi-timeline-quarter, .dark .fi-timeline-months { border-color: #374151; }
+        .fi-timeline-tick-line { position: absolute; inset-block: 0; border-left: 1px solid #e5e7eb; }
+        .dark .fi-timeline-tick-line, .dark .fi-timeline-ticks, .dark .fi-timeline-quarter { border-color: #374151; }
         .fi-timeline-event { position: absolute; z-index: 1; display: flex; align-items: center; white-space: nowrap; }
         .fi-timeline-date { padding-inline: .2rem; font-size: .65rem; }
-        .fi-timeline-bar { min-width: 1.25rem; height: 1rem; background: var(--fi-timeline-event-color); color: white; }
+        .fi-timeline-bar { min-width: 0; height: 1rem; background: var(--fi-timeline-event-color); color: white; }
         .fi-timeline-bar-start, .fi-timeline-bar-end { position: absolute; top: -1rem; color: #374151; font-size: .65rem; }
         .dark .fi-timeline-bar-start, .dark .fi-timeline-bar-end { color: #d1d5db; }
         .fi-timeline-bar-start { left: 0; transform: translateX(-100%); }
         .fi-timeline-bar-end { right: 0; transform: translateX(100%); }
         .fi-timeline-bar-content { overflow: hidden; padding-inline: .25rem; text-overflow: ellipsis; }
+        .fi-timeline-period-day .fi-timeline-bar-content { position: absolute; top: 100%; left: 0; min-width: 8rem; overflow: visible; color: #374151; white-space: normal; }
+        .dark .fi-timeline-period-day .fi-timeline-bar-content { color: #d1d5db; }
         .fi-timeline-milestone { transform: translateX(-.4rem); }
         .fi-timeline-diamond { width: .5rem; height: .5rem; flex: none; transform: rotate(45deg); background: var(--fi-timeline-event-color); }
         .fi-timeline-event-label { padding-inline: .25rem; font-weight: 600; }

@@ -3,6 +3,7 @@
 namespace App\Filament\Infolists\Components;
 
 use Closure;
+use DateTimeInterface;
 use Filament\Infolists\Components\ViewEntry;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
@@ -11,7 +12,9 @@ class TimelineEntry extends ViewEntry
 {
     protected string $view = 'filament.infolists.components.timeline-entry';
 
-    protected int | Closure | null $year = null;
+    protected string | Closure $period = 'year';
+
+    protected string | int | DateTimeInterface | Closure | null $periodDate = null;
 
     private const COLORS = [
         'blue' => '#0ea5e9',
@@ -27,7 +30,15 @@ class TimelineEntry extends ViewEntry
 
     public function year(int | Closure $year): static
     {
-        $this->year = $year;
+        return $this->period('year', $year);
+    }
+
+    public function period(
+        string | Closure $period,
+        string | int | DateTimeInterface | Closure | null $date = null,
+    ): static {
+        $this->period = $period;
+        $this->periodDate = $date;
 
         return $this;
     }
@@ -40,27 +51,36 @@ class TimelineEntry extends ViewEntry
             throw new InvalidArgumentException('Timeline state must be an array of rows.');
         }
 
-        $year = $this->evaluate($this->year) ?? $this->inferYear($rows);
+        $period = $this->evaluate($this->period);
 
-        if (! is_int($year) || $year < 1 || $year > 9999) {
-            throw new InvalidArgumentException('Timeline year must be an integer between 1 and 9999.');
+        if (! is_string($period) || ! in_array($period, ['day', 'week', 'month', 'year'], true)) {
+            throw new InvalidArgumentException('Timeline period must be day, week, month, or year.');
         }
 
-        $yearStart = Carbon::create($year, 1, 1)->startOfDay();
-        $yearEnd = $yearStart->copy()->endOfYear();
-        $daysInYear = $yearStart->diffInDays($yearEnd->copy()->addDay());
+        $date = $this->evaluate($this->periodDate) ?? $this->inferDate($rows);
+
+        if ($period === 'year' && is_int($date)) {
+            $date = Carbon::create($date, 1, 1);
+        } elseif (! $date instanceof DateTimeInterface && ! is_string($date)) {
+            throw new InvalidArgumentException('Timeline period date must be a date or a year.');
+        }
+
+        $anchor = Carbon::parse($date);
+        [$periodStart, $periodEnd] = $this->getPeriodBounds($period, $anchor);
+        $periodSeconds = $periodStart->diffInSeconds($periodEnd);
 
         return [
             ...parent::getViewData(),
-            'timelineYear' => $year,
-            'timelineMonths' => $this->getMonths($yearStart, $daysInYear),
-            'timelineQuarters' => $this->getQuarters($yearStart, $daysInYear),
-            'timelineRows' => $this->prepareRows($rows, $yearStart, $yearEnd, $daysInYear),
+            'timelinePeriod' => $period,
+            'timelineHeading' => $this->getPeriodHeading($period, $anchor),
+            'timelineQuarters' => $period === 'year' ? $this->getQuarters($periodStart, $periodSeconds) : [],
+            'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
+            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period),
             'timelineColors' => self::COLORS,
         ];
     }
 
-    private function inferYear(array $rows): int
+    private function inferDate(array $rows): DateTimeInterface | string
     {
         foreach ($rows as $row) {
             if (! is_array($row) || ! is_string($row['label'] ?? null) || ! is_array($row['events'] ?? null)) {
@@ -74,54 +94,95 @@ class TimelineEntry extends ViewEntry
 
                 $date = $event['start'] ?? $event['date'] ?? null;
 
-                if ($date !== null) {
-                    return Carbon::parse($date)->year;
+                if ($date !== null && (is_string($date) || $date instanceof DateTimeInterface)) {
+                    return $date;
                 }
             }
         }
 
-        return now()->year;
+        return now();
     }
 
-    private function getMonths(Carbon $yearStart, int $daysInYear): array
+    /**
+     * @return array{Carbon, Carbon}
+     */
+    private function getPeriodBounds(string $period, Carbon $date): array
     {
-        $months = [];
+        $start = $date->copy();
 
-        for ($month = 1; $month <= 12; $month++) {
-            $date = $yearStart->copy()->month($month);
-            $offset = $yearStart->diffInDays($date);
-            $days = $date->daysInMonth;
+        match ($period) {
+            'day' => $start->startOfDay(),
+            'week' => $start->startOfWeek(),
+            'month' => $start->startOfMonth(),
+            'year' => $start->startOfYear(),
+        };
 
-            $months[] = [
-                'label' => $date->locale(app()->getLocale())->translatedFormat('M'),
-                'left' => ($offset / $daysInYear) * 100,
-                'width' => ($days / $daysInYear) * 100,
+        $end = match ($period) {
+            'day' => $start->copy()->addDay(),
+            'week' => $start->copy()->addWeek(),
+            'month' => $start->copy()->addMonth(),
+            'year' => $start->copy()->addYear(),
+        };
+
+        return [$start, $end];
+    }
+
+    private function getPeriodHeading(string $period, Carbon $date): string
+    {
+        return match ($period) {
+            'day' => $date->locale(app()->getLocale())->translatedFormat('l d F Y'),
+            'week' => $date->locale(app()->getLocale())->translatedFormat('d/m/Y')
+                . ' – ' . $date->copy()->endOfWeek()->locale(app()->getLocale())->translatedFormat('d/m/Y'),
+            'month' => $date->locale(app()->getLocale())->translatedFormat('F Y'),
+            'year' => $date->format('Y'),
+        };
+    }
+
+    private function getTicks(string $period, Carbon $start, Carbon $end, int $periodSeconds): array
+    {
+        $ticks = [];
+        $tick = $start->copy();
+        $step = match ($period) {
+            'day' => '2 hours',
+            'week', 'month' => '1 day',
+            'year' => '1 month',
+        };
+
+        while ($tick->lt($end)) {
+            $ticks[] = [
+                'label' => match ($period) {
+                    'day' => $tick->format('H:i'),
+                    'week' => $tick->locale(app()->getLocale())->translatedFormat('D d/m'),
+                    'month' => $tick->format('d'),
+                    'year' => $tick->locale(app()->getLocale())->translatedFormat('M'),
+                },
+                'left' => ($start->diffInSeconds($tick) / $periodSeconds) * 100,
             ];
+            $tick->modify("+{$step}");
         }
 
-        return $months;
+        return $ticks;
     }
 
-    private function getQuarters(Carbon $yearStart, int $daysInYear): array
+    private function getQuarters(Carbon $yearStart, int $periodSeconds): array
     {
         $quarters = [];
 
         for ($quarter = 1; $quarter <= 4; $quarter++) {
-            $startMonth = (($quarter - 1) * 3) + 1;
-            $start = $yearStart->copy()->month($startMonth);
-            $end = $start->copy()->addMonths(3)->subDay();
+            $start = $yearStart->copy()->month((($quarter - 1) * 3) + 1);
+            $end = $start->copy()->addMonths(3);
 
             $quarters[] = [
                 'label' => "T{$quarter}",
-                'left' => ($yearStart->diffInDays($start) / $daysInYear) * 100,
-                'width' => (($start->diffInDays($end) + 1) / $daysInYear) * 100,
+                'left' => ($yearStart->diffInSeconds($start) / $periodSeconds) * 100,
+                'width' => ($start->diffInSeconds($end) / $periodSeconds) * 100,
             ];
         }
 
         return $quarters;
     }
 
-    private function prepareRows(array $rows, Carbon $yearStart, Carbon $yearEnd, int $daysInYear): array
+    private function prepareRows(array $rows, Carbon $periodStart, Carbon $periodEnd, int $periodSeconds, string $period): array
     {
         $preparedRows = [];
 
@@ -137,25 +198,37 @@ class TimelineEntry extends ViewEntry
                     throw new InvalidArgumentException('Each timeline event must be an array.');
                 }
 
-                $eventStart = Carbon::parse($event['start'] ?? $event['date'] ?? throw new InvalidArgumentException('Each timeline event must have a start or date.'))->startOfDay();
-                $eventEnd = Carbon::parse($event['end'] ?? $event['start'] ?? $event['date'] ?? $eventStart)->startOfDay();
+                $type = $event['type'] ?? 'bar';
+                $startValue = $event['start'] ?? $event['date'] ?? throw new InvalidArgumentException('Each timeline event must have a start or date.');
+                $endValue = $event['end'] ?? $event['start'] ?? $event['date'] ?? $startValue;
+                $eventStart = Carbon::parse($startValue);
+                $eventEnd = Carbon::parse($endValue);
+                $hasExplicitEnd = array_key_exists('end', $event);
+
+                if ($this->isDateOnly($startValue)) {
+                    $eventStart->startOfDay();
+                }
+
+                if (! $hasExplicitEnd && $type === 'bar' && ! $this->isDateOnly($startValue)) {
+                    $eventEnd = $eventStart->copy()->addMinute();
+                } elseif ($this->isDateOnly($endValue) && ($type === 'bar' || $hasExplicitEnd)) {
+                    $eventEnd->endOfDay();
+                }
 
                 if ($eventEnd->lt($eventStart)) {
                     throw new InvalidArgumentException('A timeline event cannot end before it starts.');
                 }
 
-                if ($eventStart->gt($yearEnd) || $eventEnd->lt($yearStart)) {
+                if ($eventStart->gte($periodEnd) || $eventEnd->lt($periodStart)) {
                     continue;
                 }
-
-                $type = $event['type'] ?? 'bar';
 
                 if (! in_array($type, ['bar', 'milestone', 'note'], true)) {
                     throw new InvalidArgumentException("Unsupported timeline event type [{$type}].");
                 }
 
-                $visibleStart = $eventStart->copy()->max($yearStart);
-                $visibleEnd = $eventEnd->copy()->min($yearEnd);
+                $visibleStart = $eventStart->copy()->max($periodStart);
+                $visibleEnd = $eventEnd->copy()->min($periodEnd);
                 $lane = $event['lane'] ?? null;
                 $color = $event['color'] ?? 'blue';
                 $label = $event['label'] ?? '';
@@ -176,8 +249,8 @@ class TimelineEntry extends ViewEntry
                 $events[] = [
                     'start' => $visibleStart,
                     'end' => $visibleEnd,
-                    'startLabel' => $visibleStart->format('d/m'),
-                    'endLabel' => $visibleEnd->format('d/m'),
+                    'startLabel' => $period === 'day' ? $visibleStart->format('H:i') : $visibleStart->format('d/m'),
+                    'endLabel' => $period === 'day' ? $visibleEnd->format('H:i') : $visibleEnd->format('d/m'),
                     'label' => $label,
                     'description' => $description,
                     'type' => $type,
@@ -201,8 +274,8 @@ class TimelineEntry extends ViewEntry
                 }
 
                 $laneEnds[$event['lane']] = $event['end']->getTimestamp();
-                $event['left'] = ($yearStart->diffInDays($event['start']) / $daysInYear) * 100;
-                $event['width'] = (($event['start']->diffInDays($event['end']) + 1) / $daysInYear) * 100;
+                $event['left'] = ($periodStart->diffInSeconds($event['start']) / $periodSeconds) * 100;
+                $event['width'] = ($event['start']->diffInSeconds($event['end']) / $periodSeconds) * 100;
                 unset($event['sortDate']);
             }
             unset($event);
@@ -215,5 +288,10 @@ class TimelineEntry extends ViewEntry
         }
 
         return $preparedRows;
+    }
+
+    private function isDateOnly(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1;
     }
 }

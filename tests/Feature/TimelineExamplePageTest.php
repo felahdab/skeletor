@@ -25,6 +25,11 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Briefing manœuvre')
         ->assertSee('Séance de tir')
         ->assertSee('selon les procédures de sécurité du bord')
+        ->assertSee('08:00')
+        ->assertSee('10:00')
+        ->assertSee('13:00')
+        ->assertSee('13:15')
+        ->assertSeeHtml('fi-timeline-period-day')
         ->assertSeeHtml('fi-timeline-milestone')
         ->assertSeeHtml('fi-timeline-note');
 });
