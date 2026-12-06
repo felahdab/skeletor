@@ -12,8 +12,8 @@ it('positions and sorts events on the requested calendar year', function () {
                 'events' => [
                     ['start' => '2024-12-31', 'end' => '2025-01-03', 'label' => 'Passage'],
                     ['start' => '2024-03-01', 'end' => '2024-03-31', 'label' => 'Mars'],
-                    ['date' => '2024-08-01', 'type' => 'milestone', 'label' => 'Jalon', 'color' => 'red'],
-                    ['date' => '2024-10-13', 'type' => 'note', 'label' => 'Essais', 'description' => 'À la mer', 'color' => 'pink'],
+                    ['date' => '2024-08-01', 'type' => 'milestone', 'label' => 'Jalon', 'color' => 'red', 'comments' => ['Commentaire jalon']],
+                    ['date' => '2024-10-13', 'type' => 'note', 'label' => 'Essais', 'description' => 'À la mer', 'color' => 'pink', 'comments' => ['Commentaire annotation']],
                 ],
             ],
         ]);
@@ -38,7 +38,7 @@ it('positions and sorts events on the requested calendar year', function () {
         ->and($events[0]['left'])->toBeLessThan(17)
         ->and($passage['width'])->toBeGreaterThan(0)
         ->and($passage['width'])->toBeLessThan(1)
-        ->and($html)->toContain('Passage', '2024', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer');
+        ->and($html)->toContain('Passage', '2024', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer', 'Commentaire jalon', 'Commentaire annotation');
 });
 
 it('positions activities to the minute on a daily timeline', function () {
@@ -82,9 +82,13 @@ it('positions activities to the minute on a daily timeline', function () {
         ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
-it('positions subevents below their parent bar', function () {
+it('positions overlapping subevents on separate lines below their parent bar', function () {
     $entry = TimelineEntry::make('schedule')
         ->year(2025)
+        ->subeventStyles([
+            'inspection' => ['color' => 'green', 'thickness' => 'small'],
+            'tests' => ['color' => 'purple', 'thickness' => 'medium'],
+        ])
         ->state([
             [
                 'label' => 'Équipe',
@@ -97,13 +101,17 @@ it('positions subevents below their parent bar', function () {
                             [
                                 'start' => '2025-03-05',
                                 'end' => '2025-03-10',
-                                'label' => 'Inspection',
+                                'type' => 'inspection',
+                            ],
+                            [
+                                'start' => '2025-03-08',
+                                'end' => '2025-03-15',
+                                'type' => 'tests',
                             ],
                             [
                                 'start' => '2025-03-15',
                                 'end' => '2025-03-20',
-                                'label' => 'Essais',
-                                'color' => 'green',
+                                'type' => 'inspection',
                             ],
                         ],
                     ],
@@ -120,16 +128,174 @@ it('positions subevents below their parent bar', function () {
     $entry->container(Schema::make($livewire));
     $html = $entry->toHtml();
 
-    expect(count($event['subevents']))->toBe(2)
+    expect(count($event['subevents']))->toBe(3)
         ->and($event['subevents'][0]['left'])->toBeGreaterThan($event['left'])
         ->and($event['subevents'][1]['left'])->toBeGreaterThan($event['subevents'][0]['left'])
         ->and($event['subevents'][0]['relativeLeft'])->toBeGreaterThan(0)
         ->and($event['subevents'][0]['relativeWidth'])->toBeGreaterThan(0)
-        ->and($event['subevents'][0]['color'])->toBe('blue')
-        ->and($event['subevents'][1]['color'])->toBe('green')
+        ->and($event['subevents'][0]['lane'])->toBe(0)
+        ->and($event['subevents'][0]['type'])->toBe('inspection')
+        ->and($event['subevents'][0]['color'])->toBe('#22c55e')
+        ->and($event['subevents'][0]['thickness'])->toBe('3px')
+        ->and($event['subevents'][1]['lane'])->toBe(1)
+        ->and($event['subevents'][1]['type'])->toBe('tests')
+        ->and($event['subevents'][1]['color'])->toBe('#7e22ce')
+        ->and($event['subevents'][1]['thickness'])->toBe('6px')
+        ->and($event['subevents'][2]['lane'])->toBe(0)
         ->and($event['lane'])->toBe(0)
-        ->and($html)->toContain('fi-timeline-subevent-bar', 'Inspection', 'Essais', 'white-space: nowrap');
+        ->and($html)->toContain('fi-timeline-subevent-bar', 'top: calc(100% + 4px + 14px)', '--fi-timeline-subevent-thickness: 3px', 'white-space: nowrap')
+        ->and($html)->not->toContain('fi-timeline-subevent-label', 'Inspection', 'Essais');
 });
+
+it('displays three event comments using timeline-wide colors', function () {
+    $entry = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->commentColors(['red', 'green', 'purple'])
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'comments' => ['Commentaire un', 'Commentaire deux', 'Commentaire trois'],
+                    ],
+                ],
+            ],
+        ]);
+
+    $event = $entry->getViewData()['timelineRows'][0]['events'][0];
+
+    expect(count($event['comments']))->toBe(3)
+        ->and(array_column($event['comments'], 'text'))->toBe(['Commentaire un', 'Commentaire deux', 'Commentaire trois'])
+        ->and(array_column($event['comments'], 'color'))->toBe(['#ef4444', '#22c55e', '#7e22ce']);
+});
+
+it('keeps three comment rows when an event supplies fewer comments', function () {
+    $event = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'comments' => ['Seul commentaire'],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData()['timelineRows'][0]['events'][0];
+
+    expect(count($event['comments']))->toBe(3)
+        ->and(array_column($event['comments'], 'text'))->toBe(['Seul commentaire', '', ''])
+        ->and(array_column($event['comments'], 'color'))->toBe(['#ef4444', '#22c55e', '#7e22ce']);
+});
+
+it('rejects subevents without a developer-defined type', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->subeventStyles([
+            'briefing' => ['color' => 'green', 'thickness' => 'small'],
+        ])
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'subevents' => [
+                            ['start' => '2025-03-02', 'end' => '2025-03-03'],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Each timeline subevent must have a type.');
+
+it('rejects labels on subevents', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->subeventStyles([
+            'briefing' => ['color' => 'green', 'thickness' => 'small'],
+        ])
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'subevents' => [
+                            [
+                                'start' => '2025-03-02',
+                                'end' => '2025-03-03',
+                                'type' => 'briefing',
+                                'label' => 'Libellé interdit',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Timeline subevents cannot have a label.');
+
+it('requires a global style for each subevent type', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'subevents' => [
+                            [
+                                'start' => '2025-03-02',
+                                'end' => '2025-03-03',
+                                'type' => 'briefing',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Timeline subevent type [briefing] has no global style configured.');
+
+it('validates the type of subevents outside the visible period', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2024-01-01',
+                        'end' => '2026-01-01',
+                        'label' => 'Activité longue',
+                        'subevents' => [
+                            [
+                                'start' => '2024-03-02',
+                                'end' => '2024-03-03',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Each timeline subevent must have a type.');
 
 it('rejects subevents that fall outside their parent event', function () {
     TimelineEntry::make('schedule')
@@ -146,7 +312,7 @@ it('rejects subevents that fall outside their parent event', function () {
                             [
                                 'start' => '2025-03-09',
                                 'end' => '2025-03-11',
-                                'label' => 'Hors intervalle',
+                                'type' => 'briefing',
                             ],
                         ],
                     ],
@@ -155,6 +321,14 @@ it('rejects subevents that fall outside their parent event', function () {
         ])
         ->getViewData();
 })->throws(\InvalidArgumentException::class, 'Timeline subevents must fall within their parent event.');
+
+it('rejects timelines that do not define exactly three comment colors', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->commentColors(['red', 'green'])
+        ->state([])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'A timeline must define exactly three comment colors.');
 
 it('assigns overlapping events to separate lanes', function () {
     $entry = TimelineEntry::make('schedule')

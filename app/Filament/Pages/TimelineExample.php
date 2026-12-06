@@ -26,6 +26,12 @@ class TimelineExample extends Page
                     ->schema([
                         TimelineEntry::make('planning')
                             ->year(now()->year)
+                            ->commentColors(['red', 'green', 'purple'])
+                            ->subeventStyles([
+                                'study' => ['color' => 'green', 'thickness' => 'small'],
+                                'work' => ['color' => 'purple', 'thickness' => 'medium'],
+                                'test' => ['color' => 'blue', 'thickness' => 'small'],
+                            ])
                             ->state($this->getExampleRows()),
                     ]),
                 Section::make('Activités réalisées à bord')
@@ -33,6 +39,14 @@ class TimelineExample extends Page
                     ->schema([
                         TimelineEntry::make('activites_a_bord')
                             ->period('day', now())
+                            ->commentColors(['red', 'green', 'purple'])
+                            ->subeventStyles([
+                                'briefing' => ['color' => 'green', 'thickness' => 'small'],
+                                'exercise' => ['color' => 'red', 'thickness' => 'medium'],
+                                'debriefing' => ['color' => 'purple', 'thickness' => 'small'],
+                                'maneuver' => ['color' => 'blue', 'thickness' => 'medium'],
+                                'shooting' => ['color' => 'amber', 'thickness' => 'large'],
+                            ])
                             ->state($this->getAboardActivityRows()),
                     ]),
             ]);
@@ -55,23 +69,26 @@ class TimelineExample extends Page
                         'label' => 'AT1 — modernisation',
                         'description' => 'Études et préparation des travaux',
                         'color' => 'cyan',
+                        'comments' => [
+                            'Jalon contractuel : lancement des travaux.',
+                            'Coordination avec les équipes embarquées.',
+                            'Compte rendu transmis après les essais.',
+                        ],
                         'subevents' => [
                             [
                                 'start' => "{$year}-02-15",
                                 'end' => "{$year}-03-05",
-                                'label' => 'Études détaillées',
+                                'type' => 'study',
                             ],
                             [
                                 'start' => "{$year}-03-10",
                                 'end' => "{$year}-04-10",
-                                'label' => 'Travaux à bord',
-                                'color' => 'purple',
+                                'type' => 'work',
                             ],
                             [
                                 'start' => "{$year}-04-12",
                                 'end' => "{$year}-04-18",
-                                'label' => 'Essais',
-                                'color' => 'green',
+                                'type' => 'test',
                             ],
                         ],
                     ],
@@ -183,6 +200,28 @@ class TimelineExample extends Page
                         'label' => 'Exercice sécurité',
                         'description' => 'Exercice de deux heures avec coordination de l’équipage',
                         'color' => 'red',
+                        'comments' => [
+                            'Durée prévue : 2 heures.',
+                            'Chef d’exercice : officier de quart.',
+                            'Compte rendu après l’exercice.',
+                        ],
+                        'subevents' => [
+                            [
+                                'start' => "{$date} 08:00",
+                                'end' => "{$date} 08:15",
+                                'type' => 'briefing',
+                            ],
+                            [
+                                'start' => "{$date} 08:15",
+                                'end' => "{$date} 09:45",
+                                'type' => 'exercise',
+                            ],
+                            [
+                                'start' => "{$date} 09:45",
+                                'end' => "{$date} 10:00",
+                                'type' => 'debriefing',
+                            ],
+                        ],
                     ],
                 ],
             ],
@@ -195,6 +234,18 @@ class TimelineExample extends Page
                         'label' => 'Briefing manœuvre',
                         'description' => 'Préparation de la manœuvre et répartition des rôles',
                         'color' => 'blue',
+                        'comments' => [
+                            'Durée : 45 minutes.',
+                            'Participants : équipe passerelle.',
+                            'Supports : carte et consignes.',
+                        ],
+                        'subevents' => [
+                            [
+                                'start' => "{$date} 06:45",
+                                'end' => "{$date} 07:30",
+                                'type' => 'briefing',
+                            ],
+                        ],
                     ],
                     [
                         'start' => "{$date} 10:45",
@@ -220,6 +271,28 @@ class TimelineExample extends Page
                         'label' => 'Séance de tir',
                         'description' => 'Séance d’une heure encadrée selon les procédures de sécurité du bord',
                         'color' => 'amber',
+                        'comments' => [
+                            'Durée : 1 heure.',
+                            'Séance encadrée par l’équipe désignée.',
+                            'Respect des procédures de sécurité du bord.',
+                        ],
+                        'subevents' => [
+                            [
+                                'start' => "{$date} 14:00",
+                                'end' => "{$date} 14:15",
+                                'type' => 'briefing',
+                            ],
+                            [
+                                'start' => "{$date} 14:15",
+                                'end' => "{$date} 14:45",
+                                'type' => 'shooting',
+                            ],
+                            [
+                                'start' => "{$date} 14:45",
+                                'end' => "{$date} 15:00",
+                                'type' => 'debriefing',
+                            ],
+                        ],
                     ],
                 ],
             ],

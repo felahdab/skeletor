@@ -16,6 +16,10 @@ class TimelineEntry extends ViewEntry
 
     protected string | int | DateTimeInterface | Closure | null $periodDate = null;
 
+    protected array | Closure $commentColors = ['red', 'green', 'purple'];
+
+    protected array | Closure $subeventStyles = [];
+
     private const COLORS = [
         'blue' => '#0ea5e9',
         'cyan' => '#06b6d4',
@@ -39,6 +43,26 @@ class TimelineEntry extends ViewEntry
     ): static {
         $this->period = $period;
         $this->periodDate = $date;
+
+        return $this;
+    }
+
+    /**
+     * @param  array<int, string> | Closure  $colors
+     */
+    public function commentColors(array | Closure $colors): static
+    {
+        $this->commentColors = $colors;
+
+        return $this;
+    }
+
+    /**
+     * @param  array<string, array{color: string, thickness: string}> | Closure  $styles
+     */
+    public function subeventStyles(array | Closure $styles): static
+    {
+        $this->subeventStyles = $styles;
 
         return $this;
     }
@@ -68,6 +92,8 @@ class TimelineEntry extends ViewEntry
         $anchor = Carbon::parse($date);
         [$periodStart, $periodEnd] = $this->getPeriodBounds($period, $anchor);
         $periodSeconds = $periodStart->diffInSeconds($periodEnd);
+        $commentColors = $this->validateCommentColors($this->evaluate($this->commentColors));
+        $subeventStyles = $this->prepareSubeventStyles($this->evaluate($this->subeventStyles));
 
         return [
             ...parent::getViewData(),
@@ -75,9 +101,63 @@ class TimelineEntry extends ViewEntry
             'timelineHeading' => $this->getPeriodHeading($period, $anchor),
             'timelineQuarters' => $period === 'year' ? $this->getQuarters($periodStart, $periodSeconds) : [],
             'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
-            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period),
+            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period, $commentColors, $subeventStyles),
             'timelineColors' => self::COLORS,
+            'timelineCommentColors' => array_map(fn (string $color): string => self::COLORS[$color], $commentColors),
         ];
+    }
+
+    private function prepareSubeventStyles(mixed $styles): array
+    {
+        if (! is_array($styles)) {
+            throw new InvalidArgumentException('Timeline subevent styles must be an array indexed by subevent type.');
+        }
+
+        $thicknesses = [
+            'small' => '3px',
+            'medium' => '6px',
+            'large' => '10px',
+        ];
+        $preparedStyles = [];
+
+        foreach ($styles as $type => $style) {
+            if (! is_string($type) || ! is_array($style)) {
+                throw new InvalidArgumentException('Each timeline subevent style must be configured by a string type.');
+            }
+
+            $color = $style['color'] ?? null;
+            $thickness = $style['thickness'] ?? null;
+
+            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+                throw new InvalidArgumentException("Timeline subevent type [{$type}] has an unsupported color.");
+            }
+
+            if (! is_string($thickness) || ! array_key_exists($thickness, $thicknesses)) {
+                throw new InvalidArgumentException("Timeline subevent type [{$type}] must have a small, medium, or large thickness.");
+            }
+
+            $preparedStyles[$type] = [
+                'color' => self::COLORS[$color],
+                'thickness' => $thicknesses[$thickness],
+            ];
+        }
+
+        return $preparedStyles;
+    }
+
+    private function validateCommentColors(mixed $colors): array
+    {
+        if (! is_array($colors) || ! array_is_list($colors) || count($colors) !== 3) {
+            throw new InvalidArgumentException('A timeline must define exactly three comment colors.');
+        }
+
+        foreach ($colors as $color) {
+            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+                throw new InvalidArgumentException('Timeline comment colors must use supported color names.');
+            }
+        }
+
+        return $colors;
     }
 
     private function inferDate(array $rows): DateTimeInterface | string
@@ -182,7 +262,15 @@ class TimelineEntry extends ViewEntry
         return $quarters;
     }
 
-    private function prepareRows(array $rows, Carbon $periodStart, Carbon $periodEnd, int $periodSeconds, string $period): array
+    private function prepareRows(
+        array $rows,
+        Carbon $periodStart,
+        Carbon $periodEnd,
+        int $periodSeconds,
+        string $period,
+        array $commentColors,
+        array $subeventStyles,
+    ): array
     {
         $preparedRows = [];
 
@@ -234,6 +322,7 @@ class TimelineEntry extends ViewEntry
                 $label = $event['label'] ?? '';
                 $description = $event['description'] ?? '';
                 $subevents = $event['subevents'] ?? [];
+                $comments = $event['comments'] ?? [];
 
                 if ($lane !== null && (! is_int($lane) || $lane < 0)) {
                     throw new InvalidArgumentException('Timeline event lanes must be non-negative integers.');
@@ -249,6 +338,16 @@ class TimelineEntry extends ViewEntry
 
                 if (! is_array($subevents)) {
                     throw new InvalidArgumentException('Timeline event subevents must be an array.');
+                }
+
+                if (! is_array($comments) || ! array_is_list($comments) || count($comments) > 3) {
+                    throw new InvalidArgumentException('Timeline event comments must be a list of up to three strings.');
+                }
+
+                foreach ($comments as $comment) {
+                    if (! is_string($comment)) {
+                        throw new InvalidArgumentException('Timeline event comments must be strings.');
+                    }
                 }
 
                 if ($subevents !== [] && $type !== 'bar') {
@@ -277,8 +376,18 @@ class TimelineEntry extends ViewEntry
                         $periodEnd,
                         $periodSeconds,
                         $period,
-                        $color,
+                        $subeventStyles,
                     ),
+                    'comments' => $comments === []
+                        ? []
+                        : array_map(
+                            fn (string $comment, int $index): array => [
+                                'text' => $comment,
+                                'color' => self::COLORS[$commentColors[$index]],
+                            ],
+                            array_pad($comments, 3, ''),
+                            array_keys(array_pad($comments, 3, '')),
+                        ),
                     'sortDate' => $visibleStart->getTimestamp(),
                 ];
             }
@@ -286,6 +395,7 @@ class TimelineEntry extends ViewEntry
             usort($events, fn (array $a, array $b): int => $a['sortDate'] <=> $b['sortDate']);
 
             $laneEnds = [];
+            $laneDetailHeight = 0;
 
             foreach ($events as &$event) {
                 if ($event['lane'] === null) {
@@ -300,20 +410,39 @@ class TimelineEntry extends ViewEntry
                 $event['left'] = ($periodStart->diffInSeconds($event['start']) / $periodSeconds) * 100;
                 $event['width'] = ($event['start']->diffInSeconds($event['end']) / $periodSeconds) * 100;
 
+                $subeventLaneCount = empty($event['subevents'])
+                    ? 0
+                    : max(array_column($event['subevents'], 'lane')) + 1;
+                $eventDetailHeight = 0;
+
                 foreach ($event['subevents'] as &$subevent) {
                     $subevent['relativeLeft'] = (($event['start']->diffInSeconds($subevent['start'])) / $event['start']->diffInSeconds($event['end'])) * 100;
                     $subevent['relativeWidth'] = ($subevent['start']->diffInSeconds($subevent['end']) / $event['start']->diffInSeconds($event['end'])) * 100;
+                    $eventDetailHeight = max(
+                        $eventDetailHeight,
+                        20 + ($subevent['lane'] * 14) + (int) rtrim($subevent['thickness'], 'px') + 8,
+                    );
                 }
                 unset($subevent);
 
+                $event['commentsOffset'] = max(40, 4 + ($subeventLaneCount * 14));
+
+                if ($event['comments'] !== []) {
+                    $eventDetailHeight = max($eventDetailHeight, 16 + $event['commentsOffset'] + 42 + 8);
+                }
+
+                $laneDetailHeight = max($laneDetailHeight, $eventDetailHeight);
                 unset($event['sortDate']);
             }
             unset($event);
 
+            $laneHeight = max(76, $laneDetailHeight);
+
             $preparedRows[] = [
                 'label' => $row['label'],
                 'events' => $events,
-                'height' => (empty($laneEnds) ? 1 : (max(array_keys($laneEnds)) + 1)) * 76,
+                'laneHeight' => $laneHeight,
+                'height' => (empty($laneEnds) ? 1 : (max(array_keys($laneEnds)) + 1)) * $laneHeight,
             ];
         }
 
@@ -328,7 +457,7 @@ class TimelineEntry extends ViewEntry
         Carbon $periodEnd,
         int $periodSeconds,
         string $period,
-        string $parentColor,
+        array $subeventStyles,
     ): array {
         $preparedSubevents = [];
 
@@ -363,20 +492,22 @@ class TimelineEntry extends ViewEntry
                 throw new InvalidArgumentException('Timeline subevents must fall within their parent event.');
             }
 
+            $type = $subevent['type'] ?? null;
+
+            if (array_key_exists('label', $subevent)) {
+                throw new InvalidArgumentException('Timeline subevents cannot have a label.');
+            }
+
+            if (! is_string($type) || $type === '') {
+                throw new InvalidArgumentException('Each timeline subevent must have a type.');
+            }
+
+            if (! array_key_exists($type, $subeventStyles)) {
+                throw new InvalidArgumentException("Timeline subevent type [{$type}] has no global style configured.");
+            }
+
             if ($start->gte($periodEnd) || $end->lt($periodStart)) {
                 continue;
-            }
-
-            $label = $subevent['label'] ?? '';
-            $description = $subevent['description'] ?? '';
-            $color = $subevent['color'] ?? $parentColor;
-
-            if (! is_string($label) || ! is_string($description)) {
-                throw new InvalidArgumentException('Timeline subevent labels and descriptions must be strings.');
-            }
-
-            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
-                throw new InvalidArgumentException('Timeline subevent color is not supported.');
             }
 
             $visibleStart = $start->copy()->max($periodStart);
@@ -387,13 +518,29 @@ class TimelineEntry extends ViewEntry
                 'end' => $visibleEnd,
                 'startLabel' => $period === 'day' ? $visibleStart->format('H:i') : $visibleStart->format('d/m'),
                 'endLabel' => $period === 'day' ? $visibleEnd->format('H:i') : $visibleEnd->format('d/m'),
-                'label' => $label,
-                'description' => $description,
-                'color' => $color,
+                'type' => $type,
+                'color' => $subeventStyles[$type]['color'],
+                'thickness' => $subeventStyles[$type]['thickness'],
                 'left' => ($periodStart->diffInSeconds($visibleStart) / $periodSeconds) * 100,
                 'width' => ($visibleStart->diffInSeconds($visibleEnd) / $periodSeconds) * 100,
             ];
         }
+
+        usort($preparedSubevents, fn (array $a, array $b): int => $a['start']->getTimestamp() <=> $b['start']->getTimestamp());
+
+        $laneEnds = [];
+
+        foreach ($preparedSubevents as &$subevent) {
+            $lane = 0;
+
+            while (isset($laneEnds[$lane]) && $laneEnds[$lane] > $subevent['start']->getTimestamp()) {
+                $lane++;
+            }
+
+            $subevent['lane'] = $lane;
+            $laneEnds[$lane] = $subevent['end']->getTimestamp();
+        }
+        unset($subevent);
 
         return $preparedSubevents;
     }

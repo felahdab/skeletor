@@ -46,6 +46,11 @@ use App\Filament\Infolists\Components\TimelineEntry;
 
 TimelineEntry::make('planning')
     ->period('year', 2025)
+    ->commentColors(['red', 'green', 'purple'])
+    ->subeventStyles([
+        'briefing' => ['color' => 'green', 'thickness' => 'small'],
+        'work' => ['color' => 'purple', 'thickness' => 'medium'],
+    ])
     ->state([
         [
             'label' => 'Marine nationale',
@@ -56,17 +61,21 @@ TimelineEntry::make('planning')
                     'label' => 'AT1 1N13',
                     'color' => 'cyan',
                     'description' => 'Conception et essais',
+                    'comments' => [
+                        'Jalon contractuel : lancement des travaux.',
+                        'Coordination avec les équipes embarquées.',
+                        'Compte rendu transmis après les essais.',
+                    ],
                     'subevents' => [
                         [
                             'start' => '2025-05-20',
                             'end' => '2025-06-10',
-                            'label' => 'Études détaillées',
+                            'type' => 'briefing',
                         ],
                         [
                             'start' => '2025-06-15',
                             'end' => '2025-07-10',
-                            'label' => 'Travaux à bord',
-                            'color' => 'purple',
+                            'type' => 'work',
                         ],
                     ],
                 ],
@@ -92,7 +101,9 @@ La méthode `period()` accepte `day`, `week`, `month` ou `year`, ainsi qu'une da
 
 Les dates et heures doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Pour afficher une heure précise, utilisez une date-heure telle que `2026-03-15 08:15` dans `start` et `end`. Une date sans heure représente la journée entière pour une barre; les jalons et annotations utilisant `date` restent ponctuels. Une barre avec un horaire de début mais sans fin représente une minute. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Le type `bar` est utilisé par défaut; `milestone` et `note` affichent un jalon ou une annotation. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. Les événements hors de la période affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
 
-Une barre peut comporter un tableau `subevents`. Chaque sous-événement doit définir son propre `start` et `end` dans les limites de l'intervalle de la barre parente. Il est rendu sous celle-ci, à sa position relative dans la période, avec une couleur héritée du parent si aucune couleur n'est fournie. Les libellés, dates et descriptions de la chronologie restent sur une seule ligne; ils peuvent dépasser de la barre pour rester lisibles.
+Une barre peut comporter un tableau `subevents`. Chaque sous-événement doit définir son propre `start`, `end` et `type`; ses dates doivent rester dans les limites de l'intervalle de la barre parente. Il ne doit pas définir de `label`. Configurez chaque type utilisé par `->subeventStyles()` au niveau de la timeline, avec une couleur de la palette et une épaisseur `small`, `medium` ou `large`. Par exemple, `briefing => ['color' => 'green', 'thickness' => 'small']` donne aux sous-événements de type `briefing` une barre verte et fine. Les barres qui se chevauchent sont automatiquement réparties sur des lignes distinctes. Le style n'est pas configurable par événement, ce qui conserve une représentation cohérente de chaque type.
+
+Chaque événement peut définir jusqu'à trois `comments`. Ils sont affichés sous la barre sur trois lignes distinctes. La méthode `->commentColors(['red', 'green', 'purple'])` définit globalement les couleurs respectives de la première, deuxième et troisième ligne; si moins de trois commentaires sont fournis, les lignes restantes sont laissées vides. Les couleurs doivent appartenir à la palette du composant. Les libellés, dates, commentaires et descriptions de la chronologie restent sur une seule ligne et peuvent dépasser des barres pour rester lisibles.
 
 Pour une chronologie journalière, la position et la durée sont calculées à partir des heures saisies. Une activité de quinze minutes peut ainsi être déclarée comme suit:
 
