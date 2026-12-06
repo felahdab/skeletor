@@ -178,6 +178,12 @@ class TimelineExample extends Page
                         'color' => 'blue',
                     ],
                     [
+                        'start' => "{$date} 10:45",
+                        'type' => 'milestone',
+                        'label' => 'COMTEL OPCON',
+                        'color' => 'blue',
+                    ],
+                    [
                         'start' => "{$date} 13:00",
                         'end' => "{$date} 13:15",
                         'label' => 'Point de situation',
