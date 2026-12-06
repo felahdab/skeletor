@@ -7,6 +7,7 @@ use App\Filament\Infolists\Components\TimelineEntry;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Url;
 
@@ -17,6 +18,8 @@ class TimelineExample extends Page
     protected static ?string $navigationLabel = 'Exemple de chronologie';
 
     protected static ?string $title = 'Exemple de chronologie';
+
+    protected Width | string | null $maxContentWidth = Width::Full;
 
     protected static ?int $navigationSort = 90;
 

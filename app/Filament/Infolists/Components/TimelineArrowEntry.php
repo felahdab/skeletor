@@ -2,15 +2,18 @@
 
 namespace App\Filament\Infolists\Components;
 
+use App\Filament\Infolists\Components\Concerns\ExportsTimelineToPdf;
 use App\Filament\Infolists\Components\Concerns\HasTimelinePeriods;
 use Closure;
 use DateTimeInterface;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\ViewEntry;
 use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 class TimelineArrowEntry extends ViewEntry
 {
+    use ExportsTimelineToPdf;
     use HasTimelinePeriods;
 
     protected string $view = 'filament.infolists.components.timeline-arrow-entry';
@@ -20,6 +23,25 @@ class TimelineArrowEntry extends ViewEntry
     protected array | Closure $commentLabels = ['Commentaire 1', 'Commentaire 2'];
 
     private const LANE_HEIGHT = 88;
+
+    /**
+     * @return array<Action>
+     */
+    public function getDefaultActions(): array
+    {
+        return [
+            Action::make('exportPdf')
+                ->label('Exporter en PDF')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->action(fn (TimelineArrowEntry $component) => $component->downloadPdf()),
+        ];
+    }
+
+    protected function getTimelinePdfView(): string
+    {
+        return 'filament.infolists.components.timeline-arrow-entry-pdf';
+    }
 
     /**
      * @param  array<int, string> | Closure  $colors

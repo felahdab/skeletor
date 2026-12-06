@@ -1,6 +1,7 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
     <div class="fi-arrow-timeline-container">
-        @if (($timelineNavigation !== null) || ($timelinePeriodOptions !== []))
+        @php($pdfExportAction = $entry->getAction('exportPdf'))
+        @if (($timelineNavigation !== null) || ($timelinePeriodOptions !== []) || $pdfExportAction)
             <div class="fi-arrow-timeline-navigation">
                 <div class="fi-arrow-timeline-navigation-arrows">
                     @if ($timelineNavigation !== null)
@@ -42,6 +43,23 @@
                                 {{ $periodLabels[$periodOption] }}
                             </x-filament::button>
                         @endforeach
+                    </div>
+                @endif
+
+                @if ($pdfExportAction)
+                    @php($pdfExportHandler = $pdfExportAction->getLivewireClickHandler())
+                    <div class="fi-arrow-timeline-export">
+                        <x-filament::button
+                            type="button"
+                            color="gray"
+                            size="sm"
+                            icon="heroicon-o-arrow-down-tray"
+                            wire:click="{{ $pdfExportHandler }}"
+                            wire:loading.attr="disabled"
+                            wire:target="{{ $pdfExportHandler }}"
+                        >
+                            Exporter en PDF
+                        </x-filament::button>
                     </div>
                 @endif
             </div>

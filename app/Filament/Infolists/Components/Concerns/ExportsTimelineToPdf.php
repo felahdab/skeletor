@@ -12,7 +12,7 @@ trait ExportsTimelineToPdf
         $data = $this->getViewData();
         $filename = 'chronologie-' . Str::slug($data['timelineHeading']) . '.pdf';
 
-        $pdf = Pdf::loadView('filament.infolists.components.timeline-entry-pdf', $data)
+        $pdf = Pdf::loadView($this->getTimelinePdfView(), $data)
             ->setPaper('a4', 'landscape');
 
         return response()->streamDownload(
@@ -22,5 +22,10 @@ trait ExportsTimelineToPdf
             $filename,
             ['Content-Type' => 'application/pdf'],
         );
+    }
+
+    protected function getTimelinePdfView(): string
+    {
+        return 'filament.infolists.components.timeline-entry-pdf';
     }
 }

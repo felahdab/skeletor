@@ -98,6 +98,54 @@ it('exports the week-by-day timeline as a PDF', function () {
         ->assertFileDownloaded(contentType: 'application/pdf');
 });
 
+it('exports the arrow timeline as a PDF', function () {
+    $admin = User::factory()->create(['admin' => true]);
+
+    Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->set('arrowTimelinePeriod', 'month')
+        ->callAction(TestAction::make('exportPdf')->schemaComponent('chronologie_fleches', 'content'))
+        ->assertFileDownloaded(contentType: 'application/pdf');
+});
+
+it('renders arrow timeline comments in its PDF view', function () {
+    $html = view('filament.infolists.components.timeline-arrow-entry-pdf', [
+        'timelineHeading' => 'Novembre 2026',
+        'timelinePeriod' => 'month',
+        'timelineTicks' => [],
+        'timelineEventLaneHeight' => 88,
+        'timelineColors' => ['cyan' => '#06b6d4'],
+        'timelineRows' => [
+            [
+                'label' => 'Équipe de conduite',
+                'height' => 88,
+                'events' => [
+                    [
+                        'label' => 'Briefing manœuvre',
+                        'startLabel' => '03/11',
+                        'endLabel' => '08/11',
+                        'left' => 10,
+                        'width' => 20,
+                        'lane' => 0,
+                        'color' => 'cyan',
+                        'comments' => [
+                            ['label' => 'Responsable', 'text' => 'Officier de quart', 'color' => '#ef4444'],
+                            ['label' => 'Compte rendu', 'text' => 'Briefing terminé', 'color' => '#22c55e'],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ])->render();
+
+    expect($html)
+        ->toContain('Responsable')
+        ->toContain('Officier de quart')
+        ->toContain('Compte rendu')
+        ->toContain('Briefing terminé')
+        ->toContain('event-comments');
+});
+
 it('exports the selected timeline as a color-filled Excel workbook', function () {
     $admin = User::factory()->create(['admin' => true]);
     $year = now()->year;
