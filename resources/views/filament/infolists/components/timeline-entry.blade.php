@@ -74,7 +74,7 @@
                             @if ($event['type'] === 'milestone')
                                 <div
                                     class="fi-timeline-event fi-timeline-milestone"
-                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + $timelineEventTopSpacing }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                     title="{{ $event['startLabel'] }} — {{ $event['label'] }} {{ $event['description'] }}"
                                 >
                                     <span class="fi-timeline-date">{{ $event['startLabel'] }}</span>
@@ -94,7 +94,7 @@
                             @elseif ($event['type'] === 'note')
                                 <div
                                     class="fi-timeline-event fi-timeline-note"
-                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + $timelineEventTopSpacing }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                 >
                                     <span class="fi-timeline-date">{{ $event['startLabel'] }}</span>
                                     <span class="fi-timeline-event-label">{{ $event['label'] }}</span>
@@ -112,7 +112,7 @@
                             @else
                                 <div
                                     class="fi-timeline-event fi-timeline-bar"
-                                    style="left: {{ $event['left'] }}%; width: {{ $event['width'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; width: {{ $event['width'] }}%; top: {{ $event['lane'] * $row['laneHeight'] + $timelineEventTopSpacing }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                     title="{{ $event['startLabel'] }} – {{ $event['endLabel'] }} — {{ $event['label'] }} {{ $event['description'] }}"
                                 >
                                     <span class="fi-timeline-bar-start">{{ $event['startLabel'] }}</span>

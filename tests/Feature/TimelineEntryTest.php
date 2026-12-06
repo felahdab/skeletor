@@ -38,7 +38,7 @@ it('positions and sorts events on the requested calendar year', function () {
         ->and($events[0]['left'])->toBeLessThan(17)
         ->and($passage['width'])->toBeGreaterThan(0)
         ->and($passage['width'])->toBeLessThan(1)
-        ->and($html)->toContain('Passage', '2024', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer', 'Commentaire jalon', 'Commentaire annotation');
+        ->and($html)->toContain('Passage', '2024', 'fi-timeline-bar', 'fi-timeline-milestone', 'fi-timeline-note', 'À la mer', 'Commentaire jalon', 'Commentaire annotation', 'top: 24px');
 });
 
 it('positions activities to the minute on a daily timeline', function () {
@@ -167,9 +167,47 @@ it('positions overlapping subevents on separate lines below their parent bar', f
         ->and($event['subevents'][1]['color'])->toBe('#7e22ce')
         ->and($event['subevents'][1]['thickness'])->toBe('6px')
         ->and($event['subevents'][2]['lane'])->toBe(0)
+        ->and($event['commentsOffset'])->toBe(28)
         ->and($event['lane'])->toBe(0)
         ->and($html)->toContain('fi-timeline-subevent-bar', 'top: calc(100% + 4px + 14px)', '--fi-timeline-subevent-thickness: 3px', 'white-space: nowrap')
         ->and($html)->not->toContain('fi-timeline-subevent-label', 'Inspection', 'Essais');
+});
+
+it('positions comments immediately below the last subevent lane', function () {
+    $event = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->subeventStyles([
+            'small' => ['color' => 'green', 'thickness' => 'small'],
+            'large' => ['color' => 'purple', 'thickness' => 'large'],
+        ])
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-31',
+                        'label' => 'Activité',
+                        'comments' => ['Commentaire'],
+                        'subevents' => [
+                            [
+                                'start' => '2025-03-05',
+                                'end' => '2025-03-20',
+                                'type' => 'small',
+                            ],
+                            [
+                                'start' => '2025-03-10',
+                                'end' => '2025-03-15',
+                                'type' => 'large',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData()['timelineRows'][0]['events'][0];
+
+    expect($event['commentsOffset'])->toBe(32);
 });
 
 it('displays three event comments using timeline-wide colors', function () {
@@ -232,6 +270,28 @@ it('keeps three comment rows when an event supplies fewer comments', function ()
     expect(count($event['comments']))->toBe(3)
         ->and(array_column($event['comments'], 'text'))->toBe(['Seul commentaire', '', ''])
         ->and(array_column($event['comments'], 'color'))->toBe(['#ef4444', '#22c55e', '#7e22ce']);
+});
+
+it('leaves space below the third comment before the row separator', function () {
+    $row = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Activité',
+                        'comments' => ['Premier', 'Deuxième', 'Troisième'],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData()['timelineRows'][0];
+
+    expect($row['laneHeight'])->toBe(102)
+        ->and($row['height'])->toBe(102);
 });
 
 it('rejects subevents without a developer-defined type', function () {

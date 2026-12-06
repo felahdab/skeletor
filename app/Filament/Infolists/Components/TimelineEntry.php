@@ -12,6 +12,12 @@ class TimelineEntry extends ViewEntry
 {
     protected string $view = 'filament.infolists.components.timeline-entry';
 
+    private const EVENT_DETAIL_BOTTOM_SPACING = 12;
+
+    private const EVENT_BASE_TOP_SPACING = 8;
+
+    private const EVENT_TOP_SPACING = 24;
+
     protected string | Closure $period = 'year';
 
     protected string | int | DateTimeInterface | Closure | null $periodDate = null;
@@ -140,6 +146,7 @@ class TimelineEntry extends ViewEntry
             'timelineQuarters' => $period === 'year' ? $this->getQuarters($periodStart, $periodSeconds) : [],
             'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
             'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period, $commentColors, $commentLabels, $subeventStyles),
+            'timelineEventTopSpacing' => self::EVENT_TOP_SPACING,
             'timelineColors' => self::COLORS,
             'timelineCommentColors' => array_map(fn (string $color): string => self::COLORS[$color], $commentColors),
             'timelineCommentLabels' => $commentLabels,
@@ -493,21 +500,33 @@ class TimelineEntry extends ViewEntry
                     ? 0
                     : max(array_column($event['subevents'], 'lane')) + 1;
                 $eventDetailHeight = 0;
+                $lastSubeventLane = $subeventLaneCount - 1;
+                $lastSubeventThickness = 0;
 
                 foreach ($event['subevents'] as &$subevent) {
                     $subevent['relativeLeft'] = (($event['start']->diffInSeconds($subevent['start'])) / $event['start']->diffInSeconds($event['end'])) * 100;
                     $subevent['relativeWidth'] = ($subevent['start']->diffInSeconds($subevent['end']) / $event['start']->diffInSeconds($event['end'])) * 100;
+                    $subeventThickness = (int) rtrim($subevent['thickness'], 'px');
                     $eventDetailHeight = max(
                         $eventDetailHeight,
-                        20 + ($subevent['lane'] * 14) + (int) rtrim($subevent['thickness'], 'px') + 8,
+                        20 + ($subevent['lane'] * 14) + $subeventThickness + 8,
                     );
+
+                    if ($subevent['lane'] === $lastSubeventLane) {
+                        $lastSubeventThickness = max($lastSubeventThickness, $subeventThickness);
+                    }
                 }
                 unset($subevent);
 
-                $event['commentsOffset'] = max(40, 4 + ($subeventLaneCount * 14));
+                $event['commentsOffset'] = empty($event['subevents'])
+                    ? 8
+                    : 8 + ($lastSubeventLane * 14) + $lastSubeventThickness;
 
                 if ($event['comments'] !== []) {
-                    $eventDetailHeight = max($eventDetailHeight, 16 + $event['commentsOffset'] + 42 + 8);
+                    $eventDetailHeight = max(
+                        $eventDetailHeight,
+                        16 + $event['commentsOffset'] + 42 + 8 + self::EVENT_DETAIL_BOTTOM_SPACING,
+                    );
                 }
 
                 $laneDetailHeight = max($laneDetailHeight, $eventDetailHeight);
@@ -515,7 +534,7 @@ class TimelineEntry extends ViewEntry
             }
             unset($event);
 
-            $laneHeight = max(76, $laneDetailHeight);
+            $laneHeight = max(76, $laneDetailHeight + (self::EVENT_TOP_SPACING - self::EVENT_BASE_TOP_SPACING));
 
             $preparedRows[] = [
                 'label' => $row['label'],
