@@ -110,3 +110,47 @@ it('rejects arrow events without a positive duration', function () {
         ])
         ->getViewData();
 })->throws(InvalidArgumentException::class, 'An arrow event must end after it starts.');
+
+it('preserves named and hexadecimal arrow event colors in the PDF view', function (string $color, string $expectedColor) {
+    $data = TimelineArrowEntry::make('schedule')
+        ->period('day', '2026-03-15')
+        ->state([[
+            'label' => 'Équipe',
+            'events' => [[
+                'start' => '2026-03-15 08:00',
+                'end' => '2026-03-15 09:00',
+                'label' => 'Briefing',
+                'color' => $color,
+            ]],
+        ]])
+        ->getViewData();
+
+    expect($data['timelineRows'][0]['events'][0]['color'])->toBe($color)
+        ->and($data['timelineColors'][$color])->toBe($expectedColor)
+        ->and(view('filament.infolists.components.timeline-arrow-entry-pdf', $data)->render())
+        ->toContain("background-color: {$expectedColor};")
+        ->toContain("border-right-color: {$expectedColor};")
+        ->toContain("border-left-color: {$expectedColor};");
+})->with([
+    ['cyan', '#06b6d4'],
+    ['#aBc', '#aBc'],
+    ['#abcd', '#abcd'],
+    ['#123456', '#123456'],
+    ['#12345678', '#12345678'],
+]);
+
+it('rejects malformed arrow event colors', function (mixed $color) {
+    TimelineArrowEntry::make('schedule')
+        ->period('day', '2026-03-15')
+        ->state([[
+            'label' => 'Équipe',
+            'events' => [[
+                'start' => '2026-03-15 08:00',
+                'end' => '2026-03-15 09:00',
+                'label' => 'Briefing',
+                'color' => $color,
+            ]],
+        ]])
+        ->getViewData();
+})->with(['#12345', '#xyz', '#123456; background: red', '', 123])
+    ->throws(InvalidArgumentException::class, 'Arrow event color is not supported.');

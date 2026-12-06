@@ -66,7 +66,7 @@ TimelineArrowEntry::make('planning')
     ]);
 ```
 
-Les couleurs d'événement acceptées sont les mêmes que pour `TimelineEntry`. Les commentaires sont limités à deux chaînes et utilisent les deux libellés et couleurs configurés pour le composant. Chaque événement est placé sur sa propre piste pour laisser visibles le titre et les commentaires, y compris lorsque deux périodes se chevauchent.
+Les couleurs d'événement acceptées sont les mêmes que pour `TimelineEntry`, ainsi que les couleurs hexadécimales aux formats `#RGB`, `#RGBA`, `#RRGGBB` et `#RRGGBBAA` (par exemple `#123456`). Ces couleurs sont conservées à l'écran et dans l'export PDF. Les commentaires sont limités à deux chaînes et utilisent les deux libellés et couleurs configurés pour le composant. Chaque événement est placé sur sa propre piste pour laisser visibles le titre et les commentaires, y compris lorsque deux périodes se chevauchent.
 
 Ajoutez cette entrée à un schéma d'infoliste et fournissez des lignes comportant chacune un libellé et une liste d'événements:
 
