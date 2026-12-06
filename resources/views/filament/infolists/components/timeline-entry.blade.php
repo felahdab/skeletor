@@ -62,7 +62,7 @@
             @endif
         </div>
     @endif
-    <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+    <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} fi-timeline-mode-{{ $timelineDisplayMode }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
         <div class="fi-timeline-canvas">
             <div class="fi-timeline-heading">
                 <div class="fi-timeline-row-label"></div>
@@ -239,6 +239,7 @@
     <style>
         .fi-timeline-canvas { min-width: 900px; color: #374151; font-size: .75rem; white-space: nowrap; }
         .fi-timeline-period-day .fi-timeline-canvas { min-width: 1440px; }
+        .fi-timeline-mode-week-by-day .fi-timeline-canvas { min-width: 1440px; }
         .dark .fi-timeline-canvas { color: #d1d5db; }
         .fi-timeline-heading, .fi-timeline-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); }
         .fi-timeline-heading { background: #f9fafb; border-bottom: 1px solid #d1d5db; }

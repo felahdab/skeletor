@@ -37,6 +37,8 @@ class TimelineEntry extends ViewEntry
 
     protected array | Closure $subeventStyles = [];
 
+    protected bool | Closure $weekByDay = false;
+
     private const COLORS = [
         'blue' => '#0ea5e9',
         'cyan' => '#06b6d4',
@@ -120,6 +122,13 @@ class TimelineEntry extends ViewEntry
         return $this;
     }
 
+    public function weekByDay(bool | Closure $condition = true): static
+    {
+        $this->weekByDay = $condition;
+
+        return $this;
+    }
+
     public function getViewData(): array
     {
         $rows = $this->getState() ?? [];
@@ -143,6 +152,16 @@ class TimelineEntry extends ViewEntry
             throw new InvalidArgumentException('Timeline period must be day, week, month, or year.');
         }
 
+        $weekByDay = $this->evaluate($this->weekByDay);
+
+        if (! is_bool($weekByDay)) {
+            throw new InvalidArgumentException('Timeline week-by-day mode must be enabled or disabled.');
+        }
+
+        if ($weekByDay && $period !== 'week') {
+            throw new InvalidArgumentException('Timeline week-by-day mode requires the week period.');
+        }
+
         $date = ($this->periodStatePath === null)
             ? null
             : data_get($this->getLivewire(), $this->periodStatePath);
@@ -161,6 +180,20 @@ class TimelineEntry extends ViewEntry
         $commentLabels = $this->validateCommentLabels($this->evaluate($this->commentLabels));
         $subeventStyles = $this->prepareSubeventStyles($this->evaluate($this->subeventStyles));
         $legendSubeventStyles = array_values($subeventStyles);
+        $preparedRows = $this->prepareRows(
+            $rows,
+            $periodStart,
+            $periodEnd,
+            $periodSeconds,
+            $period,
+            $commentColors,
+            $commentLabels,
+            $subeventStyles,
+            preserveRequestedLanes: $weekByDay,
+        );
+        $timelineTicks = $weekByDay
+            ? $this->getHourlyTicks()
+            : $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds);
 
         if ($legendSubeventStyles === []) {
             $legendSubeventStyles[] = ['color' => self::COLORS['gray'], 'thickness' => '3px'];
@@ -173,10 +206,13 @@ class TimelineEntry extends ViewEntry
         return [
             ...parent::getViewData(),
             'timelinePeriod' => $period,
+            'timelineDisplayMode' => $weekByDay ? 'week-by-day' : 'period',
             'timelineHeading' => $this->getPeriodHeading($period, $anchor),
-            'timelineQuarters' => $period === 'year' ? $this->getQuarters($periodStart, $periodSeconds) : [],
-            'timelineTicks' => $this->getTicks($period, $periodStart, $periodEnd, $periodSeconds),
-            'timelineRows' => $this->prepareRows($rows, $periodStart, $periodEnd, $periodSeconds, $period, $commentColors, $commentLabels, $subeventStyles),
+            'timelineQuarters' => (! $weekByDay && $period === 'year') ? $this->getQuarters($periodStart, $periodSeconds) : [],
+            'timelineTicks' => $timelineTicks,
+            'timelineRows' => $weekByDay
+                ? $this->prepareWeekByDayRows($preparedRows, $periodStart)
+                : $preparedRows,
             'timelineEventTopSpacing' => self::EVENT_TOP_SPACING,
             'timelineColors' => self::COLORS,
             'timelineCommentColors' => array_map(fn (string $color): string => self::COLORS[$color], $commentColors),
@@ -430,6 +466,160 @@ class TimelineEntry extends ViewEntry
         return $ticks;
     }
 
+    private function getHourlyTicks(): array
+    {
+        return array_map(
+            fn (int $hour): array => [
+                'label' => sprintf('%02d:00', $hour),
+                'left' => ($hour / 24) * 100,
+            ],
+            range(0, 22, 2),
+        );
+    }
+
+    private function getSecondsIntoDay(Carbon $date, Carbon $dayEnd): int
+    {
+        if ($date->greaterThanOrEqualTo($dayEnd)) {
+            return 86400;
+        }
+
+        return ($date->hour * 3600) + ($date->minute * 60) + $date->second;
+    }
+
+    private function prepareWeekByDayRows(array $rows, Carbon $weekStart): array
+    {
+        $preparedRows = [];
+
+        for ($dayOffset = 0; $dayOffset < 7; $dayOffset++) {
+            $dayStart = $weekStart->copy()->addDays($dayOffset)->startOfDay();
+            $dayEnd = $dayStart->copy()->addDay();
+            $events = [];
+
+            foreach ($rows as $row) {
+                foreach ($row['events'] as $event) {
+                    $eventStart = $event['start'];
+                    $eventEnd = $event['end'];
+                    $isPointEvent = $eventStart->equalTo($eventEnd);
+                    $intersectsDay = $isPointEvent
+                        ? $eventStart->gte($dayStart) && $eventStart->lt($dayEnd)
+                        : $eventStart->lt($dayEnd) && $eventEnd->gt($dayStart);
+
+                    if (! $intersectsDay) {
+                        continue;
+                    }
+
+                    $visibleStart = $eventStart->copy()->max($dayStart);
+                    $visibleEnd = $eventEnd->copy()->min($dayEnd);
+                    $visibleStartSeconds = $this->getSecondsIntoDay($visibleStart, $dayEnd);
+                    $visibleEndSeconds = $this->getSecondsIntoDay($visibleEnd, $dayEnd);
+                    $durationSeconds = $visibleEndSeconds - $visibleStartSeconds;
+                    $subevents = [];
+
+                    foreach ($event['subevents'] as $subevent) {
+                        $isPointSubevent = $subevent['start']->equalTo($subevent['end']);
+                        $intersectsDay = $isPointSubevent
+                            ? $subevent['start']->gte($dayStart) && $subevent['start']->lt($dayEnd)
+                            : $subevent['start']->lt($dayEnd) && $subevent['end']->gt($dayStart);
+
+                        if (! $intersectsDay) {
+                            continue;
+                        }
+
+                        $subeventStart = $subevent['start']->copy()->max($dayStart);
+                        $subeventEnd = $subevent['end']->copy()->min($dayEnd);
+                        $subeventStartSeconds = $this->getSecondsIntoDay($subeventStart, $dayEnd);
+                        $subeventEndSeconds = $this->getSecondsIntoDay($subeventEnd, $dayEnd);
+                        $subeventDuration = $subeventEndSeconds - $subeventStartSeconds;
+
+                        $subevents[] = [
+                            ...$subevent,
+                            'start' => $subeventStart,
+                            'end' => $subeventEnd,
+                            'startLabel' => $subeventStart->format('H:i'),
+                            'endLabel' => $subeventEnd->format('H:i'),
+                            'relativeLeft' => $durationSeconds === 0
+                                ? 0
+                                : (($subeventStartSeconds - $visibleStartSeconds) / $durationSeconds) * 100,
+                            'relativeWidth' => $durationSeconds === 0
+                                ? 0
+                                : ($subeventDuration / $durationSeconds) * 100,
+                        ];
+                    }
+
+                    $events[] = [
+                        ...$event,
+                        'start' => $visibleStart,
+                        'end' => $visibleEnd,
+                        'startLabel' => $visibleStart->format('H:i'),
+                        'endLabel' => $visibleEnd->format('H:i'),
+                        'subevents' => $subevents,
+                        'left' => ($visibleStartSeconds / 86400) * 100,
+                        'width' => ($durationSeconds / 86400) * 100,
+                    ];
+                }
+            }
+
+            usort($events, fn (array $first, array $second): int => $first['start']->getTimestamp() <=> $second['start']->getTimestamp());
+
+            $laneEnds = [];
+            $laneDetailHeight = 0;
+
+            foreach ($events as &$event) {
+                $lane = $event['requestedLane'];
+
+                if ($lane === null) {
+                    $lane = 0;
+
+                    while (isset($laneEnds[$lane]) && $laneEnds[$lane] >= $event['start']->getTimestamp()) {
+                        $lane++;
+                    }
+                }
+
+                $event['lane'] = $lane;
+                $laneEnds[$lane] = $event['end']->getTimestamp();
+
+                $lastSubeventLane = empty($event['subevents'])
+                    ? -1
+                    : max(array_column($event['subevents'], 'lane'));
+                $lastSubeventThickness = 0;
+
+                foreach ($event['subevents'] as $subevent) {
+                    if ($subevent['lane'] === $lastSubeventLane) {
+                        $lastSubeventThickness = max($lastSubeventThickness, (int) rtrim($subevent['thickness'], 'px'));
+                    }
+                }
+
+                $event['commentsOffset'] = empty($event['subevents'])
+                    ? 8
+                    : 8 + ($lastSubeventLane * 14) + $lastSubeventThickness;
+                $eventDetailHeight = empty($event['subevents'])
+                    ? 0
+                    : 20 + ($lastSubeventLane * 14) + $lastSubeventThickness + 8;
+
+                if ($event['comments'] !== []) {
+                    $eventDetailHeight = max(
+                        $eventDetailHeight,
+                        16 + $event['commentsOffset'] + 42 + 8 + self::EVENT_DETAIL_BOTTOM_SPACING,
+                    );
+                }
+
+                $laneDetailHeight = max($laneDetailHeight, $eventDetailHeight);
+                unset($event['requestedLane']);
+            }
+            unset($event);
+
+            $laneHeight = max(76, $laneDetailHeight + (self::EVENT_TOP_SPACING - self::EVENT_BASE_TOP_SPACING));
+            $preparedRows[] = [
+                'label' => $dayStart->locale(app()->getLocale())->translatedFormat('l d F'),
+                'events' => $events,
+                'laneHeight' => $laneHeight,
+                'height' => (empty($laneEnds) ? 1 : (max(array_keys($laneEnds)) + 1)) * $laneHeight,
+            ];
+        }
+
+        return $preparedRows;
+    }
+
     private function getQuarters(Carbon $yearStart, int $periodSeconds): array
     {
         $quarters = [];
@@ -457,6 +647,7 @@ class TimelineEntry extends ViewEntry
         array $commentColors,
         array $commentLabels,
         array $subeventStyles,
+        bool $preserveRequestedLanes = false,
     ): array
     {
         $preparedRows = [];
@@ -555,6 +746,7 @@ class TimelineEntry extends ViewEntry
                     'type' => $type,
                     'color' => $color,
                     'lane' => $lane,
+                    'requestedLane' => $lane,
                     'subevents' => $this->prepareSubevents(
                         $subevents,
                         $eventStart,
@@ -633,6 +825,10 @@ class TimelineEntry extends ViewEntry
 
                 $laneDetailHeight = max($laneDetailHeight, $eventDetailHeight);
                 unset($event['sortDate']);
+
+                if (! $preserveRequestedLanes) {
+                    unset($event['requestedLane']);
+                }
             }
             unset($event);
 

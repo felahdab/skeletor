@@ -30,6 +30,8 @@ class TimelineExample extends Page
 
     public ?string $weeklyPlanningPeriod = null;
 
+    public ?string $detailedPlanningWeek = null;
+
     public ?string $monthlyPlanningDate = null;
 
     public ?string $monthlyPlanningPeriod = null;
@@ -83,10 +85,26 @@ class TimelineExample extends Page
                             ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
                             ->subeventStyles([
                                 'preparation' => ['color' => 'green', 'thickness' => 'small'],
-                                'execution' => ['color' => 'blue', 'thickness' => 'medium'],
+                                'execution' => ['color' => 'blue', 'thickness' => 'large'],
                                 'validation' => ['color' => 'purple', 'thickness' => 'small'],
                             ])
                             ->state($this->getWeeklyPlanningRows()),
+                    ]),
+                Section::make('Planning hebdomadaire détaillé par jour')
+                    ->description('Une ligne par jour de la semaine sélectionnée, avec les activités positionnées à la minute sur un axe de 24 heures.')
+                    ->schema([
+                        TimelineEntry::make('planning_hebdomadaire_detaille')
+                            ->period('week', now())
+                            ->periodStatePath('detailedPlanningWeek')
+                            ->weekByDay()
+                            ->commentColors(['red', 'green', 'purple'])
+                            ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
+                            ->subeventStyles([
+                                'briefing' => ['color' => 'green', 'thickness' => 'small'],
+                                'exercise' => ['color' => 'red', 'thickness' => 'medium'],
+                                'watch' => ['color' => 'blue', 'thickness' => 'small'],
+                            ])
+                            ->state($this->getWeeklyDailyActivityRows()),
                     ]),
                 Section::make('Suivi mensuel')
                     ->description('Exemple à l’échelle du mois, pour visualiser des activités et jalons de longue durée.')
@@ -166,6 +184,101 @@ class TimelineExample extends Page
                         'type' => 'note',
                         'label' => 'Bilan de fin de semaine',
                         'color' => 'purple',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<array{label: string, events: array<array<string, int|string|array>>}>
+     */
+    private function getWeeklyDailyActivityRows(): array
+    {
+        $weekStart = Carbon::parse($this->detailedPlanningWeek ?? now())->startOfWeek();
+        $monday = $weekStart->toDateString();
+        $tuesday = $weekStart->copy()->addDay()->toDateString();
+        $wednesday = $weekStart->copy()->addDays(2)->toDateString();
+        $thursday = $weekStart->copy()->addDays(3)->toDateString();
+
+        return [
+            [
+                'label' => 'Activités du bord',
+                'events' => [
+                    [
+                        'start' => "{$monday} 08:15",
+                        'end' => "{$monday} 09:00",
+                        'label' => 'Briefing de quart',
+                        'description' => 'Consignes et situation opérationnelle',
+                        'color' => 'cyan',
+                        'subevents' => [
+                            [
+                                'start' => "{$monday} 08:15",
+                                'end' => "{$monday} 08:30",
+                                'type' => 'briefing',
+                            ],
+                        ],
+                    ],
+                    [
+                        'start' => "{$monday} 10:00",
+                        'end' => "{$monday} 10:30",
+                        'label' => 'HLM',
+                        'description' => '',
+                        'color' => 'red',
+                        'subevents' => [
+                        ],
+                    ],
+                    [
+                        'start' => "{$monday} 14:00",
+                        'end' => "{$monday} 16:30",
+                        'label' => '',
+                        'description' => 'ADEX 431',
+                        'color' => 'cyan',
+                        'subevents' => [
+                            ],
+                    ],
+                    [
+                        'start' => "{$tuesday} 22:30",
+                        'end' => "{$wednesday} 00:30",
+                        'label' => 'Exercice sécurité de nuit',
+                        'description' => 'Exercice avec relève de quart après minuit',
+                        'color' => 'red',
+                        'comments' => [
+                            'Exercice planifié.',
+                            'Responsable : officier de quart.',
+                            'Compte rendu à transmettre.',
+                        ],
+                        'subevents' => [
+                            [
+                                'start' => "{$tuesday} 22:30",
+                                'end' => "{$tuesday} 23:00",
+                                'type' => 'briefing',
+                            ],
+                            [
+                                'start' => "{$tuesday} 23:00",
+                                'end' => "{$wednesday} 00:30",
+                                'type' => 'exercise',
+                            ],
+                        ],
+                    ],
+                    [
+                        'start' => "{$thursday} 14:15",
+                        'end' => "{$thursday} 15:00",
+                        'label' => 'Manœuvre',
+                        'description' => 'Briefing et exécution de la manœuvre',
+                        'color' => 'blue',
+                        'subevents' => [
+                            [
+                                'start' => "{$thursday} 14:15",
+                                'end' => "{$thursday} 14:30",
+                                'type' => 'briefing',
+                            ],
+                            [
+                                'start' => "{$thursday} 14:30",
+                                'end' => "{$thursday} 15:00",
+                                'type' => 'watch',
+                            ],
+                        ],
                     ],
                 ],
             ],

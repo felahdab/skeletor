@@ -37,6 +37,7 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Briefing manœuvre')
         ->assertSee('Séance de tir')
         ->assertSee('Planning hebdomadaire')
+        ->assertSee('Planning hebdomadaire détaillé par jour')
         ->assertSee('Préparation opérationnelle')
         ->assertSee('Essais des équipements')
         ->assertSee('Suivi mensuel')
@@ -51,6 +52,7 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSeeHtml('fi-timeline-period-day')
         ->assertSeeHtml('fi-timeline-period-week')
         ->assertSeeHtml('fi-timeline-period-month')
+        ->assertSeeHtml('fi-timeline-mode-week-by-day')
         ->assertSeeHtml('fi-timeline-subevent-bar')
         ->assertSeeHtml('--fi-timeline-subevent-thickness: 3px')
         ->assertSeeHtml('--fi-timeline-event-color: #22c55e')
@@ -67,6 +69,16 @@ it('exports the selected timeline period as a PDF', function () {
         ->set('planningPeriod', 'month')
         ->callAction(TestAction::make('exportPdf')->schemaComponent('planning', 'content'))
         ->assertFileDownloaded('chronologie-janvier-2025.pdf', contentType: 'application/pdf');
+});
+
+it('exports the week-by-day timeline as a PDF', function () {
+    $admin = User::factory()->create(['admin' => true]);
+
+    Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->set('detailedPlanningWeek', '2026-03-16')
+        ->callAction(TestAction::make('exportPdf')->schemaComponent('planning_hebdomadaire_detaille', 'content'))
+        ->assertFileDownloaded(contentType: 'application/pdf');
 });
 
 it('navigates the yearly and daily timelines by one period', function () {

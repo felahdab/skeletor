@@ -82,6 +82,72 @@ it('positions activities to the minute on a daily timeline', function () {
         ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
+it('displays a selected week as seven daily timelines with minute precision', function () {
+    $entry = TimelineEntry::make('schedule')
+        ->period('week', '2026-03-16')
+        ->weekByDay()
+        ->state([
+            [
+                'label' => 'Équipage',
+                'events' => [
+                    [
+                        'start' => '2026-03-17 22:30',
+                        'end' => '2026-03-18 00:30',
+                        'label' => 'Exercice de nuit',
+                        'subevents' => [
+                            [
+                                'start' => '2026-03-17 23:00',
+                                'end' => '2026-03-18 00:30',
+                                'type' => 'exercise',
+                            ],
+                        ],
+                    ],
+                    [
+                        'start' => '2026-03-18 09:15',
+                        'end' => '2026-03-18 09:45',
+                        'label' => 'Briefing',
+                    ],
+                ],
+            ],
+        ])
+        ->subeventStyles([
+            'exercise' => ['color' => 'red', 'thickness' => 'medium'],
+        ]);
+
+    $data = $entry->getViewData();
+    $tuesdayEvents = $data['timelineRows'][1]['events'];
+    $wednesdayEvents = $data['timelineRows'][2]['events'];
+
+    expect($data['timelineDisplayMode'])->toBe('week-by-day')
+        ->and($data['timelinePeriod'])->toBe('week')
+        ->and(count($data['timelineRows']))->toBe(7)
+        ->and(array_column($data['timelineTicks'], 'label'))->toBe([
+            '00:00', '02:00', '04:00', '06:00', '08:00', '10:00',
+            '12:00', '14:00', '16:00', '18:00', '20:00', '22:00',
+        ])
+        ->and($tuesdayEvents[0]['startLabel'])->toBe('22:30')
+        ->and($tuesdayEvents[0]['endLabel'])->toBe('00:00')
+        ->and(round($tuesdayEvents[0]['left'], 4))->toBe(93.75)
+        ->and(round($tuesdayEvents[0]['width'], 4))->toBe(6.25)
+        ->and($wednesdayEvents[0]['startLabel'])->toBe('00:00')
+        ->and($wednesdayEvents[0]['endLabel'])->toBe('00:30')
+        ->and(round($wednesdayEvents[0]['width'], 4))->toBe(round(30 / (24 * 60) * 100, 4))
+        ->and($wednesdayEvents[0]['subevents'][0]['startLabel'])->toBe('00:00')
+        ->and($wednesdayEvents[0]['subevents'][0]['endLabel'])->toBe('00:30')
+        ->and($wednesdayEvents[0]['subevents'][0]['relativeLeft'])->toBe(0)
+        ->and($wednesdayEvents[0]['subevents'][0]['relativeWidth'])->toBe(100)
+        ->and($wednesdayEvents[1]['startLabel'])->toBe('09:15')
+        ->and(round($wednesdayEvents[1]['left'], 4))->toBe(round((9 * 60 + 15) / (24 * 60) * 100, 4));
+});
+
+it('requires a week period when displaying one row per day', function () {
+    TimelineEntry::make('schedule')
+        ->period('month', '2026-03-01')
+        ->weekByDay()
+        ->state([])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Timeline week-by-day mode requires the week period.');
+
 it('places PDF subevent bars below an event description', function () {
     $entry = TimelineEntry::make('schedule')
         ->period('month', '2026-03-01')
