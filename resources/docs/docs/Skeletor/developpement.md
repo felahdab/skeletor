@@ -35,6 +35,50 @@ Par conséquent, lorsqu'un développeur envisage de rajouter une fonctionnalité
 - S'il s'agit d'un besoin métier spécifique, le développeur peut l'inclure dans son module.
 - S'il s'agit d'un besoin potentiellement générique, le développeur doit se poser la question d'en faire un composant générique inclus dans Skeletor pour tout le monde. Dans ce dernier cas, une coordination avec les équipes du FANLab est nécessaire car ces dernières doivent pouvoir assurer la compatibilité ascendante avec les applications déjà en production.
 
+## Afficher une chronologie dans Filament
+
+Skeletor fournit `App\Filament\Infolists\Components\TimelineEntry`, une entrée Filament réutilisable pour représenter des événements sur une échelle annuelle. Elle affiche les mois et les trimestres, les périodes sous forme de barres, ainsi que les jalons et les annotations. Le contenu reste défilable horizontalement lorsque l'écran est étroit.
+
+Ajoutez cette entrée à un schéma d'infoliste et fournissez des lignes comportant chacune un libellé et une liste d'événements:
+
+```php
+use App\Filament\Infolists\Components\TimelineEntry;
+
+TimelineEntry::make('planning')
+    ->year(2025)
+    ->state([
+        [
+            'label' => 'Marine nationale',
+            'events' => [
+                [
+                    'start' => '2025-05-14',
+                    'end' => '2025-07-25',
+                    'label' => 'AT1 1N13',
+                    'color' => 'cyan',
+                    'description' => 'Conception et essais',
+                ],
+                [
+                    'date' => '2025-08-01',
+                    'type' => 'milestone',
+                    'label' => 'A',
+                    'color' => 'red',
+                ],
+                [
+                    'date' => '2025-10-13',
+                    'type' => 'note',
+                    'label' => 'Collecteur tournant',
+                    'description' => 'Essais à la mer',
+                    'color' => 'pink',
+                ],
+            ],
+        ],
+    ]);
+```
+
+Les dates doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Le type `bar` est utilisé par défaut. Les types `milestone` et `note` permettent respectivement d'afficher un jalon et une annotation. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. L'année peut être inférée à partir du premier événement, mais il est recommandé de la définir explicitement lorsque les données couvrent plusieurs années. Les événements hors de l'année affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
+
+La page « Exemple de chronologie » du panneau d'administration présente deux cas fictifs: la planification de travaux et les activités réalisées à bord d'un navire (exercices de sécurité, briefings de manœuvre et séances encadrées à la plage arrière). Elle peut servir de référence visuelle pour les différents types d'événements et les périodes qui se chevauchent.
+
 <a name="nwidart-modules"></a>
 
 ## Développement modulaire
