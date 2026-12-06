@@ -6,6 +6,7 @@ use App\Filament\Infolists\Components\TimelineEntry;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Carbon;
 
 class TimelineExample extends Page
 {
@@ -17,6 +18,14 @@ class TimelineExample extends Page
 
     protected static ?int $navigationSort = 90;
 
+    public ?int $planningYear = null;
+
+    public ?string $activityDate = null;
+
+    public ?string $weeklyPlanningDate = null;
+
+    public ?string $monthlyPlanningDate = null;
+
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -26,6 +35,7 @@ class TimelineExample extends Page
                     ->schema([
                         TimelineEntry::make('planning')
                             ->year(now()->year)
+                            ->periodStatePath('planningYear')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
@@ -40,6 +50,7 @@ class TimelineExample extends Page
                     ->schema([
                         TimelineEntry::make('activites_a_bord')
                             ->period('day', now())
+                            ->periodStatePath('activityDate')
                             ->commentColors(['red', 'green', 'purple'])
                             ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
                             ->subeventStyles([
@@ -51,7 +62,166 @@ class TimelineExample extends Page
                             ])
                             ->state($this->getAboardActivityRows()),
                     ]),
+                Section::make('Planning hebdomadaire')
+                    ->description('Exemple à l’échelle de la semaine, avec des activités réparties sur plusieurs jours.')
+                    ->schema([
+                        TimelineEntry::make('planning_hebdomadaire')
+                            ->period('week', now())
+                            ->periodStatePath('weeklyPlanningDate')
+                            ->commentColors(['red', 'green', 'purple'])
+                            ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
+                            ->subeventStyles([
+                                'preparation' => ['color' => 'green', 'thickness' => 'small'],
+                                'execution' => ['color' => 'blue', 'thickness' => 'medium'],
+                                'validation' => ['color' => 'purple', 'thickness' => 'small'],
+                            ])
+                            ->state($this->getWeeklyPlanningRows()),
+                    ]),
+                Section::make('Suivi mensuel')
+                    ->description('Exemple à l’échelle du mois, pour visualiser des activités et jalons de longue durée.')
+                    ->schema([
+                        TimelineEntry::make('suivi_mensuel')
+                            ->period('month', now())
+                            ->periodStatePath('monthlyPlanningDate')
+                            ->commentColors(['red', 'green', 'purple'])
+                            ->commentLabels(['Priorité', 'Responsable', 'Suivi'])
+                            ->subeventStyles([
+                                'diagnostic' => ['color' => 'amber', 'thickness' => 'small'],
+                                'intervention' => ['color' => 'blue', 'thickness' => 'medium'],
+                                'verification' => ['color' => 'green', 'thickness' => 'small'],
+                            ])
+                            ->state($this->getMonthlyPlanningRows()),
+                    ]),
             ]);
+    }
+
+    /**
+     * @return array<array{label: string, events: array<array<string, int|string|array>>}>
+     */
+    private function getWeeklyPlanningRows(): array
+    {
+        $weekStart = Carbon::parse($this->weeklyPlanningDate ?? now())->startOfWeek();
+
+        return [
+            [
+                'label' => 'Équipe technique',
+                'events' => [
+                    [
+                        'start' => $weekStart->copy()->addDay()->toDateString(),
+                        'end' => $weekStart->copy()->addDays(2)->toDateString(),
+                        'label' => 'Préparation opérationnelle',
+                        'color' => 'cyan',
+                        'comments' => ['Priorité haute', 'Chef d’équipe', 'Matériel vérifié'],
+                        'subevents' => [
+                            [
+                                'start' => $weekStart->copy()->addDay()->toDateString(),
+                                'end' => $weekStart->copy()->addDay()->toDateString(),
+                                'type' => 'preparation',
+                            ],
+                            [
+                                'start' => $weekStart->copy()->addDays(2)->toDateString(),
+                                'end' => $weekStart->copy()->addDays(2)->toDateString(),
+                                'type' => 'validation',
+                            ],
+                        ],
+                    ],
+                    [
+                        'start' => $weekStart->copy()->addDays(3)->toDateString(),
+                        'end' => $weekStart->copy()->addDays(4)->toDateString(),
+                        'label' => 'Essais des équipements',
+                        'color' => 'blue',
+                        'subevents' => [
+                            [
+                                'start' => $weekStart->copy()->addDays(3)->toDateString(),
+                                'end' => $weekStart->copy()->addDays(4)->toDateString(),
+                                'type' => 'execution',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Coordination',
+                'events' => [
+                    [
+                        'date' => $weekStart->copy()->addDay()->toDateString(),
+                        'type' => 'milestone',
+                        'label' => 'Lancement',
+                        'color' => 'red',
+                    ],
+                    [
+                        'date' => $weekStart->copy()->addDays(5)->toDateString(),
+                        'type' => 'note',
+                        'label' => 'Bilan de fin de semaine',
+                        'color' => 'purple',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @return array<array{label: string, events: array<array<string, int|string|array>>}>
+     */
+    private function getMonthlyPlanningRows(): array
+    {
+        $monthStart = Carbon::parse($this->monthlyPlanningDate ?? now())->startOfMonth();
+
+        return [
+            [
+                'label' => 'Maintenance',
+                'events' => [
+                    [
+                        'start' => $monthStart->copy()->addDays(2)->toDateString(),
+                        'end' => $monthStart->copy()->addDays(11)->toDateString(),
+                        'label' => 'Maintenance préventive',
+                        'description' => 'Contrôle et remise à niveau des équipements',
+                        'color' => 'amber',
+                        'comments' => ['Priorité moyenne', 'Atelier maintenance', 'Rapport attendu'],
+                        'subevents' => [
+                            [
+                                'start' => $monthStart->copy()->addDays(2)->toDateString(),
+                                'end' => $monthStart->copy()->addDays(4)->toDateString(),
+                                'type' => 'diagnostic',
+                            ],
+                            [
+                                'start' => $monthStart->copy()->addDays(5)->toDateString(),
+                                'end' => $monthStart->copy()->addDays(9)->toDateString(),
+                                'type' => 'intervention',
+                            ],
+                            [
+                                'start' => $monthStart->copy()->addDays(10)->toDateString(),
+                                'end' => $monthStart->copy()->addDays(11)->toDateString(),
+                                'type' => 'verification',
+                            ],
+                        ],
+                    ],
+                    [
+                        'start' => $monthStart->copy()->addDays(15)->toDateString(),
+                        'end' => $monthStart->copy()->addDays(24)->toDateString(),
+                        'label' => 'Campagne d’essais',
+                        'color' => 'blue',
+                    ],
+                ],
+            ],
+            [
+                'label' => 'Jalons',
+                'events' => [
+                    [
+                        'date' => $monthStart->copy()->addDays(1)->toDateString(),
+                        'type' => 'milestone',
+                        'label' => 'Début du mois',
+                        'color' => 'green',
+                    ],
+                    [
+                        'date' => $monthStart->copy()->addDays(27)->toDateString(),
+                        'type' => 'milestone',
+                        'label' => 'Revue mensuelle',
+                        'color' => 'purple',
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**
@@ -191,6 +361,7 @@ class TimelineExample extends Page
     private function getAboardActivityRows(): array
     {
         $date = now()->toDateString();
+        $lendemain = now()->addDay()->toDateString();
 
         return [
             [
@@ -232,7 +403,7 @@ class TimelineExample extends Page
                 'events' => [
                     [
                         'start' => "{$date} 06:45",
-                        'end' => "{$date} 07:30",
+                        'end' => "{$lendemain} 07:30",
                         'label' => 'Briefing manœuvre',
                         'description' => 'Préparation de la manœuvre et répartition des rôles',
                         'color' => 'blue',

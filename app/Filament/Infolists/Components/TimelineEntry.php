@@ -16,6 +16,8 @@ class TimelineEntry extends ViewEntry
 
     protected string | int | DateTimeInterface | Closure | null $periodDate = null;
 
+    protected ?string $periodStatePath = null;
+
     protected array | Closure $commentColors = ['red', 'green', 'purple'];
 
     protected array | Closure $commentLabels = ['Commentaire 1', 'Commentaire 2', 'Commentaire 3'];
@@ -45,6 +47,17 @@ class TimelineEntry extends ViewEntry
     ): static {
         $this->period = $period;
         $this->periodDate = $date;
+
+        return $this;
+    }
+
+    public function periodStatePath(string $path): static
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $path) !== 1) {
+            throw new InvalidArgumentException('Timeline period state path must be a valid Livewire property path.');
+        }
+
+        $this->periodStatePath = $path;
 
         return $this;
     }
@@ -93,7 +106,10 @@ class TimelineEntry extends ViewEntry
             throw new InvalidArgumentException('Timeline period must be day, week, month, or year.');
         }
 
-        $date = $this->evaluate($this->periodDate) ?? $this->inferDate($rows);
+        $date = ($this->periodStatePath === null)
+            ? null
+            : data_get($this->getLivewire(), $this->periodStatePath);
+        $date ??= $this->evaluate($this->periodDate) ?? $this->inferDate($rows);
 
         if ($period === 'year' && is_int($date)) {
             $date = Carbon::create($date, 1, 1);
@@ -129,7 +145,24 @@ class TimelineEntry extends ViewEntry
             'timelineCommentLabels' => $commentLabels,
             'timelineSubeventStyles' => $subeventStyles,
             'timelineLegendSubeventStyles' => array_slice($legendSubeventStyles, 0, 2),
+            'timelineNavigation' => $this->periodStatePath === null ? null : [
+                'statePath' => $this->periodStatePath,
+                'previousDate' => $this->getAdjacentPeriodDate($periodStart, $period, -1),
+                'nextDate' => $this->getAdjacentPeriodDate($periodStart, $period, 1),
+            ],
         ];
+    }
+
+    private function getAdjacentPeriodDate(Carbon $periodStart, string $period, int $direction): int | string
+    {
+        $adjacentDate = $periodStart->copy()->modify(match ($period) {
+            'day' => "{$direction} day",
+            'week' => "{$direction} week",
+            'month' => "{$direction} month",
+            'year' => "{$direction} year",
+        });
+
+        return $period === 'year' ? $adjacentDate->year : $adjacentDate->toDateString();
     }
 
     private function prepareSubeventStyles(mixed $styles): array

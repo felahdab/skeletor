@@ -82,6 +82,31 @@ it('positions activities to the minute on a daily timeline', function () {
         ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
+it('provides previous and next dates one configured period apart', function (string $period, int | string $previous, int | string $next) {
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+
+        public string $date = '2026-03-15';
+    };
+
+    $entry = TimelineEntry::make('schedule')
+        ->period($period, '2026-03-15')
+        ->periodStatePath('date')
+        ->state([]);
+    $entry->container(Schema::make($livewire));
+
+    $navigation = $entry->getViewData()['timelineNavigation'];
+
+    expect($navigation['previousDate'])->toBe($previous)
+        ->and($navigation['nextDate'])->toBe($next);
+})->with([
+    'day' => ['day', '2026-03-14', '2026-03-16'],
+    'week' => ['week', '2026-03-02', '2026-03-16'],
+    'month' => ['month', '2026-02-01', '2026-04-01'],
+    'year' => ['year', 2025, 2027],
+]);
+
 it('positions overlapping subevents on separate lines below their parent bar', function () {
     $entry = TimelineEntry::make('schedule')
         ->year(2025)

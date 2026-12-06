@@ -46,6 +46,7 @@ use App\Filament\Infolists\Components\TimelineEntry;
 
 TimelineEntry::make('planning')
     ->period('year', 2025)
+    ->periodStatePath('planningYear')
     ->commentColors(['red', 'green', 'purple'])
     ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
     ->subeventStyles([
@@ -100,6 +101,8 @@ TimelineEntry::make('planning')
 
 La méthode `period()` accepte `day`, `week`, `month` ou `year`, ainsi qu'une date qui détermine la période à afficher. Par exemple, `->period('day', '2026-03-15')` affiche cette journée avec des graduations de deux heures. `->year(2025)` reste disponible comme raccourci pour l'échelle annuelle. Si aucune période n'est précisée, le composant conserve son comportement annuel et déduit l'année du premier événement, ou utilise l'année courante si la liste est vide.
 
+Pour activer les boutons de navigation avant et après la chronologie, liez la période à une propriété publique Livewire avec `->periodStatePath('planningYear')`. Le composant met cette propriété à jour d'une unité à chaque clic: une année, un mois, une semaine ou un jour selon l'échelle. Utilisez une propriété entière pour l'année et une chaîne de date (`Y-m-d`) pour les autres échelles. Sans `periodStatePath()`, les boutons ne sont pas affichés.
+
 Les dates et heures doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Pour afficher une heure précise, utilisez une date-heure telle que `2026-03-15 08:15` dans `start` et `end`. Une date sans heure représente la journée entière pour une barre; les jalons et annotations utilisant `date` restent ponctuels. Une barre avec un horaire de début mais sans fin représente une minute. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Le type `bar` est utilisé par défaut; `milestone` et `note` affichent un jalon ou une annotation. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. Les événements hors de la période affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
 
 Une barre peut comporter un tableau `subevents`. Chaque sous-événement doit définir son propre `start`, `end` et `type`; ses dates doivent rester dans les limites de l'intervalle de la barre parente. Il ne doit pas définir de `label`. Configurez chaque type utilisé par `->subeventStyles()` au niveau de la timeline, avec une couleur de la palette et une épaisseur `small`, `medium` ou `large`. Par exemple, `briefing => ['color' => 'green', 'thickness' => 'small']` donne aux sous-événements de type `briefing` une barre verte et fine. Les barres qui se chevauchent sont automatiquement réparties sur des lignes distinctes. Le style n'est pas configurable par événement, ce qui conserve une représentation cohérente de chaque type.
@@ -116,7 +119,7 @@ Pour une chronologie journalière, la position et la durée sont calculées à p
 ]
 ```
 
-La page « Exemple de chronologie » du panneau d'administration présente deux cas fictifs: la planification de travaux et les activités réalisées à bord d'un navire (exercices de sécurité, briefings de manœuvre et séances encadrées à la plage arrière). Elle peut servir de référence visuelle pour les différents types d'événements et les périodes qui se chevauchent.
+La page « Exemple de chronologie » du panneau d'administration présente quatre exemples fictifs, aux échelles année, jour, semaine et mois: planification de travaux, activités réalisées à bord d'un navire, planning opérationnel hebdomadaire et suivi de maintenance mensuel. Les exemples hebdomadaire et mensuel suivent la période sélectionnée lors de l'utilisation des boutons de navigation. La page peut servir de référence visuelle pour les différents types d'événements et les périodes qui se chevauchent.
 
 <a name="nwidart-modules"></a>
 

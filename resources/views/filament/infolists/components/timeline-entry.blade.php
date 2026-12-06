@@ -1,5 +1,30 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
     <div class="fi-timeline-container">
+    @if ($timelineNavigation !== null)
+        <div class="fi-timeline-navigation">
+            <x-filament::button
+                type="button"
+                color="gray"
+                size="sm"
+                icon="heroicon-m-chevron-left"
+                wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['previousDate'] }}')"
+                aria-label="Période précédente"
+            >
+                Précédent
+            </x-filament::button>
+            <x-filament::button
+                type="button"
+                color="gray"
+                size="sm"
+                icon="heroicon-m-chevron-right"
+                icon-position="after"
+                wire:click="$set('{{ $timelineNavigation['statePath'] }}', '{{ $timelineNavigation['nextDate'] }}')"
+                aria-label="Période suivante"
+            >
+                Suivant
+            </x-filament::button>
+        </div>
+    @endif
     <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
         <div class="fi-timeline-canvas">
             <div class="fi-timeline-heading">
@@ -210,6 +235,7 @@
         .fi-timeline-note { display: block; color: var(--fi-timeline-event-color); font-weight: 600; white-space: nowrap; }
         .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: nowrap; }
         .fi-timeline-empty { padding: 1rem; text-align: center; }
+        .fi-timeline-navigation { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
         .fi-timeline-legend { margin-top: .75rem; padding: 1rem; color: #374151; font-size: .75rem; }
         .dark .fi-timeline-legend { color: #d1d5db; }
         .fi-timeline-legend-title { margin: 0 0 .75rem; font-size: .875rem; font-weight: 600; }

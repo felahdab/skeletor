@@ -35,15 +35,44 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Exercice sécurité')
         ->assertSee('Briefing manœuvre')
         ->assertSee('Séance de tir')
+        ->assertSee('Planning hebdomadaire')
+        ->assertSee('Préparation opérationnelle')
+        ->assertSee('Essais des équipements')
+        ->assertSee('Suivi mensuel')
+        ->assertSee('Maintenance préventive')
+        ->assertSee('Campagne d’essais')
         ->assertSee('selon les procédures de sécurité du bord')
         ->assertSee('08:00')
         ->assertSee('10:00')
         ->assertSee('13:00')
         ->assertSee('13:15')
         ->assertSeeHtml('fi-timeline-period-day')
+        ->assertSeeHtml('fi-timeline-period-week')
+        ->assertSeeHtml('fi-timeline-period-month')
         ->assertSeeHtml('fi-timeline-subevent-bar')
         ->assertSeeHtml('--fi-timeline-subevent-thickness: 3px')
         ->assertSeeHtml('--fi-timeline-event-color: #22c55e')
         ->assertSeeHtml('fi-timeline-milestone')
         ->assertSeeHtml('fi-timeline-note');
+});
+
+it('navigates the yearly and daily timelines by one period', function () {
+    $admin = User::factory()->create(['admin' => true]);
+
+    Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->assertSee('Précédent')
+        ->assertSee('Suivant')
+        ->assertSeeHtml('$set(')
+        ->assertDontSeeHtml('@js')
+        ->set('planningYear', 2025)
+        ->set('activityDate', '2026-03-15')
+        ->set('weeklyPlanningDate', '2026-03-16')
+        ->set('monthlyPlanningDate', '2026-03-15')
+        ->assertSee('2025')
+        ->assertSee('15 mars 2026')
+        ->assertSee('16/03/2026 – 22/03/2026')
+        ->assertSee('mars 2026')
+        ->assertSee('Précédent')
+        ->assertSee('Suivant');
 });
