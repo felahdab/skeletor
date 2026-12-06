@@ -2,10 +2,13 @@
 
 namespace App\Filament\Infolists\Components;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Closure;
 use DateTimeInterface;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\ViewEntry;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class TimelineEntry extends ViewEntry
@@ -191,6 +194,37 @@ class TimelineEntry extends ViewEntry
                 'current' => $period,
             ],
         ];
+    }
+
+    /**
+     * @return array<Action>
+     */
+    public function getDefaultActions(): array
+    {
+        return [
+            Action::make('exportPdf')
+                ->label('Exporter en PDF')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->action(fn (TimelineEntry $component) => $component->downloadPdf()),
+        ];
+    }
+
+    public function downloadPdf()
+    {
+        $data = $this->getViewData();
+        $filename = 'chronologie-' . Str::slug($data['timelineHeading']) . '.pdf';
+
+        $pdf = Pdf::loadView('filament.infolists.components.timeline-entry-pdf', $data)
+            ->setPaper('a4', 'landscape');
+
+        return response()->streamDownload(
+            static function () use ($pdf): void {
+                echo $pdf->output();
+            },
+            $filename,
+            ['Content-Type' => 'application/pdf'],
+        );
     }
 
     private function validatePeriodOptions(mixed $periods): ?array

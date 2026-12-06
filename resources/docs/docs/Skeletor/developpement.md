@@ -123,6 +123,8 @@ Pour une chronologie journalière, la position et la durée sont calculées à p
 
 La page « Exemple de chronologie » du panneau d'administration présente quatre exemples fictifs, aux échelles année, jour, semaine et mois: planification de travaux, activités réalisées à bord d'un navire, planning opérationnel hebdomadaire et suivi de maintenance mensuel. Les exemples hebdomadaire et mensuel suivent la période sélectionnée lors de l'utilisation des boutons de navigation. La page peut servir de référence visuelle pour les différents types d'événements et les périodes qui se chevauchent.
 
+Chaque chronologie propose également le bouton « Exporter en PDF ». Le fichier reprend les événements, les sous-événements, les commentaires et la légende de la période et de l'échelle actuellement affichées. L'export est généré côté serveur au format A4 paysage; les pages Filament qui hébergent cette entrée doivent prendre en charge les actions Filament, comme les pages standard du panneau.
+
 <a name="nwidart-modules"></a>
 
 ## Développement modulaire

@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\TimelineExample;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 
@@ -42,6 +43,7 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Maintenance préventive')
         ->assertSee('Campagne d’essais')
         ->assertSee('selon les procédures de sécurité du bord')
+        ->assertSee('Exporter en PDF')
         ->assertSee('08:00')
         ->assertSee('10:00')
         ->assertSee('13:00')
@@ -54,6 +56,17 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSeeHtml('--fi-timeline-event-color: #22c55e')
         ->assertSeeHtml('fi-timeline-milestone')
         ->assertSeeHtml('fi-timeline-note');
+});
+
+it('exports the selected timeline period as a PDF', function () {
+    $admin = User::factory()->create(['admin' => true]);
+
+    Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->set('planningYear', 2025)
+        ->set('planningPeriod', 'month')
+        ->callAction(TestAction::make('exportPdf')->schemaComponent('planning', 'content'))
+        ->assertFileDownloaded('chronologie-janvier-2025.pdf', contentType: 'application/pdf');
 });
 
 it('navigates the yearly and daily timelines by one period', function () {
