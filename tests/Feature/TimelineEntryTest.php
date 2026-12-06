@@ -82,6 +82,40 @@ it('positions activities to the minute on a daily timeline', function () {
         ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
+it('places PDF subevent bars below an event description', function () {
+    $entry = TimelineEntry::make('schedule')
+        ->period('month', '2026-03-01')
+        ->subeventStyles([
+            'diagnostic' => ['color' => 'amber', 'thickness' => 'small'],
+        ])
+        ->state([
+            [
+                'label' => 'Maintenance',
+                'events' => [
+                    [
+                        'start' => '2026-03-03',
+                        'end' => '2026-03-12',
+                        'label' => 'Maintenance préventive',
+                        'description' => 'Contrôle des équipements',
+                        'subevents' => [
+                            [
+                                'start' => '2026-03-03',
+                                'end' => '2026-03-05',
+                                'type' => 'diagnostic',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+    $html = view('filament.infolists.components.timeline-entry-pdf', $entry->getViewData())->render();
+
+    expect($html)
+        ->toContain('Contrôle des équipements')
+        ->toContain('top: 36px; height: 3px');
+});
+
 it('provides previous and next dates one configured period apart', function (string $period, int | string $previous, int | string $next) {
     $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
     {

@@ -237,10 +237,38 @@
         </thead>
         <tbody>
             @forelse ($timelineRows as $row)
+                @php
+                    $pdfLaneHeight = $row['laneHeight'];
+
+                    foreach ($row['events'] as $rowEvent) {
+                        $detailTop = $rowEvent['description'] !== '' ? 36 : 27;
+                        $lastSubeventLane = empty($rowEvent['subevents'])
+                            ? -1
+                            : max(array_column($rowEvent['subevents'], 'lane'));
+                        $lastSubeventThickness = empty($rowEvent['subevents'])
+                            ? 0
+                            : max(array_map(
+                                fn (array $subevent): int => (int) rtrim($subevent['thickness'], 'px'),
+                                array_filter($rowEvent['subevents'], fn (array $subevent): bool => $subevent['lane'] === $lastSubeventLane),
+                            ));
+                        $detailBottom = $detailTop + ($lastSubeventLane * 14) + $lastSubeventThickness;
+
+                        if ($rowEvent['comments'] !== []) {
+                            $detailBottom = max(
+                                $detailBottom,
+                                $detailTop + $rowEvent['commentsOffset'] + 30,
+                            );
+                        }
+
+                        $pdfLaneHeight = max($pdfLaneHeight, 24 + $detailBottom + 8);
+                    }
+
+                    $laneCount = max(1, (int) ceil($row['height'] / $row['laneHeight']));
+                @endphp
                 <tr>
                     <td>{{ $row['label'] }}</td>
                     <td>
-                        <div class="track" style="height: {{ $row['height'] }}px;">
+                        <div class="track" style="height: {{ $pdfLaneHeight * $laneCount }}px;">
                             @foreach ($timelineTicks as $tick)
                                 <span class="tick-line" style="left: {{ $tick['left'] }}%;"></span>
                             @endforeach
@@ -249,7 +277,7 @@
                                 @php($eventColor = $timelineColors[$event['color']])
                                 <div
                                     class="event"
-                                    style="left: {{ $event['left'] }}%; width: {{ max($event['width'], 0.1) }}%; top: {{ $event['lane'] * $row['laneHeight'] + $timelineEventTopSpacing }}px;"
+                                    style="left: {{ $event['left'] }}%; width: {{ max($event['width'], 0.1) }}%; top: {{ $event['lane'] * $pdfLaneHeight + $timelineEventTopSpacing }}px;"
                                 >
                                     <span class="event-date">
                                         {{ $event['start']->format('d/m/Y H:i') }}
@@ -273,15 +301,16 @@
                                         <span class="event-description">{{ $event['description'] }}</span>
                                     @endif
 
+                                    @php($eventDetailTop = $event['description'] !== '' ? 36 : 27)
                                     @foreach ($event['subevents'] as $subevent)
                                         <span
                                             class="subevent"
-                                            style="left: {{ $subevent['relativeLeft'] }}%; width: {{ max($subevent['relativeWidth'], 0.1) }}%; top: {{ 27 + ($subevent['lane'] * 12) }}px; height: {{ $subevent['thickness'] }}; background: {{ $subevent['color'] }};"
+                                            style="left: {{ $subevent['relativeLeft'] }}%; width: {{ max($subevent['relativeWidth'], 0.1) }}%; top: {{ $eventDetailTop + ($subevent['lane'] * 14) }}px; height: {{ $subevent['thickness'] }}; background: {{ $subevent['color'] }};"
                                         ></span>
                                     @endforeach
 
                                     @if ($event['comments'] !== [])
-                                        <div class="comments" style="top: {{ 27 + $event['commentsOffset'] }}px;">
+                                        <div class="comments" style="top: {{ $eventDetailTop + $event['commentsOffset'] }}px;">
                                             @foreach ($event['comments'] as $comment)
                                                 @if ($comment['text'] !== '')
                                                     <div class="comment" style="color: {{ $comment['color'] }};">
