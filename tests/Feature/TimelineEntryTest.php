@@ -148,6 +148,60 @@ it('requires a week period when displaying one row per day', function () {
         ->getViewData();
 })->throws(\InvalidArgumentException::class, 'Timeline week-by-day mode requires the week period.');
 
+it('truncates week-by-day PDF event text to the width of its event', function () {
+    $label = str_repeat('Libellé activité ', 8);
+    $description = str_repeat('Description détaillée ', 8);
+    $comment = str_repeat('Commentaire de suivi ', 8);
+    $entry = TimelineEntry::make('schedule')
+        ->period('week', '2026-03-16')
+        ->weekByDay()
+        ->commentLabels(['Planning', 'Responsable', 'Compte rendu'])
+        ->state([
+            [
+                'label' => 'Équipage',
+                'events' => [
+                    [
+                        'start' => '2026-03-16 08:15',
+                        'end' => '2026-03-16 09:00',
+                        'label' => $label,
+                        'description' => $description,
+                        'comments' => [$comment],
+                    ],
+                    [
+                        'start' => '2026-03-16 09:01',
+                        'end' => '2026-03-16 09:15',
+                        'label' => 'Deuxième activité',
+                        'description' => 'Description distincte',
+                    ],
+                ],
+            ],
+        ]);
+
+    $data = $entry->getViewData();
+    $html = view('filament.infolists.components.timeline-entry-pdf', $data)->render();
+
+    $events = $data['timelineRows'][0]['events'];
+    $eventTextLimit = max(1, (int) floor($events[0]['width'] * 2));
+    $limitedLabel = \Illuminate\Support\Str::limit($label, $eventTextLimit);
+    $limitedDescription = \Illuminate\Support\Str::limit($description, $eventTextLimit);
+    $limitedComment = \Illuminate\Support\Str::limit('Planning : ' . $comment, $eventTextLimit);
+
+    expect($events[0]['lane'])->toBe($events[1]['lane']);
+
+    expect($html)
+        ->toContain('class="event-label week-day-text"')
+        ->toContain('class="event-description week-day-text"')
+        ->toContain($limitedLabel)
+        ->toContain($limitedDescription)
+        ->toContain($limitedComment);
+
+    expect($html)
+        ->not->toContain($label)
+        ->not->toContain($description)
+        ->not->toContain('Planning : ' . $comment)
+        ->not->toContain('week-day-event-details');
+});
+
 it('places PDF subevent bars below an event description', function () {
     $entry = TimelineEntry::make('schedule')
         ->period('month', '2026-03-01')

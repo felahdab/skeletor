@@ -171,11 +171,23 @@
             position: absolute;
             top: 38px;
             left: 0;
+            width: 100%;
             font-size: 7px;
+        }
+
+        .comments > span {
+            display: block;
         }
 
         .comment {
             height: 10px;
+        }
+
+        .week-day-text {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .legend {
@@ -274,15 +286,22 @@
                             @endforeach
 
                             @foreach ($row['events'] as $event)
-                                @php($eventColor = $timelineColors[$event['color']])
+                                @php
+                                    $eventColor = $timelineColors[$event['color']];
+                                    $weekDayTextLimit = max(1, (int) floor($event['width'] * 2));
+                                @endphp
                                 <div
                                     class="event"
                                     style="left: {{ $event['left'] }}%; width: {{ max($event['width'], 0.1) }}%; top: {{ $event['lane'] * $pdfLaneHeight + $timelineEventTopSpacing }}px;"
                                 >
-                                    <span class="event-date">
-                                        {{ $event['start']->format('d/m/Y H:i') }}
-                                        @if (! $event['end']->equalTo($event['start']))
-                                            – {{ $event['end']->format('d/m/Y H:i') }}
+                                    <span @class(['event-date', 'week-day-text' => $timelineDisplayMode === 'week-by-day'])>
+                                        @if ($timelineDisplayMode === 'week-by-day')
+                                            {{ \Illuminate\Support\Str::limit($event['start']->format('H:i') . '–' . $event['end']->format('H:i'), $weekDayTextLimit) }}
+                                        @else
+                                            {{ $event['start']->format('d/m/Y H:i') }}
+                                            @if (! $event['end']->equalTo($event['start']))
+                                                – {{ $event['end']->format('d/m/Y H:i') }}
+                                            @endif
                                         @endif
                                     </span>
 
@@ -295,10 +314,10 @@
                                     @endif
 
                                     @if ($event['label'] !== '')
-                                        <span class="event-label">{{ $event['label'] }}</span>
+                                        <span @class(['event-label', 'week-day-text' => $timelineDisplayMode === 'week-by-day'])>{{ $timelineDisplayMode === 'week-by-day' ? \Illuminate\Support\Str::limit($event['label'], $weekDayTextLimit) : $event['label'] }}</span>
                                     @endif
                                     @if ($event['description'] !== '')
-                                        <span class="event-description">{{ $event['description'] }}</span>
+                                        <span @class(['event-description', 'week-day-text' => $timelineDisplayMode === 'week-by-day'])>{{ $timelineDisplayMode === 'week-by-day' ? \Illuminate\Support\Str::limit($event['description'], $weekDayTextLimit) : $event['description'] }}</span>
                                     @endif
 
                                     @php($eventDetailTop = $event['description'] !== '' ? 36 : 27)
@@ -310,12 +329,16 @@
                                     @endforeach
 
                                     @if ($event['comments'] !== [])
-                                        <div class="comments" style="top: {{ $eventDetailTop + $event['commentsOffset'] }}px;">
+                                        <div class="comments {{ $timelineDisplayMode === 'week-by-day' ? 'week-day-text' : '' }}" style="top: {{ $eventDetailTop + $event['commentsOffset'] }}px;">
                                             @foreach ($event['comments'] as $comment)
                                                 @if ($comment['text'] !== '')
-                                                    <div class="comment" style="color: {{ $comment['color'] }};">
-                                                        <strong>{{ $comment['label'] }} :</strong> {{ $comment['text'] }}
-                                                    </div>
+                                                    <span @class(['week-day-text' => $timelineDisplayMode === 'week-by-day']) style="color: {{ $comment['color'] }};">
+                                                        @if ($timelineDisplayMode === 'week-by-day')
+                                                            {{ \Illuminate\Support\Str::limit($comment['label'] . ' : ' . $comment['text'], $weekDayTextLimit) }}
+                                                        @else
+                                                            <strong>{{ $comment['label'] }} :</strong> {{ $comment['text'] }}
+                                                        @endif
+                                                    </span>
                                                 @endif
                                             @endforeach
                                         </div>
