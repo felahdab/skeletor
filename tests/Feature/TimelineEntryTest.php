@@ -82,6 +82,80 @@ it('positions activities to the minute on a daily timeline', function () {
         ->and(round($events[2]['width'], 4))->toBe(round(1 / (24 * 60) * 100, 4));
 });
 
+it('positions subevents below their parent bar', function () {
+    $entry = TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-31',
+                        'label' => 'Arrêt technique',
+                        'subevents' => [
+                            [
+                                'start' => '2025-03-05',
+                                'end' => '2025-03-10',
+                                'label' => 'Inspection',
+                            ],
+                            [
+                                'start' => '2025-03-15',
+                                'end' => '2025-03-20',
+                                'label' => 'Essais',
+                                'color' => 'green',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+    $event = $entry->getViewData()['timelineRows'][0]['events'][0];
+    $livewire = new class extends \Livewire\Component implements \Filament\Schemas\Contracts\HasSchemas
+    {
+        use \Filament\Schemas\Concerns\InteractsWithSchemas;
+    };
+
+    $entry->container(Schema::make($livewire));
+    $html = $entry->toHtml();
+
+    expect(count($event['subevents']))->toBe(2)
+        ->and($event['subevents'][0]['left'])->toBeGreaterThan($event['left'])
+        ->and($event['subevents'][1]['left'])->toBeGreaterThan($event['subevents'][0]['left'])
+        ->and($event['subevents'][0]['relativeLeft'])->toBeGreaterThan(0)
+        ->and($event['subevents'][0]['relativeWidth'])->toBeGreaterThan(0)
+        ->and($event['subevents'][0]['color'])->toBe('blue')
+        ->and($event['subevents'][1]['color'])->toBe('green')
+        ->and($event['lane'])->toBe(0)
+        ->and($html)->toContain('fi-timeline-subevent-bar', 'Inspection', 'Essais', 'white-space: nowrap');
+});
+
+it('rejects subevents that fall outside their parent event', function () {
+    TimelineEntry::make('schedule')
+        ->year(2025)
+        ->state([
+            [
+                'label' => 'Équipe',
+                'events' => [
+                    [
+                        'start' => '2025-03-01',
+                        'end' => '2025-03-10',
+                        'label' => 'Arrêt technique',
+                        'subevents' => [
+                            [
+                                'start' => '2025-03-09',
+                                'end' => '2025-03-11',
+                                'label' => 'Hors intervalle',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ])
+        ->getViewData();
+})->throws(\InvalidArgumentException::class, 'Timeline subevents must fall within their parent event.');
+
 it('assigns overlapping events to separate lanes', function () {
     $entry = TimelineEntry::make('schedule')
         ->year(2025)

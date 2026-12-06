@@ -233,6 +233,7 @@ class TimelineEntry extends ViewEntry
                 $color = $event['color'] ?? 'blue';
                 $label = $event['label'] ?? '';
                 $description = $event['description'] ?? '';
+                $subevents = $event['subevents'] ?? [];
 
                 if ($lane !== null && (! is_int($lane) || $lane < 0)) {
                     throw new InvalidArgumentException('Timeline event lanes must be non-negative integers.');
@@ -246,6 +247,18 @@ class TimelineEntry extends ViewEntry
                     throw new InvalidArgumentException('Timeline event labels and descriptions must be strings.');
                 }
 
+                if (! is_array($subevents)) {
+                    throw new InvalidArgumentException('Timeline event subevents must be an array.');
+                }
+
+                if ($subevents !== [] && $type !== 'bar') {
+                    throw new InvalidArgumentException('Only timeline bars can contain subevents.');
+                }
+
+                if ($subevents !== [] && $eventEnd->equalTo($eventStart)) {
+                    throw new InvalidArgumentException('Timeline events with subevents must have a non-zero duration.');
+                }
+
                 $events[] = [
                     'start' => $visibleStart,
                     'end' => $visibleEnd,
@@ -256,6 +269,16 @@ class TimelineEntry extends ViewEntry
                     'type' => $type,
                     'color' => $color,
                     'lane' => $lane,
+                    'subevents' => $this->prepareSubevents(
+                        $subevents,
+                        $eventStart,
+                        $eventEnd,
+                        $periodStart,
+                        $periodEnd,
+                        $periodSeconds,
+                        $period,
+                        $color,
+                    ),
                     'sortDate' => $visibleStart->getTimestamp(),
                 ];
             }
@@ -276,6 +299,13 @@ class TimelineEntry extends ViewEntry
                 $laneEnds[$event['lane']] = $event['end']->getTimestamp();
                 $event['left'] = ($periodStart->diffInSeconds($event['start']) / $periodSeconds) * 100;
                 $event['width'] = ($event['start']->diffInSeconds($event['end']) / $periodSeconds) * 100;
+
+                foreach ($event['subevents'] as &$subevent) {
+                    $subevent['relativeLeft'] = (($event['start']->diffInSeconds($subevent['start'])) / $event['start']->diffInSeconds($event['end'])) * 100;
+                    $subevent['relativeWidth'] = ($subevent['start']->diffInSeconds($subevent['end']) / $event['start']->diffInSeconds($event['end'])) * 100;
+                }
+                unset($subevent);
+
                 unset($event['sortDate']);
             }
             unset($event);
@@ -283,11 +313,89 @@ class TimelineEntry extends ViewEntry
             $preparedRows[] = [
                 'label' => $row['label'],
                 'events' => $events,
-                'height' => (empty($laneEnds) ? 1 : (max(array_keys($laneEnds)) + 1)) * 56,
+                'height' => (empty($laneEnds) ? 1 : (max(array_keys($laneEnds)) + 1)) * 76,
             ];
         }
 
         return $preparedRows;
+    }
+
+    private function prepareSubevents(
+        array $subevents,
+        Carbon $parentStart,
+        Carbon $parentEnd,
+        Carbon $periodStart,
+        Carbon $periodEnd,
+        int $periodSeconds,
+        string $period,
+        string $parentColor,
+    ): array {
+        $preparedSubevents = [];
+
+        foreach ($subevents as $subevent) {
+            if (! is_array($subevent) || ! array_key_exists('start', $subevent) || ! array_key_exists('end', $subevent)) {
+                throw new InvalidArgumentException('Each timeline subevent must have start and end dates.');
+            }
+
+            if (
+                (! is_string($subevent['start']) && ! $subevent['start'] instanceof DateTimeInterface)
+                || (! is_string($subevent['end']) && ! $subevent['end'] instanceof DateTimeInterface)
+            ) {
+                throw new InvalidArgumentException('Timeline subevent start and end dates must be strings or date objects.');
+            }
+
+            $start = Carbon::parse($subevent['start']);
+            $end = Carbon::parse($subevent['end']);
+
+            if ($this->isDateOnly($subevent['start'])) {
+                $start->startOfDay();
+            }
+
+            if ($this->isDateOnly($subevent['end'])) {
+                $end->endOfDay();
+            }
+
+            if ($end->lt($start)) {
+                throw new InvalidArgumentException('A timeline subevent cannot end before it starts.');
+            }
+
+            if ($start->lt($parentStart) || $end->gt($parentEnd)) {
+                throw new InvalidArgumentException('Timeline subevents must fall within their parent event.');
+            }
+
+            if ($start->gte($periodEnd) || $end->lt($periodStart)) {
+                continue;
+            }
+
+            $label = $subevent['label'] ?? '';
+            $description = $subevent['description'] ?? '';
+            $color = $subevent['color'] ?? $parentColor;
+
+            if (! is_string($label) || ! is_string($description)) {
+                throw new InvalidArgumentException('Timeline subevent labels and descriptions must be strings.');
+            }
+
+            if (! is_string($color) || ! array_key_exists($color, self::COLORS)) {
+                throw new InvalidArgumentException('Timeline subevent color is not supported.');
+            }
+
+            $visibleStart = $start->copy()->max($periodStart);
+            $visibleEnd = $end->copy()->min($periodEnd);
+
+            $preparedSubevents[] = [
+                'start' => $visibleStart,
+                'end' => $visibleEnd,
+                'startLabel' => $period === 'day' ? $visibleStart->format('H:i') : $visibleStart->format('d/m'),
+                'endLabel' => $period === 'day' ? $visibleEnd->format('H:i') : $visibleEnd->format('d/m'),
+                'label' => $label,
+                'description' => $description,
+                'color' => $color,
+                'left' => ($periodStart->diffInSeconds($visibleStart) / $periodSeconds) * 100,
+                'width' => ($visibleStart->diffInSeconds($visibleEnd) / $periodSeconds) * 100,
+            ];
+        }
+
+        return $preparedSubevents;
     }
 
     private function isDateOnly(mixed $value): bool

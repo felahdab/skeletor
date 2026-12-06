@@ -56,6 +56,19 @@ TimelineEntry::make('planning')
                     'label' => 'AT1 1N13',
                     'color' => 'cyan',
                     'description' => 'Conception et essais',
+                    'subevents' => [
+                        [
+                            'start' => '2025-05-20',
+                            'end' => '2025-06-10',
+                            'label' => 'Études détaillées',
+                        ],
+                        [
+                            'start' => '2025-06-15',
+                            'end' => '2025-07-10',
+                            'label' => 'Travaux à bord',
+                            'color' => 'purple',
+                        ],
+                    ],
                 ],
                 [
                     'date' => '2025-08-01',
@@ -78,6 +91,8 @@ TimelineEntry::make('planning')
 La méthode `period()` accepte `day`, `week`, `month` ou `year`, ainsi qu'une date qui détermine la période à afficher. Par exemple, `->period('day', '2026-03-15')` affiche cette journée avec des graduations de deux heures. `->year(2025)` reste disponible comme raccourci pour l'échelle annuelle. Si aucune période n'est précisée, le composant conserve son comportement annuel et déduit l'année du premier événement, ou utilise l'année courante si la liste est vide.
 
 Les dates et heures doivent être comprises par Carbon. `start` et `end` définissent une période; `date` désigne un événement ponctuel. Pour afficher une heure précise, utilisez une date-heure telle que `2026-03-15 08:15` dans `start` et `end`. Une date sans heure représente la journée entière pour une barre; les jalons et annotations utilisant `date` restent ponctuels. Une barre avec un horaire de début mais sans fin représente une minute. Les événements qui se chevauchent sont placés sur des pistes distinctes; la clé facultative `lane` permet d'imposer une piste. Le type `bar` est utilisé par défaut; `milestone` et `note` affichent un jalon ou une annotation. Les couleurs acceptées sont `blue`, `cyan`, `green`, `olive`, `pink`, `purple`, `red`, `amber` et `gray`. Les événements hors de la période affichée sont ignorés et les périodes qui la traversent sont tronquées à ses bornes.
+
+Une barre peut comporter un tableau `subevents`. Chaque sous-événement doit définir son propre `start` et `end` dans les limites de l'intervalle de la barre parente. Il est rendu sous celle-ci, à sa position relative dans la période, avec une couleur héritée du parent si aucune couleur n'est fournie. Les libellés, dates et descriptions de la chronologie restent sur une seule ligne; ils peuvent dépasser de la barre pour rester lisibles.
 
 Pour une chronologie journalière, la position et la durée sont calculées à partir des heures saisies. Une activité de quinze minutes peut ainsi être déclarée comme suit:
 

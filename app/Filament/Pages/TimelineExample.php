@@ -55,6 +55,25 @@ class TimelineExample extends Page
                         'label' => 'AT1 — modernisation',
                         'description' => 'Études et préparation des travaux',
                         'color' => 'cyan',
+                        'subevents' => [
+                            [
+                                'start' => "{$year}-02-15",
+                                'end' => "{$year}-03-05",
+                                'label' => 'Études détaillées',
+                            ],
+                            [
+                                'start' => "{$year}-03-10",
+                                'end' => "{$year}-04-10",
+                                'label' => 'Travaux à bord',
+                                'color' => 'purple',
+                            ],
+                            [
+                                'start' => "{$year}-04-12",
+                                'end' => "{$year}-04-18",
+                                'label' => 'Essais',
+                                'color' => 'green',
+                            ],
+                        ],
                     ],
                     [
                         'date' => "{$year}-02-01",

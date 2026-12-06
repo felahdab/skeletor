@@ -18,6 +18,8 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Marine nationale — navire A')
         ->assertSee('Disponibilité opérationnelle')
         ->assertSee('Essais à la mer')
+        ->assertSee('Études détaillées')
+        ->assertSee('Travaux à bord')
         ->assertSee('Remplacement des équipements')
         ->assertSee('Maintien en condition opérationnelle')
         ->assertSee('Activités réalisées à bord')
@@ -30,6 +32,7 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('13:00')
         ->assertSee('13:15')
         ->assertSeeHtml('fi-timeline-period-day')
+        ->assertSeeHtml('fi-timeline-subevent-bar')
         ->assertSeeHtml('fi-timeline-milestone')
         ->assertSeeHtml('fi-timeline-note');
 });

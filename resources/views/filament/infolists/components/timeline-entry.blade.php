@@ -48,7 +48,7 @@
                             @if ($event['type'] === 'milestone')
                                 <div
                                     class="fi-timeline-event fi-timeline-milestone"
-                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * 56 + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * 76 + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                     title="{{ $event['startLabel'] }} — {{ $event['label'] }} {{ $event['description'] }}"
                                 >
                                     <span class="fi-timeline-date">{{ $event['startLabel'] }}</span>
@@ -61,7 +61,7 @@
                             @elseif ($event['type'] === 'note')
                                 <div
                                     class="fi-timeline-event fi-timeline-note"
-                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * 56 + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; top: {{ $event['lane'] * 76 + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                 >
                                     <span class="fi-timeline-date">{{ $event['startLabel'] }}</span>
                                     <span class="fi-timeline-event-label">{{ $event['label'] }}</span>
@@ -72,15 +72,24 @@
                             @else
                                 <div
                                     class="fi-timeline-event fi-timeline-bar"
-                                    style="left: {{ $event['left'] }}%; width: {{ $event['width'] }}%; top: {{ $event['lane'] * 56 + 18 }}px; --fi-timeline-event-color: {{ $eventColor }};"
+                                    style="left: {{ $event['left'] }}%; width: {{ $event['width'] }}%; top: {{ $event['lane'] * 76 + 8 }}px; --fi-timeline-event-color: {{ $eventColor }};"
                                     title="{{ $event['startLabel'] }} – {{ $event['endLabel'] }} — {{ $event['label'] }} {{ $event['description'] }}"
                                 >
                                     <span class="fi-timeline-bar-start">{{ $event['startLabel'] }}</span>
                                     <span class="fi-timeline-bar-content">{{ $event['label'] }}</span>
                                     <span class="fi-timeline-bar-end">{{ $event['endLabel'] }}</span>
-                                    @if ($event['description'] !== '')
+                                    @if ($event['description'] !== '' && $event['subevents'] === [])
                                         <span class="fi-timeline-description">{{ $event['description'] }}</span>
                                     @endif
+                                    @foreach ($event['subevents'] as $subevent)
+                                        <span
+                                            class="fi-timeline-subevent-bar"
+                                            style="left: {{ $subevent['relativeLeft'] }}%; width: {{ $subevent['relativeWidth'] }}%; --fi-timeline-event-color: {{ $timelineColors[$subevent['color']] }};"
+                                            title="{{ $subevent['startLabel'] }} – {{ $subevent['endLabel'] }} — {{ $subevent['label'] }} {{ $subevent['description'] }}"
+                                        >
+                                            <span class="fi-timeline-subevent-label">{{ $subevent['label'] }}</span>
+                                        </span>
+                                    @endforeach
                                 </div>
                             @endif
                         @endforeach
@@ -93,7 +102,7 @@
     </div>
 
     <style>
-        .fi-timeline-canvas { min-width: 900px; color: #374151; font-size: .75rem; }
+        .fi-timeline-canvas { min-width: 900px; color: #374151; font-size: .75rem; white-space: nowrap; }
         .fi-timeline-period-day .fi-timeline-canvas { min-width: 1440px; }
         .dark .fi-timeline-canvas { color: #d1d5db; }
         .fi-timeline-heading, .fi-timeline-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); }
@@ -118,14 +127,15 @@
         .dark .fi-timeline-bar-start, .dark .fi-timeline-bar-end { color: #d1d5db; }
         .fi-timeline-bar-start { left: 0; transform: translateX(-100%); }
         .fi-timeline-bar-end { right: 0; transform: translateX(100%); }
-        .fi-timeline-bar-content { overflow: hidden; padding-inline: .25rem; text-overflow: ellipsis; }
-        .fi-timeline-period-day .fi-timeline-bar-content { position: absolute; top: 100%; left: 0; min-width: 8rem; overflow: visible; color: #374151; white-space: normal; }
-        .dark .fi-timeline-period-day .fi-timeline-bar-content { color: #d1d5db; }
+        .fi-timeline-bar-content { flex: none; overflow: visible; padding-inline: .25rem; white-space: nowrap; }
+        .fi-timeline-subevent-bar { position: absolute; z-index: 2; top: calc(100% + 4px); display: block; min-width: 1px; height: .75rem; background: var(--fi-timeline-event-color); }
+        .fi-timeline-subevent-label { position: absolute; top: 100%; left: 0; color: #374151; white-space: nowrap; }
+        .dark .fi-timeline-subevent-label { color: #d1d5db; }
         .fi-timeline-milestone { transform: translateX(-.4rem); }
         .fi-timeline-diamond { width: .5rem; height: .5rem; flex: none; transform: rotate(45deg); background: var(--fi-timeline-event-color); }
         .fi-timeline-event-label { padding-inline: .25rem; font-weight: 600; }
-        .fi-timeline-note { display: block; max-width: 15rem; color: var(--fi-timeline-event-color); font-weight: 600; white-space: normal; }
-        .fi-timeline-description { position: absolute; top: 100%; left: 0; max-width: 16rem; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: normal; }
+        .fi-timeline-note { display: block; color: var(--fi-timeline-event-color); font-weight: 600; white-space: nowrap; }
+        .fi-timeline-description { position: absolute; top: 100%; left: 0; padding: .1rem .25rem; color: var(--fi-timeline-event-color); font-size: .65rem; line-height: 1.15; white-space: nowrap; }
         .fi-timeline-empty { padding: 1rem; text-align: center; }
     </style>
 </x-filament-infolists::entry-wrapper>
