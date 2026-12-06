@@ -1,7 +1,8 @@
 <x-filament-infolists::entry-wrapper :entry="$entry">
     <div class="fi-timeline-container">
     @php($pdfExportAction = $entry->getAction('exportPdf'))
-    @if (($timelineNavigation !== null) || ($timelinePeriodOptions !== []) || $pdfExportAction)
+    @php($excelExportAction = $entry->getAction('exportExcel'))
+    @if (($timelineNavigation !== null) || ($timelinePeriodOptions !== []) || $pdfExportAction || $excelExportAction)
         <div class="fi-timeline-navigation">
             <div class="fi-timeline-navigation-arrows">
                 @if ($timelineNavigation !== null)
@@ -46,20 +47,37 @@
                 </div>
             @endif
 
-            @if ($pdfExportAction)
-                @php($pdfExportHandler = $pdfExportAction->getLivewireClickHandler())
-                <x-filament::button
-                    type="button"
-                    color="gray"
-                    size="sm"
-                    icon="heroicon-o-arrow-down-tray"
-                    wire:click="{{ $pdfExportHandler }}"
-                    wire:loading.attr="disabled"
-                    wire:target="{{ $pdfExportHandler }}"
-                >
-                    Exporter en PDF
-                </x-filament::button>
-            @endif
+            <div class="fi-timeline-period-options" role="group" aria-label="Exporter la chronologie">
+                @if ($pdfExportAction)
+                    @php($pdfExportHandler = $pdfExportAction->getLivewireClickHandler())
+                    <x-filament::button
+                        type="button"
+                        color="gray"
+                        size="sm"
+                        icon="heroicon-o-arrow-down-tray"
+                        wire:click="{{ $pdfExportHandler }}"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $pdfExportHandler }}"
+                    >
+                        Exporter en PDF
+                    </x-filament::button>
+                @endif
+
+                @if ($excelExportAction)
+                    @php($excelExportHandler = $excelExportAction->getLivewireClickHandler())
+                    <x-filament::button
+                        type="button"
+                        color="gray"
+                        size="sm"
+                        icon="heroicon-o-table-cells"
+                        wire:click="{{ $excelExportHandler }}"
+                        wire:loading.attr="disabled"
+                        wire:target="{{ $excelExportHandler }}"
+                    >
+                        Exporter en Excel
+                    </x-filament::button>
+                @endif
+            </div>
         </div>
     @endif
     <div class="fi-timeline fi-timeline-period-{{ $timelinePeriod }} fi-timeline-mode-{{ $timelineDisplayMode }} overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">

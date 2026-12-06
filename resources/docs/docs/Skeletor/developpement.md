@@ -127,6 +127,8 @@ La page « Exemple de chronologie » du panneau d'administration présente quatr
 
 Chaque chronologie propose également le bouton « Exporter en PDF ». Le fichier reprend les événements, les sous-événements, les commentaires et la légende de la période et de l'échelle actuellement affichées. L'export est généré côté serveur au format A4 paysage; les pages Filament qui hébergent cette entrée doivent prendre en charge les actions Filament, comme les pages standard du panneau.
 
+Le bouton « Exporter en Excel » produit un classeur graphique de la période actuellement affichée. Les événements principaux, les sous-événements et les commentaires sont représentés par des cellules remplies avec les mêmes couleurs que dans la chronologie HTML; leurs libellés, descriptions, types et textes de commentaires sont inscrits directement sur les cellules des barres. La colonne de gauche reste réservée aux libellés des groupes de la chronologie. Pour une année, chaque colonne représente un jour et les jours sont regroupés sous leur mois dans l'en-tête. Une semaine ou un mois utilise une colonne par jour; une journée ou une semaine affichée par jour utilise des tranches de cinq minutes, avec un en-tête horaire adapté à l'échelle. Les colonnes de temps sont dimensionnées pour conserver une représentation compacte de l'axe.
+
 <a name="nwidart-modules"></a>
 
 ## Développement modulaire

@@ -45,6 +45,7 @@ it('renders a discoverable page demonstrating the timeline component', function 
         ->assertSee('Campagne d’essais')
         ->assertSee('selon les procédures de sécurité du bord')
         ->assertSee('Exporter en PDF')
+        ->assertSee('Exporter en Excel')
         ->assertSee('08:00')
         ->assertSee('10:00')
         ->assertSee('13:00')
@@ -79,6 +80,86 @@ it('exports the week-by-day timeline as a PDF', function () {
         ->set('detailedPlanningWeek', '2026-03-16')
         ->callAction(TestAction::make('exportPdf')->schemaComponent('planning_hebdomadaire_detaille', 'content'))
         ->assertFileDownloaded(contentType: 'application/pdf');
+});
+
+it('exports the selected timeline as a color-filled Excel workbook', function () {
+    $admin = User::factory()->create(['admin' => true]);
+    $year = now()->year;
+
+    $test = Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->set('planningYear', $year)
+        ->callAction(TestAction::make('exportExcel')->schemaComponent('planning', 'content'))
+        ->assertFileDownloaded(
+            "chronologie-{$year}.xlsx",
+            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+
+    $contents = base64_decode($test->effects['download']['content'], true);
+    expect($contents)->not->toBeFalse();
+
+    $temporaryFile = tempnam(sys_get_temp_dir(), 'timeline-xlsx-');
+    file_put_contents($temporaryFile, $contents);
+
+    try {
+        $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($temporaryFile);
+        $sheet = $workbook->getActiveSheet();
+
+        expect($sheet->getCell('B1')->getValue())->toBe($year)
+            ->and($sheet->getColumnDimension('B')->getWidth())->toBe(0.3)
+            ->and($sheet->getCell('AP5')->getStyle()->getFill()->getStartColor()->getARGB())->toBe('FF06B6D4')
+            ->and($sheet->getCell('AP5')->getValue())->toBe('AT1 — modernisation — Études et préparation des travaux')
+            ->and($sheet->getCell('A5')->getValue())->toBeNull()
+            ->and($sheet->getMergeCells())->toContain('B2:AF2');
+
+        $workbook->disconnectWorksheets();
+    } finally {
+        unlink($temporaryFile);
+    }
+});
+
+it('exports the week-by-day timeline with hourly columns and colored activities', function () {
+    $admin = User::factory()->create(['admin' => true]);
+    $weekStart = now()->startOfWeek()->toDateString();
+
+    $test = Livewire::actingAs($admin)
+        ->test(TimelineExample::class)
+        ->set('detailedPlanningWeek', $weekStart)
+        ->callAction(TestAction::make('exportExcel')->schemaComponent('planning_hebdomadaire_detaille', 'content'))
+        ->assertFileDownloaded(contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+    $contents = base64_decode($test->effects['download']['content'], true);
+    expect($contents)->not->toBeFalse();
+
+    $temporaryFile = tempnam(sys_get_temp_dir(), 'timeline-xlsx-');
+    file_put_contents($temporaryFile, $contents);
+
+    try {
+        $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($temporaryFile);
+        $sheet = $workbook->getActiveSheet();
+
+        expect($sheet->getCell('B2')->getValue())->toBe('00:00')
+            ->and($sheet->getMergeCells())->toContain('B2:M2')
+            ->and($sheet->getCell('CW4')->getStyle()->getFill()->getStartColor()->getARGB())->toBe('FF06B6D4')
+            ->and($sheet->getCell('CW4')->getValue())->toBe('Briefing de quart — Consignes et situation opérationnelle')
+            ->and($sheet->getCell('A4')->getValue())->toBeNull();
+
+        $commentFoundInTimeline = false;
+
+        foreach ($sheet->getCellCollection()->getCoordinates() as $coordinate) {
+            if (str_contains((string) $sheet->getCell($coordinate)->getValue(), 'Exercice planifié.')) {
+                $commentFoundInTimeline = preg_match('/^A\d+$/', $coordinate) !== 1;
+
+                break;
+            }
+        }
+
+        expect($commentFoundInTimeline)->toBeTrue();
+
+        $workbook->disconnectWorksheets();
+    } finally {
+        unlink($temporaryFile);
+    }
 });
 
 it('navigates the yearly and daily timelines by one period', function () {
